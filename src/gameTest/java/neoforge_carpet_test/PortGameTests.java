@@ -37,6 +37,7 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.DyeColor;
@@ -381,8 +382,46 @@ public final class PortGameTests {
         }).thenSucceed();
     }
 
-    @GameTest(template = "hopper_counter", timeoutTicks = 400)
-    public static void overloadTntFollowsItsOwnTerrainSetting(GameTestHelper test) {
+    @GameTest(template = "hopper_counter", batch = "ae2", timeoutTicks = 70)
+    public static void tinyTntObeysTerrainProtection(GameTestHelper test) throws ReflectiveOperationException {
+        if (!ModList.get().isLoaded("ae2")) {
+            test.succeed();
+            return;
+        }
+        ServerLevel level = test.getLevel();
+        MinecraftServer server = level.getServer();
+        CommandSourceStack source = server.createCommandSourceStack();
+        BlockPos glass = test.absolutePos(new BlockPos(5, 1, 2));
+        var constructor = Class.forName("appeng.entity.TinyTNTPrimedEntity")
+                .getConstructor(Level.class, double.class, double.class, double.class, LivingEntity.class);
+        PrimedTnt unprotected = (PrimedTnt) constructor.newInstance(
+                level, glass.getX() + 0.5, glass.getY() + 1.0, glass.getZ() + 0.5, null);
+        PrimedTnt protectedTnt = (PrimedTnt) constructor.newInstance(
+                level, glass.getX() + 0.5, glass.getY() + 1.0, glass.getZ() + 0.5, null);
+        unprotected.setFuse(8);
+        protectedTnt.setFuse(8);
+
+        run(server, source, "carpet explosionNoBlockDamage false");
+        level.setBlockAndUpdate(glass, Blocks.GLASS.defaultBlockState());
+        test.assertTrue(level.addFreshEntity(unprotected), "The unprotected Tiny TNT did not spawn");
+        test.startSequence().thenExecuteAfter(15, () -> {
+            test.assertTrue(unprotected.isRemoved() && !level.getBlockState(glass).is(Blocks.GLASS),
+                    "The control Tiny TNT did not break the glass");
+            level.setBlockAndUpdate(glass, Blocks.GLASS.defaultBlockState());
+            run(server, source, "carpet explosionNoBlockDamage true");
+            if (!level.addFreshEntity(protectedTnt)) {
+                run(server, source, "carpet explosionNoBlockDamage false");
+                test.fail("The protected Tiny TNT did not spawn");
+            }
+        }).thenExecuteAfter(15, () -> {
+            run(server, source, "carpet explosionNoBlockDamage false");
+            test.assertTrue(protectedTnt.isRemoved() && level.getBlockState(glass).is(Blocks.GLASS),
+                    "Tiny TNT damaged terrain with explosionNoBlockDamage enabled");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "ae2lt", timeoutTicks = 400)
+    public static void overloadTntKeepsLightningWithoutTerrainDamage(GameTestHelper test) {
         if (!ModList.get().isLoaded("ae2lt")) {
             test.succeed();
             return;
@@ -417,6 +456,13 @@ public final class PortGameTests {
             test.fail("Overload TNT was not added to the level");
             return;
         }
+        boolean[] lightningSeen = {false};
+        AABB strikeArea = new AABB(center).inflate(16.0, 64.0, 16.0);
+        test.onEachTick(() -> {
+            if (!lightningSeen[0]) {
+                lightningSeen[0] = !level.getEntitiesOfClass(LightningBolt.class, strikeArea).isEmpty();
+            }
+        });
         test.startSequence().thenExecuteAfter(260, () -> {
             int remaining = 0;
             for (int dx = -3; dx <= 3; dx++) {
@@ -428,8 +474,8 @@ public final class PortGameTests {
             }
             run(server, source, "carpet explosionNoBlockDamage false");
             test.assertTrue(tntHolder[0].isRemoved(), "The Overload TNT never detonated");
-            test.assertTrue(remaining < 49,
-                    "Carpet blocked the Overload TNT's custom lightning terrain damage");
+            test.assertTrue(remaining == 49, "Overload TNT damaged terrain with explosionNoBlockDamage enabled");
+            test.assertTrue(lightningSeen[0], "Overload TNT did not spawn lightning with terrain protection enabled");
         }).thenSucceed();
     }
 

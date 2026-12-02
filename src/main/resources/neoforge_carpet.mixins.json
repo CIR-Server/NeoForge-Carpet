@@ -18,6 +18,8 @@
     "PlayerListFakePlayersMixin",
     "ServerPlayerActionPackMixin",
     "compat.Ae2TinyTntMixin",
+    "compat.Ae2ltLightningBlastMixin",
+    "compat.Ae2ltOverloadTntMixin",
     "compat.CreateContraptionColliderMixin",
     "compat.SableCollisionMixin",
     "compat.KubeJsPlayerMixin",

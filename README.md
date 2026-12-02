@@ -9,13 +9,9 @@
 >
 > **0.1.10alpha 是早期测试版。安装或升级前请先备份存档，并在存档副本上测试。**
 
-NeoForge Carpet is Real_Infinistar's unofficial NeoForge port of [Fabric Carpet](https://github.com/gnembon/fabric-carpet). It brings most of Carpet's core tools to Minecraft 1.21.1, including diagnostics, hopper counters, fake players and Scarpet. The tables below show what this build provides.
+NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github.com/gnembon/fabric-carpet). It brings most of Carpet's core tools to Minecraft 1.21.1, including diagnostics, hopper counters, fake players and Scarpet. The tables below show what this build provides.
 
-NeoForge Carpet 是由 Real_Infinistar 维护的 Fabric Carpet 非官方 NeoForge 移植，为 Minecraft 1.21.1 提供大部分核心工具，包括诊断、漏斗计数、假人和 Scarpet。本版已实现和仍在移植的内容见下表。
-
-Portions of the code were generated with assistance from DeepSeek and OpenAI Codex (GPT-6).
-
-部分代码由 DeepSeek 和 OpenAI Codex（GPT-6）辅助生成。
+NeoForge Carpet 是 Fabric Carpet 的非官方 NeoForge 移植版，为 Minecraft 1.21.1 提供大部分核心工具，包括诊断、漏斗计数、假人和 Scarpet。本版已实现和仍在移植的内容见下表。
 
 [Installation / 安装](#installation--安装) · [Highlights / 新增与增强](#highlights--新增与增强) · [Commands / 指令](#commands--指令) · [Rules / 规则](#rules--规则) · [Work in progress / 正在实现](#work-in-progress--正在实现)
 
@@ -39,8 +35,9 @@ After backing up your save, download `neoforge_carpet-0.1.10alpha.jar` from [Git
 | Create Aeronautics and Sable | Optional / 可选 | Fake player movement on physics structures. The test suite covered standing and moving on a Sable deck. <br> 假人在物理结构上的站立与移动。自动化测试覆盖了 Sable 甲板。 |
 | Inventory Profiles Next (IPN) | Optional / 可选 | Sorting support for the fake player's main inventory. The equipment and action pages stay outside the sorting area. <br> 支持整理假人主背包，装备与动作页独立于整理范围。 |
 | Curios API | Optional / 可选 | The equipment page shows and edits the fake player's Curios slots. Equipping follows Curios slot rules and grants its effects. <br> 装备页可直接穿戴、取下假人的 Curios 饰品，槽位限制与饰品效果由 Curios 处理。 |
-| Applied Energistics 2 (AE2) | Optional / 可选 | Budding quartz piston support and protection for blocks affected by Tiny TNT when the corresponding rules are enabled. ME storage keeps its item limits. <br> 对应规则可推动赛特斯母岩并保护方块免受迷你 TNT 破坏。ME 存储沿用自身的物品上限。 |
-| AE2 Lightning Tech, ExtendedAE, NeoEcoAE | Optional / 可选 | Matching registered budding blocks can move with `movableAmethyst`. AE2 Lightning Tech's Overload TNT follows its own settings for its custom terrain effect. <br> `movableAmethyst` 可推动匹配的注册母岩。闪电科技过载 TNT 的自定义地形效果由该模组自己的设置控制。 |
+| Applied Energistics 2 (AE2) | Optional / 可选 | `movableAmethyst=true` lets pistons move matching budding quartz blocks. `explosionNoBlockDamage=true` disables the Tiny TNT terrain damage. ME storage keeps its item limits. <br> 开启 `movableAmethyst` 后活塞能推动符合条件的赛特斯母岩。开启 `explosionNoBlockDamage` 后，迷你 TNT 不会破坏地形。ME 存储沿用自身的物品上限。 |
+| AE2 Lightning Tech (AE2LT) | Optional / 可选 | `movableAmethyst=true` lets pistons move matching budding crystals. With `explosionNoBlockDamage=true`, a dedicated mixin suppresses Overload TNT terrain destruction and keeps its lightning strikes. <br> 开启 `movableAmethyst` 后可推动符合条件的过载水晶母岩。开启 `explosionNoBlockDamage` 后，独立 Mixin 拦截过载 TNT 的地形破坏，保留闪电。 |
+| ExtendedAE and NeoEcoAE | Optional / 可选 | `movableAmethyst=true` lets pistons move matching registered budding blocks. <br> 开启 `movableAmethyst` 后，活塞可推动符合条件的注册母岩。 |
 | Apotheosis | Optional / 可选 | Included in the tested server combination. <br> 已纳入服务端组合测试。 |
 | KubeJS 7+ | Optional / 可选 | The server exposes `CarpetBots`. KubeJS can read online bots and identify them with `player.isFake()`. <br> 服务端提供 `CarpetBots`。KubeJS 可读取在线假人，并用 `player.isFake()` 识别。 |
 | MCDReforged Bot | Optional / 可选 | The plugin recognizes Carpet-style `[local]` join messages. Its default bot name prefix is `bot_`. <br> Bot 插件可识别 Carpet 风格的 `[local]` 上线日志，默认假人名称前缀为 `bot_`。 |
@@ -199,7 +196,7 @@ The values below come from this build's rule registry. The default is shown in p
 
 | Feature / 功能名 | 中文译名 | Values / 可用数值 | Description / 功能介绍 |
 | --- | --- | --- | --- |
-| `explosionNoBlockDamage` | 爆炸保护方块 | `true` / `false` (`false`) | Keeps blocks intact in supported explosions while retaining entity damage and knockback. <br> 支持的爆炸保留实体伤害和击退，同时保护方块。 |
+| `explosionNoBlockDamage` | 爆炸保护方块 | `true` / `false` (`false`) | Suppresses terrain damage from supported explosions, including AE2 Tiny TNT. The separate AE2LT integration keeps Overload TNT lightning. <br> 防止支持的爆炸破坏地形，包括 AE2 迷你 TNT。AE2LT 独立联动让过载 TNT 保留闪电。 |
 | `tntPrimerMomentumRemoved` | 移除 TNT 初始水平动量 | `true` / `false` (`false`) | Removes random horizontal momentum from newly primed TNT. <br> 移除刚点燃的 TNT 的随机水平动量。 |
 | `hardcodeTNTangle` | 固定 TNT 初始角度 | Decimal / 小数 -1.0–360.0 (`-1.0`) | Sets the horizontal priming angle. A value of −1 keeps random angles. <br> 设置 TNT 点燃后的水平运动角度，−1 沿用随机角度。 |
 | `tntDoNotUpdate` | 放置 TNT 时跳过立即点燃 | `true` / `false` (`false`) | Prevents TNT from priming immediately when placed beside a power source. <br> 在红石电源旁放置 TNT 时避免立即点燃。 |
@@ -242,12 +239,18 @@ Use Java 21 and Gradle 9.2.1. Run `gradle build` to build the mod JAR in `build/
 
 使用 Java 21 和 Gradle 9.2.1。执行 `gradle build`，模组 JAR 位于 `build/libs/`。执行 `gradle runGameTestServer` 可运行专用服务端测试，加载相应可选模组时会覆盖联动场景。
 
-The alpha passed 19 of 20 GameTests on NeoForge 21.1.267. Passing cases include Create train seats, Sable movement, Curios, KubeJS, AE2, and starting, stopping and restarting a string farm. The intermittent mergeTNT test failed on this run.
+The final alpha passed all 21 GameTests on NeoForge 21.1.267. They covered Create train seats, Sable movement, Curios, KubeJS, Tiny TNT terrain protection, Overload TNT lightning and terrain protection, and the string farm start, stop and restart sequence.
 
-Alpha 版在 NeoForge 21.1.267 上通过了 19 项 GameTest，包括 Create 列车座椅、Sable 移动、Curios、KubeJS、AE2，以及刷线机的启动、停机和重启。间歇性的 mergeTNT 测试在本轮失败。
+最终 Alpha 在 NeoForge 21.1.267 上通过全部 21 项 GameTest，覆盖 Create 列车座椅、Sable 移动、Curios、KubeJS、迷你 TNT 地形保护、过载 TNT 的闪电与地形保护，以及刷线机的启动、停机和重启。
 
 ## License and credits / 许可与致谢
 
 The project uses the [MIT License](LICENSE), the same license as [Fabric Carpet](https://github.com/gnembon/fabric-carpet/blob/1.4.147/LICENSE). Copyright notices and upstream credits ship with the source and the mod JAR. [Upstream credits](NOTICE.md)
 
 本项目采用 [MIT 许可证](LICENSE)，与 [Fabric Carpet](https://github.com/gnembon/fabric-carpet/blob/1.4.147/LICENSE) 一致。版权声明和上游致谢随源码及模组 JAR 一起分发。[上游致谢](NOTICE.md)
+
+## AI use disclosure / AI 使用披露
+
+Portions of the code were generated with assistance from DeepSeek and OpenAI Codex (GPT-6).
+
+部分代码由 DeepSeek 和 OpenAI Codex（GPT-6）辅助生成。
