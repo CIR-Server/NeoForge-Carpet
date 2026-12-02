@@ -23,7 +23,7 @@ NeoForge Carpet 是 Fabric Carpet 的非官方 NeoForge 移植版，为 Minecraf
 | NeoForge | **Required / 必需** | 21.1.267 or later in the 21.1.x line / 21.1.267 或更新的 21.1.x |
 | Java | **Required / 必需** | 21 |
 
-After backing up your save, download `neoforge_carpet-0.1.10alpha.jar` from [GitHub Releases](https://github.com/CIR-Server/NeoForge-Carpet/releases), place it in `mods/` and restart. Install the mod on the server or in your single-player instance. On a multiplayer server, a client without NeoForge Carpet can still use the commands, receive localized chat and Tab text, and open the fake player's main inventory in a vanilla container. Install it on the client for the three-page inventory and client-side rules.
+After backing up your save, download `neoforge_carpet-0.1.10alpha.jar` from [the 0.1.10alpha release](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v0.1.10alpha), place it in `mods/` and restart. Install the mod on the server or in your single-player instance. On a multiplayer server, a client without NeoForge Carpet can still use the commands, receive localized chat and Tab text, and open the fake player's main inventory in a vanilla container. Install it on the client for the three-page inventory and client-side rules.
 
 备份存档后，从发行页下载 `neoforge_carpet-0.1.10alpha.jar`，放入 `mods/` 并重启。联机时装在服务端，单人游戏则装在客户端实例。联机客户端即使未装本模组，也能使用指令、接收本地化聊天及 Tab 文案，并通过原版容器打开假人的主背包。三页式界面与客户端规则需要在客户端安装本模组。
 
