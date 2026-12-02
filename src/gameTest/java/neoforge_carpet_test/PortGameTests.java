@@ -1,0 +1,771 @@
+package neoforge_carpet_test;
+
+import com.mojang.authlib.GameProfile;
+import io.netty.buffer.Unpooled;
+import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.counter.HopperCounter;
+import neoforge_carpet.helpers.BlockRotator;
+import neoforge_carpet.i18n.CarpetLanguage;
+import neoforge_carpet.metrics.MetricsHud;
+import neoforge_carpet.player.CarpetPlayer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.PacketSendListener;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ClientboundTabListPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.network.connection.ConnectionType;
+
+import java.util.ArrayList;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+@Mod(PortGameTests.MOD_ID)
+@GameTestHolder(PortGameTests.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class PortGameTests {
+    public static final String MOD_ID = "neoforge_carpet_test";
+    private static final BlockPos RED_HOPPER = new BlockPos(1, 1, 1);
+    private static final BlockPos BLUE_HOPPER = new BlockPos(4, 1, 1);
+    private static final BlockPos CHEST_HOPPER = new BlockPos(7, 1, 1);
+    private static final BlockPos CAPABILITY_HOPPER = new BlockPos(10, 1, 1);
+    private static final BlockPos VAULT_HOPPER = new BlockPos(13, 1, 1);
+    private static final BlockPos CHARGER_HOPPER = new BlockPos(17, 2, 1);
+
+    public PortGameTests(IEventBus bus) {
+        bus.addListener(PortGameTests::registerTestCapability);
+    }
+
+    private static void registerTestCapability(RegisterCapabilitiesEvent event) {
+        ItemStackHandler fullInventory = new ItemStackHandler(0);
+        event.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) -> fullInventory,
+                Blocks.LIME_WOOL);
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 100)
+    public static void scarpetBotsAndDistance(GameTestHelper test) throws IOException {
+        var level = test.getLevel();
+        MinecraftServer server = level.getServer();
+        RecordingSource output = new RecordingSource();
+        CommandSourceStack source = server.createCommandSourceStack().withSource(output);
+        var root = server.getCommands().getDispatcher().getRoot();
+        test.assertTrue(root.getChild("distance").canUse(source.withPermission(0)), "Default distance permission changed");
+        test.assertTrue(!root.getChild("script").getChild("run").canUse(source.withPermission(0)),
+                "A non-operator can evaluate arbitrary Scarpet code");
+        run(server, source, "distance from 0.0 0.0 0.0 to 3.0 12.0 4.0");
+        test.assertTrue(output.contains("Three-dimensional: 13.00") && output.contains("Horizontal: 5.00")
+                && output.contains("Manhattan: 19.0"), "Wrong Carpet distance metrics");
+        run(server, source, "distance from 0.0 0.0 0.0");
+        output.messages.clear();
+        run(server, source, "distance to 0.0 0.0 7.0");
+        test.assertTrue(output.contains("Horizontal: 7.00"), "The two-step distance command lost its starting point");
+
+        var scriptDir = server.getWorldPath(LevelResource.ROOT).resolve("scripts");
+        Files.createDirectories(scriptDir);
+        Files.writeString(scriptDir.resolve("carpet_port_test.sc"), """
+                __config() -> {'scope' -> 'global'};
+                global_used = false;
+                bot_type(name) -> query(player(name), 'player_type');
+                queue_turn(name) -> schedule(4, 'turn_bot', name);
+                turn_bot(name) -> run('player ' + name + ' turn right');
+                __on_player_right_clicks_block(p, stack, hand, block, face, pos) ->
+                    if(query(p, 'name') == 'BotScarpetCheck', global_used = true);
+                did_use() -> global_used;
+                """);
+        BlockPos pos = test.absolutePos(new BlockPos(2, 2, 2));
+        test.setBlock(new BlockPos(2, 1, 2), Blocks.STONE);
+        String spawn = "player BotScarpetCheck spawn at " + pos.getX() + " " + pos.getY() + " " + pos.getZ()
+                + " facing 0 0 in " + level.dimension().location() + " in survival";
+        run(server, source, "script run run('" + spawn + "')");
+        test.assertTrue(server.getPlayerList().getPlayerByName("BotScarpetCheck") instanceof CarpetPlayer,
+                "Scarpet run() failed to spawn a normal Carpet bot");
+        CarpetPlayer bot = (CarpetPlayer) server.getPlayerList().getPlayerByName("BotScarpetCheck");
+        run(server, source, "script load carpet_port_test");
+        output.messages.clear();
+        run(server, source, "script in carpet_port_test invoke bot_type 'BotScarpetCheck'");
+        test.assertTrue(output.contains("fake"), "Scarpet did not identify the bot as fake: " + output.messages);
+        BlockPos lever = new BlockPos(2, 2, 4);
+        test.setBlock(lever.below(), Blocks.STONE);
+        test.setBlock(lever, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR)
+                .setValue(LeverBlock.FACING, Direction.SOUTH));
+        bot.actions().lookAt(Vec3.atCenterOf(test.absolutePos(lever)).add(0, -.25, 0));
+        run(server, source, "script run run('player BotScarpetCheck use once')");
+        run(server, source, "script in carpet_port_test invoke queue_turn 'BotScarpetCheck'");
+        test.startSequence().thenExecuteAfter(8, () -> {
+            test.assertTrue(bot.getYRot() == 90, "A scheduled Scarpet app action did not turn the bot");
+            test.assertBlockProperty(lever, LeverBlock.POWERED, true);
+            output.messages.clear();
+            run(server, source, "script in carpet_port_test invoke did_use");
+            test.assertTrue(output.contains("true"), "Scarpet did not receive the bot's right click: " + output.messages);
+            run(server, source, "script unload carpet_port_test");
+            run(server, source, "script run run('player BotScarpetCheck kill')");
+        }).thenExecuteAfter(3, () -> {
+            test.assertTrue(server.getPlayerList().getPlayerByName("BotScarpetCheck") == null,
+                    "Scarpet did not disconnect the bot");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 100)
+    public static void commandsAndHopperTransfer(GameTestHelper test) {
+        MinecraftServer server = test.getLevel().getServer();
+        boolean hasCreate = ModList.get().isLoaded("create");
+        boolean hasAe2 = ModList.get().isLoaded("ae2");
+        Item certus = hasAe2 ? BuiltInRegistries.ITEM.getOptional(
+                ResourceLocation.fromNamespaceAndPath("ae2", "certus_quartz_crystal")).orElseThrow() : null;
+        RecordingSource output = new RecordingSource();
+        CommandSourceStack source = server.createCommandSourceStack().withSource(output);
+        var dispatcher = server.getCommands().getDispatcher();
+        test.assertTrue(dispatcher.findNode(List.of("log", "tps")).getCommand() != null, "/log tps not registered");
+        test.assertTrue(dispatcher.findNode(List.of("log", "mobcaps")).getCommand() != null, "/log mobcaps not registered");
+        test.assertTrue(dispatcher.findNode(List.of("log", "mobcaps", "end")).getCommand() != null,
+                "Fixed-dimension log option not registered");
+        test.assertTrue(!dispatcher.findNode(List.of("carpet", "counter", "red", "reset")).canUse(source.withPermission(0)),
+                "Non-operators can reset a counter");
+        test.assertTrue(!dispatcher.findNode(List.of("counter", "red", "reset")).canUse(source.withPermission(0)),
+                "The standalone command let non-operators reset a counter");
+        verifyRuleCommands(test, server, source, output);
+        run(server, source, "carpet tps");
+        run(server, source, "carpet mobcaps minecraft:overworld");
+        test.assertTrue(output.contains("TPS") && output.contains("MSPT"), "TPS query produced no sample");
+        test.assertTrue(output.contains("Mobcaps") && output.contains("minecraft:overworld"), "Mobcaps query failed");
+
+        run(server, source, "carpet hopperCounters false");
+        test.assertTrue(!dispatcher.findNode(List.of("counter")).canUse(source),
+                "The standalone command should follow the hopperCounters rule");
+        run(server, source, "carpet counter reset");
+        test.setBlock(RED_HOPPER.east(), Blocks.RED_WOOL);
+        HopperBlockEntity red = placeHopper(test, RED_HOPPER, new ItemStack(Items.IRON_INGOT, 6));
+        red.setItem(2, new ItemStack(Items.APPLE, 3));
+
+        test.startSequence().thenExecuteAfter(12, () -> {
+            test.assertTrue(red.getItem(0).getCount() == 6 && red.getItem(2).getCount() == 3,
+                    "Disabled counter consumed an item");
+            test.assertTrue(HopperCounter.getCounter(DyeColor.RED).getTotalItems() == 0, "Disabled counter recorded items");
+            run(server, source, "carpet hopperCounters true");
+            test.assertTrue(NeoForgeCarpet.hopperCountersEnabled(), "Counter command failed to enable counting");
+            test.assertTrue(dispatcher.findNode(List.of("counter")).canUse(source), "The enabled standalone command is missing");
+            test.setBlock(BLUE_HOPPER.east(), Blocks.BLUE_WOOL);
+            placeHopper(test, BLUE_HOPPER, new ItemStack(Items.COAL, 4));
+            test.setBlock(CHEST_HOPPER.east(), Blocks.CHEST);
+            placeHopper(test, CHEST_HOPPER, new ItemStack(Items.GOLD_INGOT));
+            test.setBlock(CAPABILITY_HOPPER.east(), Blocks.LIME_WOOL);
+            placeHopper(test, CAPABILITY_HOPPER, new ItemStack(Items.DIAMOND));
+            if (hasCreate) {
+                placeModReceiver(test, "create", "item_vault", VAULT_HOPPER, Direction.EAST, Items.COPPER_INGOT);
+            }
+            if (hasAe2) {
+                placeModReceiver(test, "ae2", "charger", CHARGER_HOPPER, Direction.DOWN, certus);
+            }
+        }).thenExecuteAfter(16, () -> {
+            test.assertTrue(red.isEmpty() && HopperCounter.getCounter(DyeColor.RED).getTotalItems() == 9,
+                    "Enabled counter did not drain and count the red hopper exactly once");
+            test.assertTrue(HopperCounter.getCounter(DyeColor.BLUE).getTotalItems() == 4,
+                    "Blue wool was not counted independently");
+            ChestBlockEntity chest = test.getBlockEntity(CHEST_HOPPER.east());
+            test.assertTrue(chest.getItem(0).is(Items.GOLD_INGOT), "Normal hopper transfer to a chest was intercepted");
+            HopperBlockEntity capabilityHopper = test.getBlockEntity(CAPABILITY_HOPPER);
+            test.assertTrue(capabilityHopper.getItem(0).is(Items.DIAMOND)
+                            && HopperCounter.getCounter(DyeColor.LIME).getTotalItems() == 0,
+                    "Counter took items from wool with an existing NeoForge capability");
+            if (hasCreate) {
+                assertModTransfer(test, VAULT_HOPPER, Direction.EAST, Items.COPPER_INGOT, "Create Item Vault");
+            }
+            if (hasAe2) {
+                assertModTransfer(test, CHARGER_HOPPER, Direction.DOWN, certus, "AE2 Charger");
+            }
+            run(server, source, "carpet counter red realtime");
+            test.assertTrue(output.contains("Total 9") && output.contains("real time"), "Realtime counter query failed");
+            output.messages.clear();
+            run(server, source, "counter red realtime");
+            test.assertTrue(output.contains("Total 9") && output.contains("real time"),
+                    "The standalone command showed different counter data");
+            verifyLogCommands(test);
+            run(server, source, "counter red reset");
+            test.assertTrue(HopperCounter.getCounter(DyeColor.RED).getTotalItems() == 0
+                    && HopperCounter.getCounter(DyeColor.BLUE).getTotalItems() == 4, "Color reset affected the wrong counter");
+            run(server, source, "carpet counter reset");
+            test.assertTrue(HopperCounter.getCounter(DyeColor.BLUE).getTotalItems() == 0, "Global reset did not run");
+            run(server, source, "carpet hopperCounters false");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 20)
+    public static void clientRulePayloadRoundTrip(GameTestHelper test) {
+        var payload = new neoforge_carpet.network.ClientRulesPayload(
+                Map.of("fogOff", "true", "structureBlockOutlineDistance", "192"));
+        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),
+                test.getLevel().getServer().registryAccess(), ConnectionType.OTHER);
+        try {
+            neoforge_carpet.network.ClientRulesPayload.STREAM_CODEC.encode(buffer, payload);
+            var decoded = neoforge_carpet.network.ClientRulesPayload.STREAM_CODEC.decode(buffer);
+            test.assertTrue(decoded.values().equals(payload.values()),
+                    "Client rule payload did not round-trip");
+            neoforge_carpet.network.ClientRuleCache.apply(decoded.values());
+            test.assertTrue(neoforge_carpet.network.ClientRuleCache.bool("fogOff", false)
+                            && neoforge_carpet.network.ClientRuleCache.integer("structureBlockOutlineDistance", 96) == 192,
+                    "Client rule cache did not use the synced values");
+        } finally {
+            buffer.release();
+            neoforge_carpet.network.ClientRuleCache.clear();
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 40)
+    public static void flippinCactusRotatesBlocks(GameTestHelper test) {
+        MinecraftServer server = test.getLevel().getServer();
+        RecordingSource output = new RecordingSource();
+        CommandSourceStack source = server.createCommandSourceStack().withSource(output);
+        ServerPlayer player = new ServerPlayer(server, test.getLevel(),
+                new GameProfile(UUID.randomUUID(), "CactusTest"), clientLanguage("en_us"));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CACTUS));
+        run(server, source, "carpet flippinCactus true");
+        try {
+            BlockPos absolute = test.absolutePos(new BlockPos(2, 2, 2));
+            test.getLevel().setBlockAndUpdate(absolute,
+                    Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
+            BlockHitResult hit = new BlockHitResult(
+                    new Vec3(absolute.getX() + 0.5, absolute.getY() + 1.0, absolute.getZ() + 0.5),
+                    Direction.UP, absolute, false);
+            BlockState state = test.getLevel().getBlockState(absolute);
+            test.assertTrue(BlockRotator.flipBlockWithCactus(state, test.getLevel(), player,
+                            InteractionHand.MAIN_HAND, hit),
+                    "Holding a cactus did not flip the stairs");
+            test.assertTrue(test.getLevel().getBlockState(absolute).getValue(StairBlock.HALF) == Half.TOP,
+                    "Stairs half did not flip from bottom to top");
+        } finally {
+            run(server, source, "carpet flippinCactus false");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 80)
+    public static void r1RulesRoundTrip(GameTestHelper test) {
+        MinecraftServer server = test.getLevel().getServer();
+        RecordingSource output = new RecordingSource();
+        CommandSourceStack source = server.createCommandSourceStack().withSource(output);
+        String[][] values = {
+                {"chainStone", "STICK_TO_ALL"},
+                {"creativePlayersLoadChunks", "false"},
+                {"interactionUpdates", "false"},
+                {"tickSyncedWorldBorders", "true"},
+                {"updateSuppressionBlock", "10"},
+                {"thickFungusGrowth", "ALL"},
+                {"structureBlockLimit", "96"},
+                {"xpFromExplosions", "true"},
+                {"antiCheatDisabled", "true"},
+                {"fillUpdates", "false"},
+                {"quasiConnectivity", "0"}
+        };
+        for (String[] pair : values) {
+            run(server, source, "carpet " + pair[0] + " " + pair[1]);
+            test.assertTrue(pair[1].equals(neoforge_carpet.settings.CarpetSettings.find(pair[0]).asString()),
+                    "Rule " + pair[0] + " did not accept " + pair[1]);
+        }
+        for (String[] pair : values) {
+            run(server, source, "carpet removeDefault " + pair[0]);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 80)
+    public static void mergeTntMergesStationaryPrimedTnt(GameTestHelper test) {
+        MinecraftServer server = test.getLevel().getServer();
+        RecordingSource output = new RecordingSource();
+        CommandSourceStack source = server.createCommandSourceStack().withSource(output);
+        ServerLevel level = test.getLevel();
+        BlockPos center = test.absolutePos(new BlockPos(4, 3, 4));
+        level.setBlockAndUpdate(center.below(), Blocks.STONE.defaultBlockState());
+        run(server, source, "carpet mergeTNT true");
+        double spawnY = center.getY() + 3.0;
+        PrimedTnt first = new PrimedTnt(level, center.getX() + 0.5, spawnY, center.getZ() + 0.5, null);
+        PrimedTnt second = new PrimedTnt(level, center.getX() + 0.5, spawnY, center.getZ() + 0.5, null);
+        first.setFuse(200);
+        second.setFuse(200);
+        first.setDeltaMovement(0.0, 0.2, 0.0);
+        second.setDeltaMovement(0.0, 0.2, 0.0);
+        level.addFreshEntity(first);
+        level.addFreshEntity(second);
+        test.startSequence().thenExecuteAfter(80, () -> {
+            int remaining = level.getEntitiesOfClass(PrimedTnt.class,
+                    new AABB(center).inflate(4.0)).size();
+            first.discard();
+            second.discard();
+            run(server, source, "carpet mergeTNT false");
+            test.assertTrue(remaining == 1, "mergeTNT left " + remaining + " TNT entities");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 60)
+    public static void rotatorBlockRotatesWithDispenser(GameTestHelper test) {
+        MinecraftServer server = test.getLevel().getServer();
+        RecordingSource output = new RecordingSource();
+        CommandSourceStack source = server.createCommandSourceStack().withSource(output);
+        ServerLevel level = test.getLevel();
+        BlockPos dispenserPos = test.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(dispenserPos,
+                Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.NORTH));
+        if (level.getBlockEntity(dispenserPos) instanceof DispenserBlockEntity dispenser) {
+            dispenser.setItem(0, new ItemStack(Items.CACTUS));
+        }
+        BlockPos target = dispenserPos.north();
+        level.setBlockAndUpdate(target,
+                Blocks.OBSERVER.defaultBlockState().setValue(net.minecraft.world.level.block.DirectionalBlock.FACING,
+                        Direction.NORTH));
+        run(server, source, "carpet rotatorBlock true");
+        level.setBlockAndUpdate(dispenserPos.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        test.startSequence().thenExecuteAfter(10, () -> {
+            BlockState after = level.getBlockState(target);
+            run(server, source, "carpet rotatorBlock false");
+            test.assertTrue(after.getValue(net.minecraft.world.level.block.DirectionalBlock.FACING) != Direction.NORTH,
+                    "A dispenser with a cactus did not rotate the observer");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 400)
+    public static void overloadTntFollowsItsOwnTerrainSetting(GameTestHelper test) {
+        if (!ModList.get().isLoaded("ae2lt")) {
+            test.succeed();
+            return;
+        }
+        MinecraftServer server = test.getLevel().getServer();
+        RecordingSource output = new RecordingSource();
+        CommandSourceStack source = server.createCommandSourceStack().withSource(output);
+        ServerLevel level = test.getLevel();
+        BlockPos center = test.absolutePos(new BlockPos(5, 2, 5));
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                level.setBlockAndUpdate(center.offset(dx, 0, dz), Blocks.STONE.defaultBlockState());
+            }
+        }
+        run(server, source, "carpet explosionNoBlockDamage true");
+        boolean spawned;
+        Entity[] tntHolder = new Entity[1];
+        try {
+            Class<?> clazz = Class.forName("com.moakiee.ae2lt.entity.OverloadTntEntity");
+            var constructor = clazz.getConstructor(Level.class, double.class, double.class, double.class, LivingEntity.class);
+            Object entity = constructor.newInstance(
+                    new Object[]{level, center.getX() + 0.5, center.getY() + 1.0, center.getZ() + 0.5, null});
+            tntHolder[0] = (Entity) entity;
+            spawned = level.addFreshEntity(tntHolder[0]);
+        } catch (ReflectiveOperationException exception) {
+            run(server, source, "carpet explosionNoBlockDamage false");
+            test.fail("Could not spawn the Overload TNT: " + exception);
+            return;
+        }
+        if (!spawned) {
+            run(server, source, "carpet explosionNoBlockDamage false");
+            test.fail("Overload TNT was not added to the level");
+            return;
+        }
+        test.startSequence().thenExecuteAfter(260, () -> {
+            int remaining = 0;
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    if (level.getBlockState(center.offset(dx, 0, dz)).is(Blocks.STONE)) {
+                        remaining++;
+                    }
+                }
+            }
+            run(server, source, "carpet explosionNoBlockDamage false");
+            test.assertTrue(tntHolder[0].isRemoved(), "The Overload TNT never detonated");
+            test.assertTrue(remaining < 49,
+                    "Carpet blocked the Overload TNT's custom lightning terrain damage");
+        }).thenSucceed();
+    }
+
+    private static void verifyLogCommands(GameTestHelper test) {
+        MinecraftServer server = test.getLevel().getServer();
+        RecordingSource output = new RecordingSource();
+        RecordingConnection connection = new RecordingConnection();
+        GameProfile profile = new GameProfile(UUID.randomUUID(), "HudTest");
+        ClientInformation client = clientLanguage("zh_cn");
+        ServerPlayer player = new ServerPlayer(server, test.getLevel(), profile, client);
+        player.connection = new ServerGamePacketListenerImpl(server, connection, player,
+                new CommonListenerCookie(profile, 0, client, false, ConnectionType.OTHER));
+        CommandSourceStack source = player.createCommandSourceStack().withSource(output).withPermission(0);
+
+        run(server, source, "log");
+        test.assertTrue(output.hasLink("/log tps") && output.hasLink("/log counter") && output.hasLink("/log clear"),
+                "The log menu has no subscription links");
+        run(server, source, "log counter");
+        test.assertTrue(connection.footer.getString().startsWith("white · 总计 0"), "Counter did not default to white");
+        run(server, source, "log counter \"red,blue,red\"");
+        List<String> lines = connection.footer.getString().lines().toList();
+        test.assertTrue(lines.size() == 2 && lines.get(0).startsWith("red · 总计 9")
+                        && lines.get(1).startsWith("blue · 总计 4") && lines.get(0).contains("/小时"),
+                "Counter footer did not report deduplicated totals and rates in the chosen order");
+
+        Component footer = connection.footer;
+        run(server, source, "log counter \"yellow,unknown\"");
+        test.assertTrue(output.contains("unknown") && connection.footer == footer,
+                "An invalid color changed the active counter subscription");
+        run(server, source, "log tps");
+        verifyMobcapsDisplays(test, server, source, connection, output);
+        output.messages.clear();
+        run(server, source, "log");
+        test.assertTrue(output.contains("red,blue") && output.contains("minecraft:the_nether")
+                        && output.hasLink("/log counter clear"), "The log menu lost the chosen options");
+
+        run(server, source, "log counter clear");
+        String remaining = connection.footer.getString();
+        test.assertTrue(remaining.startsWith("TPS ") && remaining.lines().count() > 1 && !remaining.contains("总计"),
+                "Clearing the counter affected the other loggers");
+        run(server, source, "log counter");
+        test.assertTrue(connection.footer.getString().contains("white · 总计 0"),
+                "Toggling the counter kept a previously cleared color");
+        verifyLanguageCommands(test, server, player, source, connection, output);
+        run(server, source, "log clear");
+        test.assertTrue(connection.footer.getString().isEmpty(), "Clearing all loggers left a footer");
+    }
+
+    private static void verifyLanguageCommands(GameTestHelper test, MinecraftServer server, ServerPlayer player,
+                                               CommandSourceStack source, RecordingConnection connection, RecordingSource output) {
+        run(server, source, "log mobcaps overworld");
+        output.messages.clear();
+        run(server, source, "language");
+        test.assertTrue(output.contains("简体中文（跟随客户端）") && output.hasLink("/language en_us")
+                        && output.hasLink("/language zh_tw") && output.hasLink("/language auto"),
+                "Language menu did not use and expose the client locale");
+        run(server, source, "carpet list 漏斗");
+        test.assertTrue(output.hasLink("/carpet hopperCounters"), "Translated rule descriptions were not searchable");
+
+        output.messages.clear();
+        run(server, source, "language zh_tw");
+        Component traditional = connection.footer;
+        test.assertTrue(output.contains("繁體中文") && traditional.getString().contains("敵對：")
+                        && traditional.getString().contains("總計 0"), "Changing language did not refresh the Tab footer");
+        verifyVanillaTextPackets(test, server, traditional, output.messages.getLast());
+        run(server, source, "carpet hopperCounters");
+        test.assertTrue(output.contains("預設 false"), "Rule details did not use the selected locale");
+        run(server, source, "language fr_fr");
+        test.assertTrue(output.contains("不支援語言「fr_fr」") && connection.footer == traditional,
+                "An unsupported locale changed the active language");
+
+        CompoundTag saved = player.saveWithoutId(new CompoundTag());
+        ServerPlayer rejoined = new ServerPlayer(server, test.getLevel(), player.getGameProfile(), clientLanguage("en_us"));
+        rejoined.load(saved);
+        test.assertTrue(CarpetLanguage.forPlayer(rejoined).code().equals("zh_tw"), "Selected language was not persisted");
+        ServerPlayer other = new ServerPlayer(server, test.getLevel(),
+                new GameProfile(UUID.randomUUID(), "OtherLocale"), clientLanguage("en_gb"));
+        test.assertTrue(CarpetLanguage.forPlayer(other).code().equals("en_us"), "Language choice affected another player");
+
+        player.updateOptions(clientLanguage("zh_hk"));
+        run(server, source, "language en_us");
+        test.assertTrue(connection.footer.getString().contains("Hostile: ") && connection.footer.getString().contains("Total 0"),
+                "Explicit English did not override the client's Chinese locale");
+        run(server, source, "language auto");
+        test.assertTrue(connection.footer.getString().contains("敵對："), "Hong Kong auto locale did not resolve to Traditional Chinese");
+        player.updateOptions(clientLanguage("fr_fr"));
+        MetricsHud.refresh(player);
+        test.assertTrue(connection.footer.getString().contains("Hostile: ") && CarpetLanguage.preference(player) == null,
+                "An unsupported client locale did not fall back to English in auto mode");
+
+        // Server-wide language rule: non-auto forces the language below explicit per-player choices.
+        CommandSourceStack op = source.withPermission(4);
+        run(server, op, "carpet language zh_cn");
+        ServerPlayer englishClient = new ServerPlayer(server, test.getLevel(),
+                new GameProfile(UUID.randomUUID(), "EnglishClient"), clientLanguage("en_us"));
+        test.assertTrue(CarpetLanguage.forPlayer(englishClient).code().equals("zh_cn"),
+                "The language rule did not override the client language");
+        run(server, op, "carpet language auto");
+        test.assertTrue(CarpetLanguage.forPlayer(englishClient).code().equals("en_us"),
+                "Auto language did not follow the client language again");
+    }
+
+    private static ClientInformation clientLanguage(String language) {
+        ClientInformation defaults = ClientInformation.createDefault();
+        return new ClientInformation(language, defaults.viewDistance(), defaults.chatVisibility(), defaults.chatColors(),
+                defaults.modelCustomisation(), defaults.mainHand(), defaults.textFilteringEnabled(), defaults.allowsListing());
+    }
+
+    private static void verifyVanillaTextPackets(GameTestHelper test, MinecraftServer server, Component footer, Component menu) {
+        RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), server.registryAccess(), ConnectionType.OTHER);
+        try {
+            ClientboundTabListPacket.STREAM_CODEC.encode(wire, new ClientboundTabListPacket(Component.empty(), footer));
+            Component decoded = ClientboundTabListPacket.STREAM_CODEC.decode(wire).footer();
+            boolean coloredCounter = decoded.visit((style, value) -> {
+                var color = style.getColor();
+                return value.equals("white") && color != null && color.getValue() == DyeColor.WHITE.getTextColor()
+                        ? Optional.of(true) : Optional.empty();
+            }, Style.EMPTY).isPresent();
+            test.assertTrue(decoded.getString().equals(footer.getString()) && coloredCounter,
+                    "Vanilla Tab packet lost translated text or its color");
+            wire.clear();
+            ClientboundSystemChatPacket.STREAM_CODEC.encode(wire, new ClientboundSystemChatPacket(menu, false));
+            Component decodedMenu = ClientboundSystemChatPacket.STREAM_CODEC.decode(wire).content();
+            RecordingSource output = new RecordingSource();
+            output.sendSystemMessage(decodedMenu);
+            test.assertTrue(output.contains("繁體中文") && output.hasLink("/language auto"),
+                    "Vanilla chat packet lost the language menu text or click action");
+        } finally {
+            wire.release();
+        }
+    }
+
+    private static void verifyMobcapsDisplays(GameTestHelper test, MinecraftServer server, CommandSourceStack source,
+                                               RecordingConnection connection, RecordingSource output) {
+        run(server, source, "log mobcaps overworld");
+        List<String> localized = connection.footer.getString().lines().toList();
+        test.assertTrue(localized.size() == 5 && localized.get(1).startsWith("敌对：")
+                        && localized.get(1).contains("被动：") && localized.get(1).contains("美西螈：")
+                        && localized.get(2).startsWith("地下水生：") && localized.get(2).contains("水生环境："),
+                "Localized mobcaps were not split into two Chinese lines");
+
+        run(server, source, "log carpetLegacyMobcaps");
+        Component legacyFooter = connection.footer;
+        List<String> legacy = legacyFooter.getString().lines().toList();
+        test.assertTrue(legacy.size() == 4 && legacy.get(1).matches("(?:-|\\d+)/-?\\d+(?:,(?:-|\\d+)/-?\\d+){7,}"),
+                "Legacy mobcaps were not shown as one comma-separated line of counts and caps");
+        test.assertTrue(!legacyFooter.getString().contains("敌对"), "Both mobcaps styles appeared in the footer");
+        verifyLegacyMobcapColors(test, legacyFooter, legacy.get(1));
+
+        run(server, source, "log mobcaps clear");
+        test.assertTrue(connection.footer == legacyFooter, "Clearing the inactive style replaced the active footer");
+        output.messages.clear();
+        run(server, source, "log");
+        test.assertTrue(output.contains("minecraft:overworld") && output.hasLink("/log carpetLegacyMobcaps clear")
+                        && !output.hasLink("/log mobcaps clear"),
+                "Switching mobcaps styles lost the dimension or left two active subscriptions");
+
+        run(server, source, "log mobcaps nether");
+        test.assertTrue(connection.footer != legacyFooter, "An explicit dimension did not change the mobcaps style");
+        output.messages.clear();
+        run(server, source, "log");
+        test.assertTrue(output.hasLink("/log mobcaps clear") && !output.hasLink("/log carpetLegacyMobcaps clear"),
+                "Changing the mobcaps dimension left the old style subscribed");
+    }
+
+    private static void verifyLegacyMobcapColors(GameTestHelper test, Component footer, String line) {
+        Component display = footer.getSiblings().stream().filter(part -> part.getString().equals(line)).findFirst().orElseThrow();
+        List<ChatFormatting> capColors = List.of(ChatFormatting.DARK_RED, ChatFormatting.DARK_GREEN,
+                ChatFormatting.DARK_GRAY, ChatFormatting.WHITE, ChatFormatting.WHITE, ChatFormatting.DARK_BLUE,
+                ChatFormatting.DARK_AQUA, ChatFormatting.WHITE);
+        List<Component> parts = display.getSiblings();
+        for (int i = 0; i < capColors.size(); i++) {
+            int offset = i * 4;
+            Component count = parts.get(offset);
+            if (count.getString().equals("-")) {
+                test.assertTrue(hasColor(count, ChatFormatting.GRAY), "A missing count did not use gray");
+            }
+            test.assertTrue(hasColor(parts.get(offset + 1), ChatFormatting.GRAY), "The cap divider did not use gray");
+            test.assertTrue(hasColor(parts.get(offset + 2), capColors.get(i)), "The cap did not use its category color");
+            if (i < capColors.size() - 1) {
+                test.assertTrue(hasColor(parts.get(offset + 3), ChatFormatting.GRAY), "A separator did not use gray");
+            }
+        }
+    }
+
+    private static boolean hasColor(Component component, ChatFormatting color) {
+        return TextColor.fromLegacyFormat(color).equals(component.getStyle().getColor());
+    }
+
+    private static void verifyRuleCommands(GameTestHelper test, MinecraftServer server,
+                                           CommandSourceStack source, RecordingSource output) {
+        CommandSourceStack playerSource = source.withPermission(0);
+        var ruleValue = server.getCommands().getDispatcher().findNode(List.of("carpet", "hopperCounters", "enabled"));
+        test.assertTrue(!ruleValue.canUse(playerSource), "Non-operators can change the hopper counter rule");
+
+        run(server, playerSource, "carpet");
+        test.assertTrue(output.hasLink("/carpet list") && output.hasLink("/carpet list feature"),
+                "The rule overview has no clickable list and category links");
+        for (String query : List.of("", " feature", " HOPPER", " wool")) {
+            output.messages.clear();
+            run(server, playerSource, "carpet list" + query);
+            test.assertTrue(output.hasLink("/carpet hopperCounters"), "Rules did not match filter " + query);
+        }
+        output.messages.clear();
+        run(server, playerSource, "carpet list missing_rule");
+        test.assertTrue(output.contains("No matching rules") && !output.hasLink("/carpet hopperCounters"),
+                "An unmatched query returned an unrelated rule");
+
+        output.messages.clear();
+        run(server, playerSource, "carpet hopperCounters");
+        test.assertTrue(output.contains("Default false") && !output.hasLink("/carpet hopperCounters true"),
+                "A read-only player did not receive a read-only rule page");
+        run(server, source, "carpet hopperCounters");
+        test.assertTrue(output.hasLink("/carpet hopperCounters true") && output.hasLink("/carpet hopperCounters false"),
+                "An operator did not receive links to change the rule");
+
+        output.messages.clear();
+        run(server, playerSource, "carpet list command");
+        test.assertTrue(output.hasLink("/carpet commandPlayer") && output.hasLink("/carpet allowSpawningOfflinePlayers")
+                && output.hasLink("/carpet allowListingFakePlayers"), "Player rules are missing from the command category");
+        String originalPlayerRule = NeoForgeCarpet.playerCommandPermission();
+        boolean originalOfflineRule = NeoForgeCarpet.allowSpawningOfflinePlayers();
+        boolean originalListingRule = NeoForgeCarpet.allowListingFakePlayers();
+        try {
+            run(server, source, "carpet commandPlayer invalid");
+            test.assertTrue(NeoForgeCarpet.playerCommandPermission().equals(originalPlayerRule),
+                    "An invalid permission was written to the world config");
+            run(server, source, "carpet commandPlayer true");
+            test.assertTrue(NeoForgeCarpet.canUsePlayerCommands(playerSource), "The live /player permission was not updated");
+            run(server, playerSource, "carpet commandPlayer false");
+            test.assertTrue(NeoForgeCarpet.canUsePlayerCommands(playerSource), "A non-operator changed the /player permission");
+            run(server, source, "carpet allowSpawningOfflinePlayers false");
+            run(server, source, "carpet allowListingFakePlayers true");
+            test.assertTrue(!NeoForgeCarpet.allowSpawningOfflinePlayers() && NeoForgeCarpet.allowListingFakePlayers(),
+                    "The player rules did not update the game config");
+        } finally {
+            run(server, source, "carpet commandPlayer " + originalPlayerRule);
+            run(server, source, "carpet allowSpawningOfflinePlayers " + originalOfflineRule);
+            run(server, source, "carpet allowListingFakePlayers " + originalListingRule);
+        }
+
+        run(server, source, "carpet defaultLoggers tps,carpetLegacyMobcaps");
+        test.assertTrue(neoforge_carpet.settings.CarpetSettings.defaultLoggers.value()
+                        .equals("tps,carpetLegacyMobcaps"),
+                "defaultLoggers rejected the tps,carpetLegacyMobcaps combination");
+        run(server, source, "carpet defaultLoggers none");
+    }
+
+    private static HopperBlockEntity placeHopper(GameTestHelper test, BlockPos pos, ItemStack stack) {
+        return placeHopper(test, pos, Direction.EAST, stack);
+    }
+
+    private static HopperBlockEntity placeHopper(GameTestHelper test, BlockPos pos, Direction facing, ItemStack stack) {
+        test.setBlock(pos, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, facing));
+        HopperBlockEntity hopper = test.getBlockEntity(pos);
+        hopper.setItem(0, stack);
+        return hopper;
+    }
+
+    private static void placeModReceiver(GameTestHelper test, String namespace, String blockId,
+                                         BlockPos hopper, Direction facing, Item item) {
+        Block block = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath(namespace, blockId))
+                .orElseThrow();
+        test.setBlock(hopper.relative(facing), block);
+        placeHopper(test, hopper, facing, new ItemStack(item));
+    }
+
+    private static void assertModTransfer(GameTestHelper test, BlockPos hopper, Direction facing, Item item, String name) {
+        IItemHandler inventory = test.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
+                test.absolutePos(hopper.relative(facing)), facing.getOpposite());
+        test.assertTrue(inventory != null, name + " has no inventory capability on the hopper side");
+        int count = 0;
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (stack.is(item)) {
+                count += stack.getCount();
+            }
+        }
+        test.assertTrue(count == 1, "Hopper did not transfer its item to " + name);
+    }
+
+    private static void run(MinecraftServer server, CommandSourceStack source, String command) {
+        server.getCommands().performPrefixedCommand(source, command);
+    }
+
+    private static final class RecordingConnection extends Connection {
+        private Component footer = Component.empty();
+
+        private RecordingConnection() {
+            super(PacketFlow.SERVERBOUND);
+        }
+
+        @Override
+        public void send(Packet<?> packet, PacketSendListener listener, boolean flush) {
+            if (packet instanceof ClientboundTabListPacket tabList) {
+                footer = tabList.footer();
+            }
+        }
+    }
+
+    static final class RecordingSource implements CommandSource {
+        private final List<Component> messages = new ArrayList<>();
+
+        boolean contains(String text) {
+            return messages.stream().anyMatch(message -> message.getString().contains(text));
+        }
+
+        void clear() {
+            messages.clear();
+        }
+
+        private boolean hasLink(String command) {
+            return messages.stream().anyMatch(message -> message.visit((style, text) ->
+                    Optional.ofNullable(style.getClickEvent()).filter(click ->
+                            click.getAction() == ClickEvent.Action.RUN_COMMAND && click.getValue().equals(command)),
+                    Style.EMPTY).isPresent());
+        }
+
+        @Override
+        public void sendSystemMessage(Component message) {
+            messages.add(message);
+        }
+
+        @Override
+        public boolean acceptsSuccess() {
+            return true;
+        }
+
+        @Override
+        public boolean acceptsFailure() {
+            return true;
+        }
+
+        @Override
+        public boolean shouldInformAdmins() {
+            return false;
+        }
+    }
+}

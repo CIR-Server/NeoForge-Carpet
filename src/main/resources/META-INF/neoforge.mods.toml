@@ -1,0 +1,34 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "neoforge_carpet"
+version = "${mod_version}"
+displayName = "NeoForge Carpet"
+authors = "Real_Infinistar"
+logoFile = "neoforge-carpet-logo.png"
+description = '''
+Early alpha test release. Back up your world save before using this build.
+早期测试版。使用前请先备份存档。
+
+An unofficial NeoForge port of Fabric Carpet. It includes most of Carpet's core features and aims to cover nearly all of the original functionality. Some rules and tools are still being ported.
+Portions of the code were generated with AI assistance from DeepSeek and OpenAI Codex (GPT-6).
+'''
+
+[[mixins]]
+config = "neoforge_carpet.mixins.json"
+
+[[dependencies.neoforge_carpet]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.267,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.neoforge_carpet]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"

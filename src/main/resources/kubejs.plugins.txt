@@ -1,0 +1,1 @@
+neoforge_carpet.compat.kubejs.CarpetKubeJsPlugin kubejs

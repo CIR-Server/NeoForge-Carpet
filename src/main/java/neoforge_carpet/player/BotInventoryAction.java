@@ -1,0 +1,72 @@
+package neoforge_carpet.player;
+
+import java.util.Locale;
+
+import static neoforge_carpet.player.EntityPlayerActionPack.Action;
+import static neoforge_carpet.player.EntityPlayerActionPack.ActionType;
+
+public enum BotInventoryAction {
+    ATTACK_ONCE, ATTACK_CONTINUOUS, ATTACK_INTERVAL, ATTACK_STOP,
+    USE_ONCE, USE_CONTINUOUS, USE_INTERVAL, USE_STOP,
+    MOVE_FORWARD, MOVE_BACKWARD, MOVE_LEFT, MOVE_RIGHT, MOVE_STOP,
+    YAW_EAST, YAW_SOUTH, YAW_WEST, YAW_NORTH, YAW_ANGLE,
+    PITCH_UP, PITCH_DOWN, PITCH_FORWARD, PITCH_ANGLE,
+    SNEAK_ON, SNEAK_OFF, REFILL;
+
+    public static final int MAX_INTERVAL = 32767;
+    private static final BotInventoryAction[] WIRE_VALUES = values();
+
+    static BotInventoryAction byId(int id) {
+        return id >= 0 && id < WIRE_VALUES.length ? WIRE_VALUES[id] : null;
+    }
+
+    boolean apply(CarpetPlayer bot, int ticks, float degrees) {
+        if (this == ATTACK_INTERVAL || this == USE_INTERVAL) {
+            if (ticks < 1 || ticks > MAX_INTERVAL) {
+                return false;
+            }
+        }
+        if ((this == YAW_ANGLE || this == PITCH_ANGLE) && !Float.isFinite(degrees)) {
+            return false;
+        }
+        if (this == PITCH_ANGLE && (degrees < -90 || degrees > 90)) {
+            return false;
+        }
+        EntityPlayerActionPack actions = bot.actions();
+        switch (this) {
+            case ATTACK_ONCE -> actions.start(ActionType.ATTACK, Action.once());
+            case ATTACK_CONTINUOUS -> actions.start(ActionType.ATTACK, Action.continuous());
+            case ATTACK_INTERVAL -> actions.start(ActionType.ATTACK, Action.interval(ticks));
+            case ATTACK_STOP -> actions.start(ActionType.ATTACK, null);
+            case USE_ONCE -> actions.start(ActionType.USE, Action.once());
+            case USE_CONTINUOUS -> actions.start(ActionType.USE, Action.continuous());
+            case USE_INTERVAL -> actions.start(ActionType.USE, Action.interval(ticks));
+            case USE_STOP -> actions.start(ActionType.USE, null);
+            case MOVE_FORWARD -> actions.stopWalking().setForward(1);
+            case MOVE_BACKWARD -> actions.stopWalking().setForward(-1);
+            case MOVE_LEFT -> actions.stopWalking().setStrafing(1);
+            case MOVE_RIGHT -> actions.stopWalking().setStrafing(-1);
+            case MOVE_STOP -> actions.stopWalking();
+            case YAW_EAST -> actions.look(-90, bot.getXRot());
+            case YAW_SOUTH -> actions.look(0, bot.getXRot());
+            case YAW_WEST -> actions.look(90, bot.getXRot());
+            case YAW_NORTH -> actions.look(180, bot.getXRot());
+            case YAW_ANGLE -> actions.look(degrees, bot.getXRot());
+            case PITCH_UP -> actions.look(bot.getYRot(), -90);
+            case PITCH_DOWN -> actions.look(bot.getYRot(), 90);
+            case PITCH_FORWARD -> actions.look(bot.getYRot(), 0);
+            case PITCH_ANGLE -> actions.look(bot.getYRot(), degrees);
+            case SNEAK_ON -> actions.setSneaking(true);
+            case SNEAK_OFF -> actions.setSneaking(false);
+            case REFILL -> bot.setRefillEnabled(!bot.refillEnabled());
+        }
+        return true;
+    }
+
+    String feedback(CarpetPlayer bot) {
+        if (this == REFILL) {
+            return bot.refillEnabled() ? "refill on" : "refill off";
+        }
+        return name().toLowerCase(Locale.ROOT).replace('_', ' ');
+    }
+}

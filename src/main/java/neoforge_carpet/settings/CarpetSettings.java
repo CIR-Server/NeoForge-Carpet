@@ -1,0 +1,392 @@
+package neoforge_carpet.settings;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Carpet rule registry.
+ *
+ * <p>Every rule exists as a static {@link Setting}; {@link #define} attaches the
+ * NeoForge server configuration entries. The server config is stored per world
+ * (or in {@code config/} on a dedicated server), is read when the world loads, and
+ * therefore provides the startup overrides Carpet stores in {@code carpet.conf}.
+ * {@code setDefault} writes the current value back to that file and
+ * {@code removeDefault} restores the code default.</p>
+ */
+public final class CarpetSettings {
+    private static final List<String> COMMAND = List.of("command");
+    private static final List<String> CREATIVE = List.of("creative");
+    private static final List<String> SURVIVAL = List.of("survival");
+    private static final List<String> FEATURE = List.of("feature");
+    private static final List<String> TNT = List.of("tnt");
+    private static final List<String> BUGFIX = List.of("bugfix");
+    private static final List<String> OPTIMIZATION = List.of("optimization");
+    private static final List<String> CLIENT = List.of("client");
+    private static final List<String> SCARPET = List.of("scarpet");
+
+    // Existing NeoForge Carpet rules. Key names are unchanged so stored configs survive.
+    public static final Setting<Boolean> hopperCounters =
+            Setting.bool("hopperCounters", List.of("command", "creative", "feature"), "rules.hopper_description", false);
+    // Ported from the Codex side of the merge; the key stays top-level to preserve stored configs.
+    public static final Setting<Boolean> explosionNoBlockDamage =
+            Setting.bool("explosionNoBlockDamage", List.of("creative", "tnt"),
+                    "rules.explosion_no_block_damage", false);
+    public static final Setting<String> commandPlayer =
+            Setting.permission("commandPlayer", COMMAND, "rules.command_player_description", "ops");
+    public static final Setting<String> commandDistance =
+            Setting.permission("commandDistance", COMMAND, "rules.command_distance_description", "true");
+    public static final Setting<String> commandScript =
+            Setting.permission("commandScript", COMMAND, "rules.command_script_description", "true");
+    public static final Setting<String> commandScriptACE =
+            Setting.permission("commandScriptACE", COMMAND, "rules.script_ace_description", "ops");
+    public static final Setting<Boolean> scriptsAutoload =
+            Setting.bool("scriptsAutoload", COMMAND, "rules.scripts_autoload_description", true);
+    public static final Setting<Boolean> allowSpawningOfflinePlayers =
+            Setting.bool("allowSpawningOfflinePlayers", COMMAND, "rules.offline_players_description", true);
+    public static final Setting<Boolean> allowSpawningWhitelistedPlayers =
+            Setting.bool("allowSpawningWhitelistedPlayers", COMMAND, "rules.whitelisted_players_description", false);
+    public static final Setting<Boolean> allowListingFakePlayers =
+            Setting.bool("allowListingFakePlayers", COMMAND, "rules.list_fake_players_description", false);
+    public static final Setting<String> fakePlayerClearInventory =
+            Setting.text("fakePlayerClearInventory", COMMAND, "rules.fake_inventory_clear_description",
+                    "firstSpawn", true, "false", "firstSpawn", "true");
+
+    public static final Setting<Boolean> compressedEggs =
+            Setting.bool("compressedEggs", FEATURE, "rules.compressed_eggs_description", false);
+    public static final Setting<Boolean> compressedPearl =
+            Setting.bool("compressedPearl", FEATURE, "rules.compressed_pearl_description", false);
+    public static final Setting<Boolean> compressedBucket =
+            Setting.bool("compressedBucket", FEATURE, "rules.compressed_bucket_description", false);
+    public static final Setting<Boolean> tripwireDupeReintroduced =
+            Setting.bool("tripwireDupeReintroduced", FEATURE, "rules.tripwire_dupe_description", true);
+
+    // Easy rules.
+    public static final Setting<String> commandSpawn =
+            Setting.permission("commandSpawn", COMMAND, "rules.command_spawn_description", "ops");
+    public static final Setting<String> commandLog =
+            Setting.permission("commandLog", COMMAND, "rules.command_log_description", "true");
+    public static final Setting<String> commandProfile =
+            Setting.permission("commandProfile", COMMAND, "rules.command_profile_description", "true");
+    public static final Setting<String> commandInfo =
+            Setting.permission("commandInfo", COMMAND, "rules.command_info_description", "true");
+    public static final Setting<String> commandPerimeterInfo =
+            Setting.permission("commandPerimeterInfo", COMMAND, "rules.command_perimeter_info_description", "true");
+    public static final Setting<String> commandDraw =
+            Setting.permission("commandDraw", COMMAND, "rules.command_draw_description", "true");
+    public static final Setting<String> commandTrackAI =
+            Setting.permission("commandTrackAI", COMMAND, "rules.command_track_ai_description", "ops");
+    public static final Setting<Integer> perfPermissionLevel =
+            Setting.integer("perfPermissionLevel", CREATIVE, "rules.perf_permission_level_description", 4, 0, 4, "2", "4");
+    public static final Setting<Boolean> scriptsDebugging =
+            Setting.bool("scriptsDebugging", SCARPET, "rules.scripts_debugging_description", false);
+    public static final Setting<Boolean> scriptsOptimization =
+            Setting.bool("scriptsOptimization", SCARPET, "rules.scripts_optimization_description", true);
+    public static final Setting<String> scriptsAppStore =
+            Setting.text("scriptsAppStore", SCARPET, "rules.scripts_app_store_description",
+                    "gnembon/scarpet/contents/programs", false);
+    public static final Setting<Boolean> carpets =
+            Setting.bool("carpets", SURVIVAL, "rules.carpets_description", false);
+    public static final Setting<String> customMOTD =
+            Setting.text("customMOTD", CREATIVE, "rules.custom_motd_description", "_", false, "_");
+    public static final Setting<Integer> pingPlayerListLimit =
+            Setting.integer("pingPlayerListLimit", CREATIVE, "rules.ping_player_list_limit_description",
+                    12, 0, 1000, "0", "12", "20", "40");
+    public static final Setting<Boolean> persistentParrots =
+            Setting.bool("persistentParrots", List.of("survival", "feature"), "rules.persistent_parrots_description", false);
+    public static final Setting<Boolean> tntPrimerMomentumRemoved =
+            Setting.bool("tntPrimerMomentumRemoved", List.of("creative", "tnt"),
+                    "rules.tnt_primer_momentum_removed_description", false);
+    public static final Setting<Double> hardcodeTNTangle =
+            Setting.decimal("hardcodeTNTangle", TNT, "rules.hardcode_tnt_angle_description", -1.0, -1.0, 360.0, "-1");
+    public static final Setting<Boolean> tntDoNotUpdate =
+            Setting.bool("tntDoNotUpdate", List.of("creative", "tnt"), "rules.tnt_do_not_update_description", false);
+    public static final Setting<Boolean> movableAmethyst =
+            Setting.bool("movableAmethyst", FEATURE, "rules.movable_amethyst_description", false);
+    public static final Setting<Boolean> silverFishDropGravel =
+            Setting.bool("silverFishDropGravel", FEATURE, "rules.silverfish_drop_gravel_description", false);
+    public static final Setting<Boolean> missingTools =
+            Setting.bool("missingTools", SURVIVAL, "rules.missing_tools_description", false);
+    public static final Setting<Boolean> moreBlueSkulls =
+            Setting.bool("moreBlueSkulls", CREATIVE, "rules.more_blue_skulls_description", false);
+    public static final Setting<Boolean> cleanLogs =
+            Setting.bool("cleanLogs", List.of("survival", "client"), "rules.clean_logs_description", false);
+    public static final Setting<Integer> structureBlockOutlineDistance =
+            Setting.integer("structureBlockOutlineDistance", List.of("creative", "client"),
+                    "rules.structure_block_outline_distance_description", 96, 0, 4096, "96", "192", "2048");
+    public static final Setting<Boolean> flippinCactus =
+            Setting.bool("flippinCactus", List.of("creative", "survival", "feature"),
+                    "rules.flippin_cactus_description", false);
+    public static final Setting<String> chainStone =
+            Setting.text("chainStone", List.of("experimental", "feature"), "rules.chain_stone_description",
+                    "FALSE", true, "TRUE", "FALSE", "STICK_TO_ALL");
+    public static final Setting<Boolean> creativePlayersLoadChunks =
+            Setting.bool("creativePlayersLoadChunks", List.of("creative", "feature"),
+                    "rules.creative_players_load_chunks_description", true);
+    public static final Setting<Boolean> interactionUpdates =
+            Setting.bool("interactionUpdates", CREATIVE, "rules.interaction_updates_description", true);
+    public static final Setting<Boolean> tickSyncedWorldBorders =
+            Setting.bool("tickSyncedWorldBorders", FEATURE, "rules.tick_synced_world_borders_description", false);
+    public static final Setting<Integer> updateSuppressionBlock =
+            Setting.integer("updateSuppressionBlock", CREATIVE, "rules.update_suppression_block_description",
+                    -1, -1, 10000, "-1", "0", "10", "50");
+    public static final Setting<String> thickFungusGrowth =
+            Setting.text("thickFungusGrowth", List.of("survival", "feature"),
+                    "rules.thick_fungus_growth_description", "FALSE", true, "FALSE", "RANDOM", "ALL");
+    public static final Setting<Integer> structureBlockLimit =
+            Setting.integer("structureBlockLimit", CREATIVE, "rules.structure_block_limit_description",
+                    48, 48, 4096, "48", "96", "192", "256");
+    public static final Setting<Boolean> rotatorBlock =
+            Setting.bool("rotatorBlock", List.of("feature", "dispenser"), "rules.rotator_block_description", false);
+    public static final Setting<Boolean> mergeTNT =
+            Setting.bool("mergeTNT", TNT, "rules.merge_tnt_description", false);
+    public static final Setting<Boolean> xpFromExplosions =
+            Setting.bool("xpFromExplosions", List.of("survival", "feature"), "rules.xp_from_explosions_description", false);
+    public static final Setting<Boolean> antiCheatDisabled =
+            Setting.bool("antiCheatDisabled", List.of("creative", "survival"),
+                    "rules.anti_cheat_disabled_description", false);
+    public static final Setting<Boolean> fillUpdates =
+            Setting.bool("fillUpdates", CREATIVE, "rules.fill_updates_description", true);
+    public static final Setting<Integer> quasiConnectivity =
+            Setting.integer("quasiConnectivity", CREATIVE, "rules.quasi_connectivity_description",
+                    1, 0, 1024, "0", "1", "2");
+
+    // Medium rules.
+    public static final Setting<String> language =
+            Setting.text("language", FEATURE, "rules.language_description", "auto", true,
+                    "auto", "en_us", "zh_cn", "zh_tw");
+    public static final Setting<String> carpetCommandPermissionLevel =
+            Setting.permission("carpetCommandPermissionLevel", CREATIVE,
+                    "rules.carpet_command_permission_level_description", "ops");
+    public static final Setting<String> defaultLoggers =
+            Setting.text("defaultLoggers", List.of("creative", "survival"), "rules.default_loggers_description",
+                    "none", false, "none", "tps", "mobcaps", "carpetLegacyMobcaps",
+                    "tps,mobcaps", "tps,carpetLegacyMobcaps");
+    public static final Setting<Boolean> ctrlQCraftingFix =
+            Setting.bool("ctrlQCraftingFix", List.of("bugfix", "survival"), "rules.ctrl_q_crafting_fix_description", false);
+    public static final Setting<Boolean> xpNoCooldown =
+            Setting.bool("xpNoCooldown", CREATIVE, "rules.xp_no_cooldown_description", false);
+    public static final Setting<Boolean> huskSpawningInTemples =
+            Setting.bool("huskSpawningInTemples", FEATURE, "rules.husk_spawning_in_temples_description", false);
+    public static final Setting<Boolean> shulkerSpawningInEndCities =
+            Setting.bool("shulkerSpawningInEndCities", FEATURE, "rules.shulker_spawning_in_end_cities_description", false);
+    public static final Setting<Boolean> piglinsSpawningInBastions =
+            Setting.bool("piglinsSpawningInBastions", FEATURE, "rules.piglins_spawning_in_bastions_description", false);
+    public static final Setting<Boolean> renewableSponges =
+            Setting.bool("renewableSponges", FEATURE, "rules.renewable_sponges_description", false);
+    public static final Setting<Boolean> desertShrubs =
+            Setting.bool("desertShrubs", FEATURE, "rules.desert_shrubs_description", false);
+    public static final Setting<Boolean> summonNaturalLightning =
+            Setting.bool("summonNaturalLightning", CREATIVE, "rules.summon_natural_lightning_description", false);
+    public static final Setting<Boolean> liquidDamageDisabled =
+            Setting.bool("liquidDamageDisabled", CREATIVE, "rules.liquid_damage_disabled_description", false);
+    public static final Setting<Boolean> smoothClientAnimations =
+            Setting.bool("smoothClientAnimations", List.of("creative", "survival", "client"),
+                    "rules.smooth_client_animations_description", true);
+    public static final Setting<Integer> pushLimit =
+            Setting.integer("pushLimit", CREATIVE, "rules.push_limit_description", 12, 1, 1000, "10", "12", "14", "100");
+    public static final Setting<Integer> railPowerLimit =
+            Setting.integer("railPowerLimit", CREATIVE, "rules.rail_power_limit_description", 9, 1, 256, "9", "15", "30");
+    public static final Setting<Integer> forceloadLimit =
+            Setting.integer("forceloadLimit", CREATIVE, "rules.forceload_limit_description", 256, 1, 65536, "256");
+    public static final Setting<Integer> maxEntityCollisions =
+            Setting.integer("maxEntityCollisions", OPTIMIZATION, "rules.max_entity_collisions_description",
+                    0, 0, 1024, "0", "1", "20");
+    public static final Setting<Integer> viewDistance =
+            Setting.integer("viewDistance", CREATIVE, "rules.view_distance_description", 0, 0, 32, "0", "12", "16", "32");
+    public static final Setting<Integer> simulationDistance =
+            Setting.integer("simulationDistance", CREATIVE, "rules.simulation_distance_description",
+                    0, 0, 32, "0", "12", "16", "32");
+    public static final Setting<String> renewableCoral =
+            Setting.text("renewableCoral", FEATURE, "rules.renewable_coral_description", "FALSE", true,
+                    "FALSE", "TRUE", "EXPANDED");
+    public static final Setting<Boolean> renewableBlackstone =
+            Setting.bool("renewableBlackstone", FEATURE, "rules.renewable_blackstone_description", false);
+    public static final Setting<Boolean> renewableDeepslate =
+            Setting.bool("renewableDeepslate", FEATURE, "rules.renewable_deepslate_description", false);
+    public static final Setting<Boolean> placementRotationFix =
+            Setting.bool("placementRotationFix", BUGFIX, "rules.placement_rotation_fix_description", false);
+    public static final Setting<Boolean> fogOff =
+            Setting.bool("fogOff", CLIENT, "rules.fog_off_description", false);
+    public static final Setting<Double> creativeFlySpeed =
+            Setting.decimal("creativeFlySpeed", List.of("creative", "client"),
+                    "rules.creative_fly_speed_description", 1.0, 0.0, 1024.0);
+    public static final Setting<Double> creativeFlyDrag =
+            Setting.decimal("creativeFlyDrag", List.of("creative", "client"),
+                    "rules.creative_fly_drag_description", 0.09, 0.0, 1.0);
+    public static final Setting<String> structureBlockIgnored =
+            Setting.text("structureBlockIgnored", CREATIVE, "rules.structure_block_ignored_description",
+                    "minecraft:structure_void", false, "minecraft:structure_void", "minecraft:air");
+    public static final Setting<Boolean> lightningKillsDropsFix =
+            Setting.bool("lightningKillsDropsFix", BUGFIX, "rules.lightning_kills_drops_fix_description", false);
+    public static final Setting<Integer> sculkSensorRange =
+            Setting.integer("sculkSensorRange", CREATIVE, "rules.sculk_sensor_range_description", 8, 1, 32, "8", "16", "32");
+
+    private static final Map<String, Setting<?>> BY_NAME;
+    private static final List<String> RULE_CATEGORIES;
+    private static boolean locked;
+    private static ModConfigSpec.BooleanValue lockedEntry;
+
+    static {
+        Map<String, Setting<?>> byName = new LinkedHashMap<>();
+        Set<String> categories = new LinkedHashSet<>();
+        for (Setting<?> rule : Setting.all()) {
+            byName.put(rule.name.toLowerCase(Locale.ROOT), rule);
+            categories.addAll(rule.categories);
+        }
+        BY_NAME = Map.copyOf(byName);
+        RULE_CATEGORIES = List.copyOf(categories);
+    }
+
+    private CarpetSettings() {
+    }
+
+    /** Attaches every rule and the lock flag to the server config spec. */
+    public static void define(ModConfigSpec.Builder builder) {
+        builder.comment("Carpet rules. Values are read when the world loads, so this file acts as the startup overrides.");
+        // No push(): existing configs store these keys at the top level.
+        for (Setting<?> rule : Setting.all()) {
+            bind(builder, rule);
+        }
+        lockedEntry = builder.comment("Locks rule changes; setDefault and removeDefault are refused while true.")
+                .define("locked", false);
+    }
+
+    private static <T> java.util.function.Supplier<T> guarded(ModConfigSpec.ConfigValue<T> value, T fallback) {
+        return () -> {
+            try {
+                return value.get();
+            } catch (IllegalStateException notLoadedYet) {
+                return fallback;
+            }
+        };
+    }
+
+    /** Config comments are written in English so the TOML stays readable. */
+    private static String englishDescription(Setting<?> rule) {
+        neoforge_carpet.i18n.CarpetLanguage english = neoforge_carpet.i18n.CarpetLanguage.byCode("en_us");
+        return english == null ? rule.description : english.string(rule.description, rule.description);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void bind(ModConfigSpec.Builder builder, Setting<?> rule) {
+        String comment = englishDescription(rule);
+        if (rule.defaultValue instanceof Boolean) {
+            boolean defaultValue = (Boolean) rule.defaultValue;
+            ModConfigSpec.BooleanValue value = builder.comment(comment).define(rule.name, defaultValue);
+            ((Setting<Boolean>) rule).bind(guarded(value, defaultValue), applied -> {
+                value.set(applied);
+                value.save();
+            });
+        } else if (rule.defaultValue instanceof Integer) {
+            int defaultValue = (Integer) rule.defaultValue;
+            ModConfigSpec.IntValue value = builder.comment(comment)
+                    .defineInRange(rule.name, defaultValue, rule.intMin(), rule.intMax());
+            ((Setting<Integer>) rule).bind(guarded(value, defaultValue), applied -> {
+                value.set(applied);
+                value.save();
+            });
+        } else if (rule.defaultValue instanceof Double) {
+            double defaultValue = (Double) rule.defaultValue;
+            ModConfigSpec.DoubleValue value = builder.comment(comment)
+                    .defineInRange(rule.name, defaultValue, rule.doubleMin(), rule.doubleMax());
+            ((Setting<Double>) rule).bind(guarded(value, defaultValue), applied -> {
+                value.set(applied);
+                value.save();
+            });
+        } else {
+            String defaultValue = (String) rule.defaultValue;
+            ModConfigSpec.ConfigValue<String> value = builder.comment(comment)
+                    .define(rule.name, defaultValue,
+                            option -> option instanceof String text && rule.acceptsForConfig(text));
+            ((Setting<String>) rule).bind(guarded(value, defaultValue), applied -> {
+                value.set(applied);
+                value.save();
+            });
+        }
+    }
+
+    public static List<Setting<?>> rules() {
+        return Setting.all();
+    }
+
+    public static List<String> categories() {
+        return RULE_CATEGORIES;
+    }
+
+    public static Setting<?> find(String name) {
+        return BY_NAME.get(name.toLowerCase(Locale.ROOT));
+    }
+
+    public static List<Setting<?>> nonDefault() {
+        return Setting.all().stream().filter(rule -> !rule.isDefault()).toList();
+    }
+
+    public static boolean locked() {
+        if (locked) {
+            return true;
+        }
+        if (lockedEntry == null) {
+            return false;
+        }
+        try {
+            return lockedEntry.get();
+        } catch (IllegalStateException notLoadedYet) {
+            return false;
+        }
+    }
+
+    public static void setLocked(boolean value) {
+        locked = value;
+        if (lockedEntry != null) {
+            lockedEntry.set(value);
+            lockedEntry.save();
+        }
+    }
+
+    public static void reapplyAll() {
+        for (Setting<?> rule : Setting.all()) {
+            rule.reapply();
+        }
+    }
+
+    public static boolean isOn(String name) {
+        Setting<?> rule = find(name);
+        return rule != null && Boolean.TRUE.equals(rule.value());
+    }
+
+    public static int intOf(String name) {
+        Setting<?> rule = find(name);
+        return rule == null || !(rule.value() instanceof Integer value) ? 0 : value;
+    }
+
+    public static double doubleOf(String name) {
+        Setting<?> rule = find(name);
+        return rule == null || !(rule.value() instanceof Double value) ? 0 : value;
+    }
+
+    public static String textOf(String name) {
+        Setting<?> rule = find(name);
+        return rule == null ? "" : String.valueOf(rule.value());
+    }
+
+    /** Mirrors the permission option semantics used by the existing commands. */
+    public static boolean permits(CommandSourceStack source, String permission) {
+        return switch (permission) {
+            case "true" -> true;
+            case "false" -> false;
+            case "ops" -> source.hasPermission(2);
+            default -> source.hasPermission(Integer.parseInt(permission));
+        };
+    }
+
+    public static boolean allows(CommandSourceStack source, Setting<String> permissionRule) {
+        return permits(source, permissionRule.value());
+    }
+}

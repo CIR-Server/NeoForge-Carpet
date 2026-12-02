@@ -1,0 +1,77 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+group = 'neoforge_carpet'
+version = mod_version
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    maven {
+        url = uri("https://maven.latvian.dev/releases")
+        content {
+            includeGroup("dev.latvian.mods")
+        }
+    }
+}
+
+dependencies {
+    // NeoForge bundles MixinExtras at runtime.
+    compileOnly("io.github.llamalad7:mixinextras-common:0.5.5")
+    compileOnly("dev.latvian.mods:kubejs-neoforge:2101.7.2-build.381") {
+        transitive = false
+    }
+}
+
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+neoForge {
+    version = neo_version
+    addModdingDependenciesTo(sourceSets.gameTest)
+
+    mods {
+        neoforge_carpet {
+            sourceSet sourceSets.main
+        }
+        neoforge_carpet_test {
+            sourceSet sourceSets.gameTest
+        }
+    }
+
+    runs {
+        server {
+            server()
+            programArgument '--nogui'
+            loadedMods.set([mods.neoforge_carpet])
+        }
+        gameTestServer {
+            server()
+            gameDirectory.set(layout.buildDirectory.dir('game-test'))
+            systemProperty 'neoforge.gameTestServer', 'true'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'neoforge_carpet_test'
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    inputs.property('mod_version', mod_version)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(mod_version: mod_version)
+    }
+}
+
+jar {
+    from('LICENSE', 'NOTICE.md')
+}

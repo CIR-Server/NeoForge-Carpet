@@ -1,0 +1,367 @@
+package neoforge_carpet.command;
+
+import neoforge_carpet.player.EntityPlayerActionPack;
+import neoforge_carpet.player.EntityPlayerActionPack.Action;
+import neoforge_carpet.player.EntityPlayerActionPack.ActionType;
+import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.i18n.CarpetLanguage;
+import neoforge_carpet.player.ServerPlayerInterface;
+import neoforge_carpet.player.CarpetPlayer;
+import neoforge_carpet.player.BotInventoryMenu;
+import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.SharedConstants;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.DimensionArgument;
+import net.minecraft.commands.arguments.GameModeArgument;
+import net.minecraft.commands.arguments.coordinates.RotationArgument;
+import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+
+import static net.minecraft.commands.Commands.argument;
+import static net.minecraft.commands.Commands.literal;
+import static net.minecraft.commands.SharedSuggestionProvider.suggest;
+
+// Command tree adapted from Fabric Carpet 1.4.147 (see NOTICE.md).
+public final class PlayerCommands
+{
+    static void register(CommandDispatcher<CommandSourceStack> dispatcher)
+    {
+        LiteralArgumentBuilder<CommandSourceStack> command = literal("player")
+                .requires(NeoForgeCarpet::canUsePlayerCommands)
+                .then(argument("player", StringArgumentType.word())
+                        .suggests((c, b) -> suggest(getPlayerSuggestions(c.getSource()), b))
+                        .then(literal("stop").executes(manipulation(EntityPlayerActionPack::stopAll)))
+                        .then(makeActionCommand("use", ActionType.USE))
+                        .then(makeActionCommand("jump", ActionType.JUMP))
+                        .then(makeActionCommand("attack", ActionType.ATTACK))
+                        .then(makeActionCommand("drop", ActionType.DROP_ITEM))
+                        .then(makeDropCommand("drop", false))
+                        .then(makeActionCommand("dropStack", ActionType.DROP_STACK))
+                        .then(makeDropCommand("dropStack", true))
+                        .then(makeActionCommand("swapHands", ActionType.SWAP_HANDS))
+                        .then(literal("hotbar")
+                                .then(argument("slot", IntegerArgumentType.integer(1, 9))
+                                        .executes(c -> manipulate(c, ap -> ap.setSlot(IntegerArgumentType.getInteger(c, "slot"))))))
+                        .then(literal("kill").executes(PlayerCommands::kill))
+                        .then(literal("inventory").executes(PlayerCommands::openInventory))
+                        .then(literal("refill").executes(c -> refill(c, null))
+                                .then(argument("enabled", BoolArgumentType.bool())
+                                        .executes(c -> refill(c, BoolArgumentType.getBool(c, "enabled")))))
+                        .then(literal("shadow").executes(PlayerCommands::shadow))
+                        .then(literal("mount").executes(manipulation(ap -> ap.mount(true)))
+                                .then(literal("anything").executes(manipulation(ap -> ap.mount(false)))))
+                        .then(literal("dismount").executes(manipulation(EntityPlayerActionPack::dismount)))
+                        .then(literal("sneak").executes(manipulation(ap -> ap.setSneaking(true))))
+                        .then(literal("unsneak").executes(manipulation(ap -> ap.setSneaking(false))))
+                        .then(literal("sprint").executes(manipulation(ap -> ap.setSprinting(true))))
+                        .then(literal("unsprint").executes(manipulation(ap -> ap.setSprinting(false))))
+                        .then(literal("look")
+                                .then(literal("north").executes(manipulation(ap -> ap.look(Direction.NORTH))))
+                                .then(literal("south").executes(manipulation(ap -> ap.look(Direction.SOUTH))))
+                                .then(literal("east").executes(manipulation(ap -> ap.look(Direction.EAST))))
+                                .then(literal("west").executes(manipulation(ap -> ap.look(Direction.WEST))))
+                                .then(literal("up").executes(manipulation(ap -> ap.look(Direction.UP))))
+                                .then(literal("down").executes(manipulation(ap -> ap.look(Direction.DOWN))))
+                                .then(literal("at").then(argument("position", Vec3Argument.vec3())
+                                        .executes(c -> manipulate(c, ap -> ap.lookAt(Vec3Argument.getVec3(c, "position"))))))
+                                .then(argument("direction", RotationArgument.rotation())
+                                        .executes(c -> manipulate(c, ap -> ap.look(RotationArgument.getRotation(c, "direction").getRotation(c.getSource())))))
+                        ).then(literal("turn")
+                                .then(literal("left").executes(manipulation(ap -> ap.turn(-90, 0))))
+                                .then(literal("right").executes(manipulation(ap -> ap.turn(90, 0))))
+                                .then(literal("back").executes(manipulation(ap -> ap.turn(180, 0))))
+                                .then(argument("rotation", RotationArgument.rotation())
+                                        .executes(c -> manipulate(c, ap -> ap.turn(RotationArgument.getRotation(c, "rotation").getRotation(c.getSource())))))
+                        ).then(literal("move").executes(manipulation(EntityPlayerActionPack::stopMovement))
+                                .then(literal("forward").executes(manipulation(ap -> ap.setForward(1))))
+                                .then(literal("backward").executes(manipulation(ap -> ap.setForward(-1))))
+                                .then(literal("left").executes(manipulation(ap -> ap.setStrafing(1))))
+                                .then(literal("right").executes(manipulation(ap -> ap.setStrafing(-1))))
+                        ).then(literal("spawn").executes(PlayerCommands::spawn)
+                                .then(literal("in").requires((player) -> player.hasPermission(2))
+                                        .then(argument("gamemode", GameModeArgument.gameMode())
+                                        .executes(PlayerCommands::spawn)))
+                                .then(literal("at").then(argument("position", Vec3Argument.vec3()).executes(PlayerCommands::spawn)
+                                        .then(literal("facing").then(argument("direction", RotationArgument.rotation()).executes(PlayerCommands::spawn)
+                                                .then(literal("in").then(argument("dimension", DimensionArgument.dimension()).executes(PlayerCommands::spawn)
+                                                        .then(literal("in").requires((player) -> player.hasPermission(2))
+                                                                .then(argument("gamemode", GameModeArgument.gameMode())
+                                                                .executes(PlayerCommands::spawn)
+                                                        )))
+                                        )))
+                                ))
+                        )
+                );
+        dispatcher.register(command);
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> makeActionCommand(String actionName, ActionType type)
+    {
+        return literal(actionName)
+                .executes(manipulation(ap -> ap.start(type, Action.once())))
+                .then(literal("once").executes(manipulation(ap -> ap.start(type, Action.once()))))
+                .then(literal("continuous").executes(manipulation(ap -> ap.start(type, Action.continuous()))))
+                .then(literal("stop").executes(manipulation(ap -> ap.start(type, null))))
+                .then(literal("interval").then(argument("ticks", IntegerArgumentType.integer(1))
+                        .executes(c -> manipulate(c, ap -> ap.start(type, Action.interval(IntegerArgumentType.getInteger(c, "ticks")))))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> makeDropCommand(String actionName, boolean dropAll)
+    {
+        return literal(actionName)
+                .then(literal("all").executes(manipulation(ap -> ap.drop(-2, dropAll))))
+                .then(literal("mainhand").executes(manipulation(ap -> ap.drop(-1, dropAll))))
+                .then(literal("offhand").executes(manipulation(ap -> ap.drop(40, dropAll))))
+                .then(argument("slot", IntegerArgumentType.integer(0, 40)).
+                        executes(c -> manipulate(c, ap -> ap.drop(IntegerArgumentType.getInteger(c, "slot"), dropAll))));
+    }
+
+    private static Collection<String> getPlayerSuggestions(CommandSourceStack source)
+    {
+        Set<String> players = new LinkedHashSet<>(List.of("Steve", "Alex"));
+        players.addAll(source.getOnlinePlayerNames());
+        return players;
+    }
+
+    private static ServerPlayer getPlayer(CommandContext<CommandSourceStack> context)
+    {
+        String playerName = StringArgumentType.getString(context, "player");
+        MinecraftServer server = context.getSource().getServer();
+        return server.getPlayerList().getPlayerByName(playerName);
+    }
+
+    private static boolean cantManipulate(CommandContext<CommandSourceStack> context)
+    {
+        Player player = getPlayer(context);
+        CommandSourceStack source = context.getSource();
+        if (player == null)
+        {
+            fail(source, "missing");
+            return true;
+        }
+        Player sender = source.getPlayer();
+        if (sender == null)
+        {
+            return false;
+        }
+
+        if (!source.getServer().getPlayerList().isOp(sender.getGameProfile()))
+        {
+            if (sender != player && !(player instanceof CarpetPlayer))
+            {
+                fail(source, "other_player");
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static CarpetPlayer requireFake(CommandContext<CommandSourceStack> context)
+    {
+        if (cantManipulate(context)) return null;
+        if (getPlayer(context) instanceof CarpetPlayer fake) return fake;
+        fail(context.getSource(), "fake_only");
+        return null;
+    }
+
+    private static int openInventory(CommandContext<CommandSourceStack> context) throws CommandSyntaxException
+    {
+        CarpetPlayer bot = requireFake(context);
+        if (bot == null) return 0;
+        int opened = BotInventoryMenu.open(context.getSource().getPlayerOrException(), bot);
+        return opened == 0 && bot.hasProtectedInventory() ? fail(context.getSource(), "protected_inventory") : opened;
+    }
+
+    private static GameProfile spawnProfile(CommandSourceStack source, String name)
+    {
+        MinecraftServer server = source.getServer();
+        PlayerList players = server.getPlayerList();
+        if (players.getPlayerByName(name) != null) {
+            fail(source, "exists", name);
+            return null;
+        }
+        GameProfile profile = server.usesAuthentication() ? server.getProfileCache().get(name).orElse(null)
+                : new GameProfile(UUIDUtil.createOfflinePlayerUUID(name), name);
+        if (profile == null) {
+            if (!NeoForgeCarpet.allowSpawningOfflinePlayers()) {
+                fail(source, "profile_missing", name);
+                return null;
+            }
+            profile = new GameProfile(UUIDUtil.createOfflinePlayerUUID(name), name);
+        }
+        if (players.getPlayer(profile.getId()) != null) {
+            fail(source, "exists", name);
+            return null;
+        }
+        if (players.getBans().isBanned(profile)) {
+            fail(source, "banned", name);
+            return null;
+        }
+        if (CarpetPlayer.isWhitelistedProfile(players, profile)) {
+            if (!NeoForgeCarpet.allowSpawningWhitelistedPlayers()) {
+                fail(source, "whitelisted_spawn_disabled");
+                return null;
+            }
+            if (!source.hasPermission(2)) {
+                fail(source, "whitelisted");
+                return null;
+            }
+        }
+        return profile;
+    }
+
+    private static int kill(CommandContext<CommandSourceStack> context)
+    {
+        CarpetPlayer fake = requireFake(context);
+        if (fake == null) return 0;
+        fake.kill();
+        return 1;
+    }
+
+    private static int refill(CommandContext<CommandSourceStack> context, Boolean enabled)
+    {
+        CarpetPlayer fake = requireFake(context);
+        if (fake == null) return 0;
+        fake.setRefillEnabled(enabled == null ? !fake.refillEnabled() : enabled);
+        return CarpetCommands.reply(context.getSource(), CarpetLanguage.forSource(context.getSource())
+                .text(fake.refillEnabled() ? "player.refill_on" : "player.refill_off", fake.getScoreboardName()));
+    }
+
+    @FunctionalInterface
+    interface SupplierWithCSE<T>
+    {
+        T get() throws CommandSyntaxException;
+    }
+
+    private static <T> T getArgOrDefault(SupplierWithCSE<T> getter, T defaultValue) throws CommandSyntaxException
+    {
+        try
+        {
+            return getter.get();
+        }
+        catch (IllegalArgumentException e)
+        {
+            return defaultValue;
+        }
+    }
+
+    private static int spawn(CommandContext<CommandSourceStack> context) throws CommandSyntaxException
+    {
+        CommandSourceStack source = context.getSource();
+        Vec3 pos = getArgOrDefault(
+                () -> Vec3Argument.getVec3(context, "position"),
+                source.getPosition()
+        );
+        Vec2 facing = getArgOrDefault(
+                () -> RotationArgument.getRotation(context, "direction").getRotation(source),
+                source.getRotation()
+        );
+        ServerLevel level = getArgOrDefault(() -> DimensionArgument.getDimension(context, "dimension"), source.getLevel());
+        GameType mode = GameType.CREATIVE;
+        boolean flying = false;
+        if (source.getEntity() instanceof ServerPlayer sender)
+        {
+            mode = sender.gameMode.getGameModeForPlayer();
+            flying = sender.getAbilities().flying;
+        }
+        try {
+            mode = GameModeArgument.getGameMode(context, "gamemode");
+        } catch (IllegalArgumentException notPresent) {}
+
+        if (mode == GameType.SPECTATOR)
+        {
+            // Force override flying to true for spectator players, or they will fell out of the world.
+            flying = true;
+        } else if (mode.isSurvival())
+        {
+            // Force override flying to false for survival-like players, or they will fly too
+            flying = false;
+        }
+        String playerName = StringArgumentType.getString(context, "player");
+        CarpetPlayer bot = spawn(source, playerName, level, pos, facing.y, facing.x, mode, flying);
+        return bot == null ? 0 : CarpetCommands.reply(source,
+                CarpetLanguage.forSource(source).text("player.spawned", bot.getScoreboardName()));
+    }
+
+    public static CarpetPlayer spawn(CommandSourceStack source, String name, ServerLevel level, Vec3 pos,
+                                     float yaw, float pitch, GameType mode, boolean flying)
+    {
+        if (!NeoForgeCarpet.canUsePlayerCommands(source)) return null;
+        if (name.length() > maxNameLength(source.getServer())) {
+            fail(source, "name_length", name);
+            return null;
+        }
+        if (!Level.isInSpawnableBounds(BlockPos.containing(pos))) {
+            fail(source, "position", name);
+            return null;
+        }
+        GameProfile profile = spawnProfile(source, name);
+        return profile == null ? null : CarpetPlayer.spawn(level, profile, pos, yaw, pitch, mode, flying);
+    }
+
+    private static int maxNameLength(MinecraftServer server)
+    {
+        return server.getPort() >= 0 ? SharedConstants.MAX_PLAYER_NAME_LENGTH : 40;
+    }
+
+    private static int manipulate(CommandContext<CommandSourceStack> context, Consumer<EntityPlayerActionPack> action)
+    {
+        if (cantManipulate(context)) return 0;
+        ServerPlayer player = getPlayer(context);
+        action.accept(((ServerPlayerInterface) player).getActionPack());
+        return 1;
+    }
+
+    private static Command<CommandSourceStack> manipulation(Consumer<EntityPlayerActionPack> action)
+    {
+        return c -> manipulate(c, action);
+    }
+
+    private static int shadow(CommandContext<CommandSourceStack> context)
+    {
+        if (cantManipulate(context)) return 0;
+
+        ServerPlayer player = getPlayer(context);
+        if (player instanceof CarpetPlayer)
+        {
+            fail(context.getSource(), "shadow_fake");
+            return 0;
+        }
+        if (player.getServer().isSingleplayerOwner(player.getGameProfile())) {
+            fail(context.getSource(), "shadow_owner");
+            return 0;
+        }
+
+        CarpetPlayer.createShadow(player);
+        return 1;
+    }
+    private static int fail(CommandSourceStack source, String key, Object... arguments)
+    {
+        source.sendFailure(CarpetLanguage.forSource(source).text("player." + key, arguments));
+        return 0;
+    }
+}

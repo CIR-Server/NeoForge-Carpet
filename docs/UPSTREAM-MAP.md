@@ -1,0 +1,116 @@
+# Upstream source map
+
+Behaviour reference: **Fabric Carpet 1.4.147** (MIT, `gnembon/fabric-carpet`).
+Port source: **Carpet: NeoForged 1.0.8** (MIT, `chililisoup/neoforge-carpet`, MC 1.21.1).
+Source snapshots: [Fabric Carpet 1.4.147](https://github.com/gnembon/fabric-carpet/tree/1.4.147) and [Carpet: NeoForged 1.0.8](https://github.com/chililisoup/neoforge-carpet/tree/1.0.8).
+
+Paths below are relative to upstream `src/main/java/carpet/`.
+
+## Easy rules
+
+| Rule | Upstream implementation |
+| --- | --- |
+| commandSpawn | `commands/SpawnCommand.java`, `utils/WoolTool.java` |
+| commandLog | `commands/LogCommand.java` |
+| commandProfile | `commands/ProfileCommand.java` |
+| commandInfo | `commands/InfoCommand.java`, `utils/WoolTool.java` |
+| commandPerimeterInfo | `commands/PerimeterInfoCommand.java` |
+| commandDraw | `commands/DrawCommand.java` |
+| commandTrackAI | `commands/MobAICommand.java` |
+| perfPermissionLevel | `mixins/PerfCommand_permissionMixin.java` |
+| scriptsDebugging / scriptsOptimization | `script/external/Vanilla.java`, `script/Expression.java` |
+| scriptsAppStore | `script/utils/AppStoreManager.java`, `CarpetSettings.ScarpetAppStore` validator |
+| carpets | `utils/WoolTool.java` |
+| customMOTD | `mixins/ServerStatus_motdMixin.java` |
+| pingPlayerListLimit | `mixins/MinecraftServer_pingPlayerSampleLimit.java` |
+| persistentParrots | `mixins/Player_parrotMixin.java` |
+| tntPrimerMomentumRemoved / hardcodeTNTangle | `mixins/PrimedTntMixin.java` |
+| tntDoNotUpdate | `mixins/TntBlock_noUpdateMixin.java` |
+| movableAmethyst | `mixins/BlockBehaviourBlockStateBase_mixin.java`, `mixins/BuddingAmethystBlock_movableAmethystMixin.java` |
+| silverFishDropGravel | `mixins/InfestedBlock_gravelMixin.java` |
+| missingTools | `mixins/PickaxeItem_missingToolsMixin.java` |
+| moreBlueSkulls | `mixins/WitherBoss_moreBlueMixin.java` |
+| cleanLogs | `mixins/LivingEntity_cleanLogsMixin.java` |
+| structureBlockOutlineDistance | `mixins/StructureBlockRenderer_mixin.java` |
+
+## Medium rules
+
+| Rule | Upstream implementation |
+| --- | --- |
+| language | `CarpetSettings.java` (`language` rule), `utils/Translations.java` |
+| carpetCommandPermissionLevel | `api/settings/SettingsManager.java` |
+| defaultLoggers | `logging/Logger.java` |
+| ctrlQCraftingFix | `mixins/AbstractContainerMenu_ctrlQCraftingMixin.java` |
+| xpNoCooldown | `mixins/ExperienceOrb_xpNoCooldownMixin.java`, `mixins/Player_xpNoCooldownMixin.java` |
+| huskSpawningInTemples | `mixins/Husk_templesMixin.java`, `utils/SpawnOverrides.java` |
+| shulkerSpawningInEndCities | `utils/SpawnOverrides.java` |
+| piglinsSpawningInBastions | `mixins/PiglinBrute_getPlacementTypeMixin.java`, `utils/SpawnOverrides.java` |
+| renewableSponges | `mixins/Guardian_renewableSpongesMixin.java` |
+| desertShrubs | `mixins/SaplingBlock_desertShrubsMixin.java` |
+| summonNaturalLightning | `mixins/SummonCommand_lightningMixin.java` |
+| liquidDamageDisabled | `mixins/FlowingFluid_liquidDamageDisabledMixin.java` |
+| smoothClientAnimations | `mixins/Minecraft_tickMixin.java` |
+| pushLimit | `mixins/PistonStructureResolver_pushLimitMixin.java` |
+| railPowerLimit | `mixins/PoweredRailBlock_powerLimitMixin.java` |
+| forceloadLimit | `mixins/ForceLoadCommand_forceLoadLimitMixin.java` |
+| maxEntityCollisions | `mixins/LivingEntity_maxCollisionsMixin.java`, `mixins/Level_getOtherEntitiesLimited.java` |
+| viewDistance / simulationDistance | `CarpetSettings.ViewDistanceValidator`, `CarpetSettings.SimulationDistanceValidator` |
+| renewableCoral | `mixins/CoralFanBlock_renewableCoralMixin.java`, `CoralPlantBlock_renewableCoralMixin.java`, `CoralFeature_renewableCoralMixin.java` |
+| renewableBlackstone | `mixins/LiquidBlock_renewableBlackstoneMixin.java` |
+| renewableDeepslate | `mixins/LavaFluid_renewableDeepslateMixin.java`, `mixins/LiquidBlock_renewableDeepslateMixin.java` |
+| placementRotationFix | `mixins/DirectionMixin.java` |
+| fogOff | `mixins/LevelRenderer_fogOffMixin.java` |
+| creativeFlySpeed / creativeFlyDrag | `mixins/LivingEntity_creativeFlyMixin.java` |
+| structureBlockIgnored | `mixins/StructureBlockEntity_limitsMixin.java` |
+| lightningKillsDropsFix | `mixins/ItemEntityMixin.java` |
+| sculkSensorRange | `mixins/SculkSensorBlockEntityVibrationConfig_sculkSensorRangeMixin.java` |
+
+## Commands, logging, Scarpet
+
+| Area | Upstream implementation |
+| --- | --- |
+| Rule settings/commands | `api/settings/SettingsManager.java`, `utils/CommandHelper.java` |
+| `/spawn` read-only parts | `commands/SpawnCommand.java` (`generalMobcaps`, `listSpawns`), `utils/SpawnReporter.report` |
+| `/info` | `commands/InfoCommand.java` |
+| `/testcarpet dump` | `commands/TestCommand.java` |
+| `/perf` permission | `mixins/PerfCommand_permissionMixin.java` |
+| Carpet shortcuts | `utils/WoolTool.java` |
+| `/log` | `commands/LogCommand.java` |
+| Logger registry | `logging/LoggerRegistry.java`, `logging/Logger.java`, `logging/HUDLogger.java`, `logging/HUDController.java` |
+| packets logger | `logging/logHelpers/PacketCounter.java`, `mixins/Connection_packetCounterMixin.java` |
+| tnt logger | `logging/logHelpers/TNTLogHelper.java`, primer mixins |
+| fallingBlocks / projectiles | `logging/logHelpers/TrajectoryLogHelper.java`, `mixins/FallingBlockEntityMixin.java`, `AbstractArrowMixin.java`, `ThrowableProjectileMixin.java` |
+| Scarpet player events | `script/CarpetEventServer.java`, `mixins/ServerGamePacketListenerImpl_scarpetEventsMixin.java`, `ServerPlayer_scarpetEventMixin.java`, `ServerPlayerGameMode_scarpetEventsMixin.java`, `BlockItem_scarpetEventMixin.java`, `MerchantResultSlot_scarpetEventMixin.java`, `Inventory_scarpetEventMixin.java`, `PlayerList_scarpetEventsMixin.java` |
+
+## Follow-up additions
+
+| Feature | Upstream implementation |
+| --- | --- |
+| flippinCactus (rule name `flippinCactus`) | `helpers/BlockRotator.java`, `mixins/ServerPlayerGameMode_cactusMixin.java`, `UseOnContext_cactusMixin.java`, `HopperBlock_cactusMixin.java`, `DirectionMixin.java` |
+| AE2LT Overload TNT + `explosionNoBlockDamage` | no upstream equivalent; AE2LT-specific compat mixins on `OverloadTntEntity.explode` and `LightningBlastTask.destroyBlockFast` |
+| Client rule sync (`fogOff`, outline distance, creative flight, smooth animations) | Carpet's `ServerNetworkHandler` rule sync; reimplemented as a NeoForge payload |
+
+## R1 additions (2026-12-03)
+
+| Rule | Upstream implementation |
+| --- | --- |
+| chainStone | `ChainBlock_customStickyMixin`, `PistonStructureResolver_customStickyMixin`, `IBlockExtension_customStickyMixin`, `api.BlockPistonBehaviourInterface` |
+| creativePlayersLoadChunks | `ChunkMap_creativePlayersLoadChunksMixin` |
+| interactionUpdates | `ServerGamePacketListenerImpl_interactionUpdatesMixin` |
+| tickSyncedWorldBorders | `WorldBorder_tickSyncedWorldBorderMixin` + `R1WorldRules` border reapply |
+| updateSuppressionBlock | `BarrierBlock_updateSuppressionBlockMixin` + two accessors |
+| thickFungusGrowth | `HugeFungusFeatureMixin` |
+| structureBlockLimit | existing `StructureBlockEntity_limitsMixin` (extended) + `ServerboundSetStructureBlockPacket_limitsMixin` |
+| rotatorBlock | `BlockRotator.CactusDispenserBehaviour` + `DispenserBlock_rotatorBlockMixin` |
+| mergeTNT | `PrimedTntMergeMixin` (independent from the easy PrimedTnt mixin) |
+| xpFromExplosions | `BlockBehaviour_xpFromExplosionsMixin` |
+| antiCheatDisabled | `Player_antiCheatDisabledMixin`, `ServerGamePacketListenerImpl_antiCheatDisabledMixin`, `ServerPlayerGameMode_antiCheatMixin` |
+| fillUpdates | `FillCommand_`, `CloneCommands_`, `SetBlockCommand_`, `BlockInput_`, `Level_`, `LevelChunk_`, `StructureBlockEntity_`, `StructureTemplate_fillUpdatesMixin` (no `/draw`) |
+| quasiConnectivity | `helpers.QuasiConnectivity` + `DispenserBlock_qcMixin` + `PistonBaseBlock_qcMixin` |
+
+## Deliberately not ported (Codex owns the hard items)
+
+`/profile`, `/perimeterinfo`, `/draw`, `/track`, spawn tracking/controls, `explosions` and
+`pathfinding` loggers, client shape packets, deeper Scarpet world/entity events,
+`explosionNoBlockDamage` (merged from Codex's completed work), `stackableShulkerBoxes`,
+`compressedEggs`, `compressedPearl`, `compressedBucket`, and `commandTick` (omitted by the owner).

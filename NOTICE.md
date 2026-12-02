@@ -1,0 +1,27 @@
+# Upstream attribution
+
+The hopper counter, wool color table, counter and log commands, hopper injection, Tab footer, TPS calculation, and mob cap calculation were adapted from [Carpet: NeoForged 1.0.8](https://github.com/chililisoup/neoforge-carpet/tree/1.0.8), a port of [Fabric Carpet 1.4.147](https://github.com/gnembon/fabric-carpet/tree/1.4.147). The MIT license and copyright notice ship with this project and its JAR.
+
+The matching counter and diagnostics sources in [BedSheet 0.2.1 for 1.21.1](https://github.com/ThinkingStudios/bedsheet/tree/0.2.1%2Bmc1.21.1) were consulted during the port.
+
+The client-side Tab visibility hook and header/footer check were adapted from Fabric Carpet 1.4.147's [Gui_tablistMixin](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/mixins/Gui_tablistMixin.java) and [PlayerTabOverlayMixin](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/mixins/PlayerTabOverlayMixin.java) under the same MIT license.
+
+The TPS and MSPT colors are based on Fabric Carpet 1.4.147's [HUDController](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/logging/HUDController.java) and [Messenger](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/utils/Messenger.java), with an additional gold tier.
+
+The rule menu and category search follow Fabric Carpet 1.4.147's [SettingsManager](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/api/settings/SettingsManager.java).
+
+The subscription menu and counter footer follow Fabric Carpet 1.4.147's [LogCommand](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/commands/LogCommand.java) and [HUDController](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/logging/HUDController.java).
+
+The legacy and localized mob cap colors follow Fabric Carpet 1.4.147's [SpawnReporter](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/utils/SpawnReporter.java) and [Messenger](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/utils/Messenger.java).
+
+The per-player language selection and server-owned JSON catalogs follow the approach documented by [Server I18n API](https://github.com/CodeOfArdonia/ServerI18nAPI).
+
+The `/player` commands, action scheduling, ordinary ray tracing, and player lifecycle use MIT-licensed code from [Fabric Carpet 1.4.147](https://github.com/gnembon/fabric-carpet/tree/1.4.147) and [Carpet: NeoForged 1.0.8](https://github.com/chililisoup/neoforge-carpet/tree/1.0.8).
+
+The Scarpet interpreter, game API, module loader, bundled apps, and vanilla access hooks are adapted from [Carpet: NeoForged 1.0.8](https://github.com/chililisoup/neoforge-carpet/tree/1.0.8/src/main/java/carpet/script), based on Fabric Carpet 1.4.147. The `/distance` command follows the same upstream `DistanceCommand` and `DistanceCalculator`. The included MIT license retains their copyright notice.
+
+The server-side contraption ray trace adapts [Create 6.0.10's contraption shape search](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/src/main/java/com/simibubi/create/content/contraptions/ContraptionHandlerClient.java) under Create's [MIT code license](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/LICENSE.md).
+
+The easy and medium rules (TNT priming, shoulder parrots, budding/amethyst piston movement, silverfish drops, pickaxe glass speed, wither skulls, log noise, structure outline, server list text and sample limit, spawning overrides, renewable coral/blackstone/deepslate, fluids, piston/rail/forceload limits, entity collisions, view and simulation distance, placement rotation, creative flight, fog and smooth animations), the rule default/persistence commands, the read-only `/spawn` and `/info` queries, the colored carpet shortcuts, the logger registry with the `packets`, `tnt`, `fallingBlocks` and `projectiles` loggers, and the player/statistics Scarpet event hooks are ported from [Fabric Carpet 1.4.147](https://github.com/gnembon/fabric-carpet/tree/1.4.147) and [Carpet: NeoForged 1.0.8](https://github.com/chililisoup/neoforge-carpet/tree/1.0.8) under the same MIT license. Per-rule upstream references are listed in `docs/UPSTREAM-MAP.md`.
+
+The circular project logo uses visual references from [Fabric Carpet](https://github.com/gnembon/fabric-carpet) and [NeoForge branding](https://github.com/neoforged/.github).

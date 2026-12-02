@@ -1,0 +1,19 @@
+{
+  "en_us": [
+    "en",
+    "en_gb",
+    "en_ca",
+    "en_au",
+    "en_nz"
+  ],
+  "zh_cn": [
+    "zh",
+    "zh_hans",
+    "zh_sg"
+  ],
+  "zh_tw": [
+    "zh_hant",
+    "zh_hk",
+    "zh_mo"
+  ]
+}
