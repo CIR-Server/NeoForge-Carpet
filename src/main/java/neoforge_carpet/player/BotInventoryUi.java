@@ -1,8 +1,10 @@
 package neoforge_carpet.player;
 
 import neoforge_carpet.NeoForgeCarpet;
-import net.minecraft.network.codec.StreamCodec;
+import neoforge_carpet.i18n.CarpetLanguage;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,6 +30,19 @@ public record BotInventoryUi(int containerId, int action, int ticks, float degre
                 menu.applyAction(viewer, payload);
             }
         });
+    }
+
+    public static Component text(String key, Object... arguments) {
+        return Component.translatable(translationKey(key), arguments);
+    }
+
+    static Component textWithFallback(String key, CarpetLanguage language) {
+        // Older clients can still read feedback from the optional inventory channel.
+        return Component.translatableWithFallback(translationKey(key), language.string("player.ui." + key));
+    }
+
+    private static String translationKey(String key) {
+        return NeoForgeCarpet.MOD_ID + ".player.ui." + key;
     }
 
     static boolean supportedBy(ServerPlayer player) {

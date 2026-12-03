@@ -1,5 +1,6 @@
 package neoforge_carpet.player;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.MenuType;
 
@@ -19,17 +20,21 @@ public enum BotInventoryPage {
     private final int rows;
 
     BotInventoryPage(String titleKey, MenuType<ChestMenu> menuType, int rows) {
-        this.titleKey = "player." + titleKey;
+        this.titleKey = titleKey;
         this.menuType = menuType;
         this.rows = rows;
     }
 
     String titleKey() {
-        return titleKey;
+        return "player." + titleKey;
     }
 
     public String wireTitleKey() {
-        return "neoforge_carpet.server." + titleKey;
+        return "neoforge_carpet.server." + titleKey();
+    }
+
+    public Component clientTitle(Object botName) {
+        return BotInventoryUi.text(titleKey, botName);
     }
 
     public MenuType<ChestMenu> menuType() {

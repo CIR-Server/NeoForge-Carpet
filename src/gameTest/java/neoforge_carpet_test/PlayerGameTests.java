@@ -220,6 +220,7 @@ public final class PlayerGameTests {
                     && bot.getItemBySlot(EquipmentSlot.HEAD).is(Items.GOLDEN_HELMET),
                     "Direct equipment click did not swap the helmet");
             test.assertTrue(!gear.clickMenuButton(viewer, BotInventoryPage.ACTIONS.ordinal()), "Page switch lost the carried stack");
+            assertUiFeedback(test, connection, "finish_transfer", "请先把光标上的物品放进槽位，再切换页面。");
             gear.setCarried(ItemStack.EMPTY);
             gear.clicked(0, 0, ClickType.PICKUP, viewer);
             test.assertTrue(gear.getCarried().isEmpty() && bot.getItemBySlot(EquipmentSlot.HEAD).is(Items.GOLDEN_HELMET),
@@ -254,8 +255,7 @@ public final class PlayerGameTests {
             actions.clicked(0, 0, ClickType.PICKUP, viewer);
             test.assertTrue(!bot.refillEnabled() && action(actions, viewer, BotInventoryAction.REFILL, 0, 0)
                     && bot.refillEnabled(), "Action button did not run independently of slots");
-            test.assertTrue("自动补货已开启".equals(connection.actionMessage),
-                    "The action response did not use the viewer's language");
+            assertUiFeedback(test, connection, "action.done.refill_on", "自动补货已开启");
             verifyActionForm(test, viewer, bot, actions);
             var whitelist = server.getPlayerList().getWhiteList();
             whitelist.add(new UserWhiteListEntry(bot.getGameProfile()));
@@ -646,11 +646,18 @@ public final class PlayerGameTests {
             test.assertTrue(decoded.getType() == BotInventoryPage.BAG.menuType()
                     && decoded.getTitle().getContents() instanceof TranslatableContents translated
                     && translated.getKey().equals(BotInventoryPage.BAG.wireTitleKey())
-                    && decoded.getTitle().getString().contains("StorageBot"),
+                    && decoded.getTitle().getString().equals("StorageBot 的背包"),
                     "The vanilla codec lost the chest type or localized fallback");
         } finally {
             buffer.release();
         }
+    }
+
+    private static void assertUiFeedback(GameTestHelper test, ViewerConnection connection, String key, String fallback) {
+        Component message = connection.actionMessage;
+        test.assertTrue(message != null && message.getContents() instanceof TranslatableContents contents
+                && contents.getKey().equals("neoforge_carpet.player.ui." + key) && fallback.equals(contents.getFallback()),
+                "Missing inventory translation key or legacy fallback for " + key);
     }
 
     private static void command(CommandSourceStack source, String command) {
@@ -702,7 +709,7 @@ public final class PlayerGameTests {
 
     private static final class ViewerConnection extends ServerGamePacketListenerImpl {
         private ClientboundOpenScreenPacket lastMenu;
-        private String actionMessage;
+        private Component actionMessage;
         private int menuPackets;
         private int closePackets;
 
@@ -733,7 +740,7 @@ public final class PlayerGameTests {
                 lastMenu = open;
                 menuPackets++;
             } else if (packet instanceof ClientboundSystemChatPacket message && message.overlay()) {
-                actionMessage = message.content().getString();
+                actionMessage = message.content();
             } else if (packet instanceof ClientboundContainerClosePacket) {
                 closePackets++;
             }

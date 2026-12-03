@@ -48,9 +48,9 @@ After backing up your save, download `neoforge_carpet-0.1.10alpha.jar` from [the
 
 **本地化刷怪上限与原版样式。** `/log mobcaps` 用两行本地化文案显示彩色数量和上限。`/log carpetLegacyMobcaps` 保留 Carpet 原版的单行布局和配色。两个样式互斥，切换时保留所选维度。`/log tps` 可显示 TPS 和 MSPT，目标为 20 TPS 时按 25、30、40、50 MSPT 从绿色依次切换到黄色、金橙色、红色和品红色。单人游戏订阅后按住 Tab 即可查看页脚。
 
-**Redesigned fake player inventory with Curios.** Right-click a bot or run `/player <name> inventory`. With the mod on the client, the three pages are **Inventory**, **Equipment** and **Actions**. The 36 main slots support sorting. Shift-click moves items between main inventories. Armor, offhand and Curios slots use direct slot interactions. The Actions page follows the viewer's `/language` choice for controls, validation messages and feedback.
+**Redesigned fake player inventory with Curios.** Right-click a bot or run `/player <name> inventory`. With the mod on the client, the three pages are **Inventory**, **Equipment** and **Actions**. The 36 main slots support sorting. Shift-click moves items between main inventories. Armor, offhand and Curios slots use direct slot interactions. The three pages follow the client's Minecraft language. A resource pack can override their labels and feedback through `assets/neoforge_carpet/lang/`. Press `F3+T` to reload client resources.
 
-**重做假人背包并支持 Curios。** 右键假人或输入 `/player <名字> inventory`。客户端安装后提供**背包、装备、动作**三页。主背包的 36 格可排序，Shift 快速转移仅经过双方主背包。盔甲、副手和 Curios 使用可直接操作的装备槽。独立的动作页按照查看者的 `/language` 选择显示按钮、输入提示和动作结果。
+**重做假人背包并支持 Curios。** 右键假人或输入 `/player <名字> inventory`。客户端安装后提供**背包、装备、动作**三页。主背包的 36 格可排序，Shift 快速转移仅经过双方主背包。盔甲、副手和 Curios 使用可直接操作的装备槽。三页界面跟随 Minecraft 客户端语言。资源包可通过 `assets/neoforge_carpet/lang/` 覆盖界面文案和动作反馈，按 `F3+T` 重载客户端资源。
 
 **String farm restoration, enabled by default.** `tripwireDupeReintroduced` restores shears disarming and supports the common two-hook, two-string water design. Water supplied through waterlogged trapdoors can produce string continuously, stop and resume. Set the rule to `false` to restore NeoForge's behavior. [NeoForge tripwire patch](https://raw.githubusercontent.com/neoforged/NeoForge/1.21.1/patches/net/minecraft/world/level/block/TripWireHookBlock.java.patch)
 

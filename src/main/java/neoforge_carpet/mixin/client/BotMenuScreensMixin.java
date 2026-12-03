@@ -2,7 +2,6 @@ package neoforge_carpet.mixin.client;
 
 import neoforge_carpet.client.BotEquipmentMenuView;
 import neoforge_carpet.client.BotInventoryScreen;
-import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.player.BotInventoryPage;
 import neoforge_carpet.player.BotInventoryUi;
 import net.minecraft.client.Minecraft;
@@ -32,16 +31,15 @@ abstract class BotMenuScreensMixin {
             if (type == page.menuType() && page.wireTitleKey().equals(contents.getKey())) {
                 var inventory = game.player.getInventory();
                 Object[] args = contents.getArgs();
-                CarpetLanguage language = args.length > 1 && args[1] instanceof String code ? CarpetLanguage.byCode(code) : null;
-                if (language == null) language = CarpetLanguage.byCode("en_us");
+                Component displayTitle = args.length > 0 ? page.clientTitle(args[0]) : title;
                 List<String> curios = page == BotInventoryPage.EQUIPMENT ? neoforgeCarpet$curios(args) : List.of();
                 ChestMenu menu = page == BotInventoryPage.EQUIPMENT
                         ? new BotEquipmentMenuView(id, inventory, curios) : page.menuType().create(id, inventory);
                 game.player.containerMenu = menu;
                 if (page == BotInventoryPage.BAG) {
-                    game.setScreen(new BotInventoryScreen(menu, inventory, title, page, language, 0, 1, List.of()));
+                    game.setScreen(new BotInventoryScreen(menu, inventory, displayTitle, page, 0, 1, List.of()));
                 } else {
-                    game.setScreen(new BotInventoryScreen.Protected(menu, inventory, title, page, language,
+                    game.setScreen(new BotInventoryScreen.Protected(menu, inventory, displayTitle, page,
                             neoforgeCarpet$number(args, 2, 0), neoforgeCarpet$number(args, 3, 1),
                             curios));
                 }

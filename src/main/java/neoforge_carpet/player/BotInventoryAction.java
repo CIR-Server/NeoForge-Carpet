@@ -67,6 +67,6 @@ public enum BotInventoryAction {
 
     Component feedback(CarpetLanguage language, CarpetPlayer bot) {
         String key = this == REFILL ? (bot.refillEnabled() ? "refill_on" : "refill_off") : name().toLowerCase(Locale.ROOT);
-        return language.text("player.ui.action.done." + key);
+        return BotInventoryUi.textWithFallback("action.done." + key, language);
     }
 }

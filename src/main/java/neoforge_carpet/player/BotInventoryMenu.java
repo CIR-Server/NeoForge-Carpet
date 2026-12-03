@@ -53,7 +53,7 @@ public final class BotInventoryMenu extends AbstractContainerMenu {
                 arguments.add(slot.name());
             }
         }
-        // Vanilla renders the fallback. The installed screen also reads the gear page metadata.
+        // The wire title carries the page metadata and provides the title for a vanilla client.
         Component title = language.text(page.titleKey(), arguments.toArray());
         return viewer.openMenu(new MenuProvider() {
             @Override
@@ -205,7 +205,8 @@ public final class BotInventoryMenu extends AbstractContainerMenu {
 
     private boolean changePage(BotInventoryPage requested, int index) {
         if (!getCarried().isEmpty()) {
-            viewer.displayClientMessage(CarpetLanguage.forPlayer(viewer).text("player.ui.finish_transfer"), true);
+            viewer.displayClientMessage(BotInventoryUi.textWithFallback("finish_transfer",
+                    CarpetLanguage.forPlayer(viewer)), true);
             return false;
         }
         return open(viewer, bot, requested, index, true);

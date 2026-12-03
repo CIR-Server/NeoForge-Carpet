@@ -1,6 +1,5 @@
 package neoforge_carpet.client;
 
-import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.player.BotInventoryAction;
 import neoforge_carpet.player.BotInventoryPage;
 import neoforge_carpet.player.BotInventoryUi;
@@ -44,7 +43,6 @@ public class BotInventoryScreen extends ContainerScreen {
     private static final int TEXT = 0xffe3eaf0;
     private static final int ERROR = 0xfff4a394;
     private final BotInventoryPage page;
-    private final CarpetLanguage language;
     private final int curioPage;
     private final int curioPages;
     private final List<String> curios;
@@ -55,10 +53,9 @@ public class BotInventoryScreen extends ContainerScreen {
     private Component inputError = Component.empty();
 
     public BotInventoryScreen(ChestMenu menu, Inventory inventory, Component title, BotInventoryPage page,
-                              CarpetLanguage language, int curioPage, int curioPages, List<String> curios) {
+                              int curioPage, int curioPages, List<String> curios) {
         super(menu, inventory, title);
         this.page = page;
-        this.language = language;
         this.curioPage = curioPage;
         this.curioPages = curioPages;
         this.curios = List.copyOf(curios);
@@ -68,13 +65,13 @@ public class BotInventoryScreen extends ContainerScreen {
     @Override
     protected void init() {
         if (page == ACTIONS) {
-            actionHelp = font.split(label("actions_help"), ACTION_WIDTH - 16);
+            actionHelp = font.split(BotInventoryUi.text("actions_help"), ACTION_WIDTH - 16);
             imageHeight = rowY(ACTION_ROWS) + 11;
         }
         super.init();
-        pageButton(15, label("bag"), BAG);
-        pageButton(37, label("gear"), EQUIPMENT);
-        pageButton(59, label("actions"), ACTIONS);
+        pageButton(15, BotInventoryUi.text("bag"), BAG);
+        pageButton(37, BotInventoryUi.text("gear"), EQUIPMENT);
+        pageButton(59, BotInventoryUi.text("actions"), ACTIONS);
         switch (page) {
             case BAG -> { }
             case EQUIPMENT -> addCurioPageButtons();
@@ -278,12 +275,8 @@ public class BotInventoryScreen extends ContainerScreen {
                 .bounds(leftPos + x, topPos + y, width, height).build());
     }
 
-    private Component label(String key) {
-        return language.text("player.ui." + key);
-    }
-
     private Component actionText(String key) {
-        return label("action." + key);
+        return BotInventoryUi.text("action." + key);
     }
 
     private void send(int button) {
@@ -341,7 +334,7 @@ public class BotInventoryScreen extends ContainerScreen {
         }
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, VANILLA_TEXT, false);
         if (page == EQUIPMENT && !curios.isEmpty()) {
-            graphics.drawString(font, label("curios"), CURIO_COLUMN_X, 20, VANILLA_TEXT, false);
+            graphics.drawString(font, BotInventoryUi.text("curios"), CURIO_COLUMN_X, 20, VANILLA_TEXT, false);
             if (curioPages > 1) {
                 String count = (curioPage + 1) + "/" + curioPages;
                 graphics.drawString(font, count, panelX() + (TAB_WIDTH - font.width(count)) / 2, 107, VANILLA_TEXT, false);
@@ -411,8 +404,8 @@ public class BotInventoryScreen extends ContainerScreen {
 
     public static final class Protected extends BotInventoryScreen {
         public Protected(ChestMenu menu, Inventory inventory, Component title, BotInventoryPage page,
-                         CarpetLanguage language, int curioPage, int curioPages, List<String> curios) {
-            super(menu, inventory, title, page, language, curioPage, curioPages, curios);
+                         int curioPage, int curioPages, List<String> curios) {
+            super(menu, inventory, title, page, curioPage, curioPages, curios);
         }
     }
 }
