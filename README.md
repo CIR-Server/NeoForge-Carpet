@@ -5,15 +5,15 @@
 [![MIT License](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
 > [!WARNING]
-> **0.1.10alpha is an early test release. Back up your world save before installing or upgrading. Test on a copy of your world first.**
+> **0.2.0alpha is an early test release. Back up your world save before installing or upgrading. Test on a copy of your world first.**
 >
-> **0.1.10alpha 是早期测试版。安装或升级前请先备份存档，并在存档副本上测试。**
+> **0.2.0alpha 是早期测试版。安装或升级前请先备份存档，并在存档副本上测试。**
 
-NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github.com/gnembon/fabric-carpet). It brings most of Carpet's core tools to Minecraft 1.21.1, including diagnostics, hopper counters, fake players and Scarpet. The tables below describe this development branch. The installation link points to the published 0.1.10alpha release.
+NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github.com/gnembon/fabric-carpet). It brings most of Carpet's core tools to Minecraft 1.21.1, including diagnostics, hopper counters, fake players and Scarpet.
 
-NeoForge Carpet 是 Fabric Carpet 的非官方 NeoForge 移植版，为 Minecraft 1.21.1 提供大部分核心工具，包括诊断、漏斗计数、假人和 Scarpet。本开发分支已实现和仍在移植的内容见下表。安装链接指向已公开的 0.1.10alpha 发行版。
+NeoForge Carpet 是 Fabric Carpet 的非官方 NeoForge 移植版，为 Minecraft 1.21.1 提供大部分核心工具，包括诊断、漏斗计数、假人和 Scarpet。
 
-[Installation / 安装](#installation--安装) · [Highlights / 新增与增强](#highlights--新增与增强) · [Commands / 指令](#commands--指令) · [Rules / 规则](#rules--规则) · [Work in progress / 正在实现](#work-in-progress--正在实现)
+[Installation / 安装](#installation--安装) · [Highlights / 新增与增强](#highlights--新增与增强) · [Commands / 指令](#commands--指令) · [Rules / 规则](#rules--规则) · [Work in progress / 正在实现](#work-in-progress--正在实现) · [Changelog / 更新日志](CHANGELOG.md)
 
 ## Installation / 安装
 
@@ -23,9 +23,9 @@ NeoForge Carpet 是 Fabric Carpet 的非官方 NeoForge 移植版，为 Minecraf
 | NeoForge | **Required / 必需** | 21.1.267 or later in the 21.1.x line / 21.1.267 或更新的 21.1.x |
 | Java | **Required / 必需** | 21 |
 
-After backing up your save, download `neoforge_carpet-0.1.10alpha.jar` from [the 0.1.10alpha release](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v0.1.10alpha), place it in `mods/` and restart. Install the mod on the server or in your single-player instance. On a multiplayer server, a client without NeoForge Carpet can still use the commands, receive localized chat and Tab text, and open the fake player's main inventory in a vanilla container. Install it on the client for the three-page inventory and client-side rules.
+After backing up your save, download `neoforge_carpet-0.2.0alpha.jar`, replace the previous NeoForge Carpet JAR in `mods/`, and restart. Install the mod on the server or in your single-player instance. On a multiplayer server, a client without NeoForge Carpet can still use the commands, receive localized chat and Tab text, and open the fake player's main inventory in a vanilla container. Install it on the client for the three-page inventory and client-side rules. [0.2.0alpha release](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v0.2.0alpha)
 
-备份存档后，从发行页下载 `neoforge_carpet-0.1.10alpha.jar`，放入 `mods/` 并重启。联机时装在服务端，单人游戏则装在客户端实例。联机客户端即使未装本模组，也能使用指令、接收本地化聊天及 Tab 文案，并通过原版容器打开假人的主背包。三页式界面与客户端规则需要在客户端安装本模组。
+备份存档后，下载 `neoforge_carpet-0.2.0alpha.jar`，替换 `mods/` 中旧版 NeoForge Carpet 并重启。联机时装在服务端，单人游戏则装在客户端实例。联机客户端即使未装本模组，也能使用指令、接收本地化聊天及 Tab 文案，并通过原版容器打开假人的主背包。三页式界面与客户端规则需要在客户端安装本模组。 [0.2.0alpha 发行页](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v0.2.0alpha)
 
 ### Optional integrations / 可选联动
 
@@ -38,7 +38,7 @@ After backing up your save, download `neoforge_carpet-0.1.10alpha.jar` from [the
 | Applied Energistics 2 (AE2) | Optional / 可选 | `movableAmethyst=true` lets pistons move matching budding quartz blocks. `explosionNoBlockDamage=true` disables the Tiny TNT terrain damage. ME storage keeps its item limits. <br> 开启 `movableAmethyst` 后活塞能推动符合条件的赛特斯母岩。开启 `explosionNoBlockDamage` 后，迷你 TNT 不会破坏地形。ME 存储沿用自身的物品上限。 |
 | AE2 Lightning Tech (AE2LT) | Optional / 可选 | `movableAmethyst=true` lets pistons move matching budding crystals. With `explosionNoBlockDamage=true`, a dedicated mixin suppresses Overload TNT terrain destruction and keeps its lightning strikes. <br> 开启 `movableAmethyst` 后可推动符合条件的过载水晶母岩。开启 `explosionNoBlockDamage` 后，独立 Mixin 拦截过载 TNT 的地形破坏，保留闪电。 |
 | ExtendedAE and NeoEcoAE | Optional / 可选 | `movableAmethyst=true` lets pistons move matching registered budding blocks. <br> 开启 `movableAmethyst` 后，活塞可推动符合条件的注册母岩。 |
-| Apotheosis | Optional / 可选 | Included in the tested server combination. <br> 已纳入服务端组合测试。 |
+| Apotheosis and Farmer's Delight | Optional / 可选 | Included in the tested server combination. <br> 神化与农夫乐事均已纳入服务端组合测试。 |
 | KubeJS 7+ | Optional / 可选 | The server exposes `CarpetBots`. KubeJS can read online bots and identify them with `player.isFake()`. <br> 服务端提供 `CarpetBots`。KubeJS 可读取在线假人，并用 `player.isFake()` 识别。 |
 | MCDReforged Bot | Optional / 可选 | The plugin recognizes Carpet-style `[local]` join messages. Its default bot name prefix is `bot_`. <br> Bot 插件可识别 Carpet 风格的 `[local]` 上线日志，默认假人名称前缀为 `bot_`。 |
 
@@ -63,6 +63,10 @@ After backing up your save, download `neoforge_carpet-0.1.10alpha.jar` from [the
 **Empty shulker boxes in physical inventories.** Set `/carpet stackableShulkerBoxes true` for 64 boxes per slot or supply a limit from 2 to 64. The rule defaults to `false`. Filled boxes, boxes with pending loot, and AE2 network storage keep their limits. The rule does not make ground item entities merge.
 
 **普通物品槽的空潜影盒堆叠。** 使用 `/carpet stackableShulkerBoxes true` 可叠 64 个，也可指定 2–64 的上限。默认 `false`。装有物品或待生成战利品的盒子，以及 AE2 网络存储沿用原上限。规则不会让地面实体自动合并。
+
+**PvP rules.** `limitedPVPDamage` caps health loss after armor, effects and absorption. `PVPcontrol` warns the attacker in their client language and disconnects them if they keep attacking within the warning window. `disablePVP` turns off PvP and updates `server.properties` on dedicated servers. Turning it off restores the prior PvP setting.
+
+**PvP 规则。** `limitedPVPDamage` 限制减伤与吸收结算后扣除的生命值。`PVPcontrol` 使用攻击者的客户端语言发出警告，警告窗口内继续攻击会被踢出。`disablePVP` 关闭 PvP 并在专用服写入 `server.properties`，关闭规则时恢复原有 PvP 设置。
 
 **Server-side localization.** `/language` supports English, Simplified Chinese and Traditional Chinese. `auto` follows the client's language. The server can send translated text to clients through the vanilla chat and Tab protocols.
 
@@ -264,9 +268,9 @@ Use Java 21 and Gradle 9.2.1. Run `gradle build` to build the mod JAR in `build/
 
 使用 Java 21 和 Gradle 9.2.1。执行 `gradle build`，模组 JAR 位于 `build/libs/`。执行 `gradle runGameTestServer` 可运行专用服务端测试，加载相应可选模组时会覆盖联动场景。
 
-The final alpha passed all 21 GameTests on NeoForge 21.1.267. They covered Create train seats, Sable movement, Curios, KubeJS, Tiny TNT terrain protection, Overload TNT lightning and terrain protection, and the string farm start, stop and restart sequence.
+0.2.0alpha passed all 28 GameTests on NeoForge 21.1.267 in standalone and optional-mod server runs. The tests cover shulker box stacking, fake player menus, PvP, Create Lifetime tracking, Sable movement, AE2 explosion protection and string farms. The optional-mod run used Create 6.0.10.
 
-最终 Alpha 在 NeoForge 21.1.267 上通过全部 21 项 GameTest，覆盖 Create 列车座椅、Sable 移动、Curios、KubeJS、迷你 TNT 地形保护、过载 TNT 的闪电与地形保护，以及刷线机的启动、停机和重启。
+0.2.0alpha 在独立 NeoForge 21.1.267 与可选模组联动环境中各通过 28 项 GameTest，覆盖空潜影盒堆叠、假人界面、PvP、Create 寿命追踪、Sable 移动、AE2 爆炸保护及刷线机。Create 联动用例使用 Create 6.0.10。
 
 ## License and credits / 许可与致谢
 
