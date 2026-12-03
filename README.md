@@ -95,6 +95,7 @@ Square brackets mark optional arguments. `/carpet <rule>` displays a rule and `/
 | `/log counter` | Tab 漏斗计数 | One color or a comma-separated list / 单色或逗号分隔色名 | Shows selected totals and hourly rates. The default color is `white`. <br> 显示指定颜色的计数和每小时速率，默认白色。 |
 | `/log packets` | Tab 数据包计数 | Toggle / 开关 | Shows server packet receive and send counts. <br> 显示服务端收发包计数。 |
 | `/log tnt`, `fallingBlocks`, `projectiles` | TNT、下落方块与投射物日志 | `brief`, `full` | Prints the selected event details in chat. <br> 在聊天栏输出所选事件的简要或完整记录。 |
+| `/log explosions` | 爆炸日志 | `brief`, `full` | **Unreleased.** Reports explosions in chat. Full mode shows the blast power, fire setting, block interaction and knockback from the vanilla explosion path. Explosions handled by mods such as AE2 Tiny TNT show the information their NeoForge event provides. The TNT label requires a fuse, a registry path containing `tnt`, and a detonation event. <br> **开发中版本。** 在聊天栏记录爆炸。完整模式显示原版爆炸流程的强度、起火设置、方块处理和击退。AE2 迷你 TNT 等由模组处理的爆炸显示其 NeoForge 事件提供的信息。TNT 分类要求实体注册名含 `tnt`、存在引信和实际触发爆炸事件。 |
 | `/lifetime` | 实体寿命追踪 | `tracking start`, `tracking stop`, `tracking restart`, `realtime` | Starts a manual session or shows a summary for the current dimension. <br> 手动启停会话，或查看当前维度的统计。 |
 | `/lifetime <entity_type>` | 指定实体追踪详情 | `life_time`, `spawning`, `removal`, optional `realtime` / 可选 | Reports lifetime in ticks and per-hour entry rates. <br> 按游戏刻显示寿命，按小时显示实体加入速率。 |
 | `/script` | Scarpet 脚本 | `load`, `unload`, `run`, `invoke` and more / 等 | Runs Scarpet apps and expressions. Shares the player command and event hooks. <br> 加载 Scarpet 应用或运行表达式，接入假人指令与事件接口。 |
@@ -229,7 +230,7 @@ The values below come from this build's rule registry. The default is shown in p
 | `tntPrimerMomentumRemoved` | 移除 TNT 初始水平动量 | `true` / `false` (`false`) | Removes random horizontal momentum from newly primed TNT. <br> 移除刚点燃的 TNT 的随机水平动量。 |
 | `hardcodeTNTangle` | 固定 TNT 初始角度 | Decimal / 小数 -1.0–360.0 (`-1.0`) | Sets the horizontal priming angle. A value of −1 keeps random angles. <br> 设置 TNT 点燃后的水平运动角度，−1 沿用随机角度。 |
 | `tntDoNotUpdate` | 放置 TNT 时跳过立即点燃 | `true` / `false` (`false`) | Prevents TNT from priming immediately when placed beside a power source. <br> 在红石电源旁放置 TNT 时避免立即点燃。 |
-| `mergeTNT` | 合并静止 TNT | `true` / `false` (`false`) | Merges compatible primed TNT entities at rest. An earlier regression run was intermittent. <br> 合并符合条件的静止已点燃 TNT，早先回归用例曾间歇失败。 |
+| `mergeTNT` | 合并静止 TNT | `true` / `false` (`false`) | Merges matching primed vanilla TNT entities at rest. <br> 合并符合条件的静止原版点燃 TNT。 |
 | `xpFromExplosions` | 爆炸破坏方块掉经验 | `true` / `false` (`false`) | Allows eligible blocks broken by explosions to drop experience. <br> 让被爆炸破坏的方块按条件掉落经验。 |
 | `structureBlockLimit` | 结构方块大小上限 | Integer / 整数 48–4096 (`48`) | Sets the size limit per axis for structure blocks. <br> 设置结构方块单轴的大小上限。 |
 | `structureBlockIgnored` | 结构方块忽略的方块 | Registered block ID / 已注册方块 ID (`minecraft:structure_void`) | Sets the block ID that structure blocks ignore. <br> 设置结构方块忽略的方块 ID。 |
@@ -250,7 +251,7 @@ This table tracks ongoing porting and compatibility work. Permission settings fo
 | --- | --- | --- | --- |
 | `/profile`, `/perimeterinfo`, `/draw`, `/track` | 性能分析、外围检查、绘图与生物 AI 追踪 | Reserved permission settings / 权限设置已预留 | Command ports are pending. `commandProfile`, `commandPerimeterInfo`, `commandDraw` and `commandTrackAI` are registered. <br> 指令主体仍待移植，四项权限设置已经注册。 |
 | `/spawn tracking`, `test`, `rates`, `mocking` | 刷怪追踪、测试、速率与模拟 | — | Advanced spawn tools remain pending. The read-only queries are available above. <br> 高级刷怪工具仍待移植，上表的只读查询已经可用。 |
-| `/log explosions` and `/log pathfinding` | 爆炸与寻路日志 | — | Event logging and client visualization remain pending. <br> 事件记录与客户端可视化仍待移植。 |
+| `/log pathfinding` | 寻路日志 | — | Pathfinding logging and client visualization are pending. <br> 寻路记录与客户端可视化仍待移植。 |
 | Scarpet world events and shapes | Scarpet 深层事件与形状渲染 | — | More chunk, explosion, lightning, dimension and entity hooks are pending, along with client shape packets. <br> 区块、爆炸、闪电、维度和实体事件，以及客户端形状数据包仍需移植。 |
 | Extended Lifetime diagnostics | 进阶寿命追踪 | — | Spawn-cap accounting, entity selector filters, file recording and a dedicated HUD are still pending. <br> 刷怪上限统计、实体选择器过滤、文件记录与专用 HUD 仍待移植。 |
 | `optimizedTNT` and `tntRandomRange` | TNT 爆炸优化与随机范围 | — | Explosion optimization and its dependent range rule are pending. <br> 爆炸优化和依赖该优化的随机范围规则仍待移植。 |

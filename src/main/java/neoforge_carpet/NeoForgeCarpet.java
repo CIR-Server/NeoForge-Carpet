@@ -7,6 +7,7 @@ import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.MetricsHud;
 import neoforge_carpet.metrics.lifetime.LifetimeTracker;
 import neoforge_carpet.player.BotInventoryUi;
+import neoforge_carpet.rules.logging.ExplosionLogHelper;
 import neoforge_carpet.script.ScarpetRuntime;
 import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.commands.CommandSourceStack;
@@ -62,6 +63,7 @@ public final class NeoForgeCarpet {
             if (!event.getLevel().isClientSide() && explosionNoBlockDamage()) {
                 event.getAffectedBlocks().clear();
             }
+            ExplosionLogHelper.onDetonate(event);
         });
         // Server config is loaded before the world starts, so this is the Carpet
         // startup-override pass: rules that need to touch live state apply once here.

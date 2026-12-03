@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## Unreleased / 未发布
+
+- Added `/log explosions` with brief and full modes, including explosions reported through NeoForge by other mods. TNT reporting checks the registry path, fuse and detonation event.
+- 新增 `/log explosions` 的简要与完整模式，并记录其他模组通过 NeoForge 上报的爆炸。TNT 日志按注册名、延时引信与真实爆炸事件判定。
+
 ## 0.2.0alpha (2026-12-03)
 
 **Early alpha for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your saves before upgrading and test on a copy.

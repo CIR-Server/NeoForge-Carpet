@@ -63,6 +63,7 @@ public final class MetricsHud {
         COUNTER("counter", "white",
                 Arrays.stream(DyeColor.values()).map(DyeColor::getName).toArray(String[]::new)),
         TNT("tnt", "brief", new String[]{"brief", "full"}),
+        EXPLOSIONS("explosions", "brief", new String[]{"brief", "full"}),
         FALLING_BLOCKS("fallingBlocks", "brief", new String[]{"brief", "full"}),
         PROJECTILES("projectiles", "brief", new String[]{"brief", "full"});
 
@@ -161,6 +162,15 @@ public final class MetricsHud {
     /** O(1) isNeeded check used by the packet counter and entity loggers. */
     public static boolean isActive(Kind kind) {
         return ACTIVE.contains(kind);
+    }
+
+    public static boolean hasOption(Kind kind, String option) {
+        for (Subscription subscription : SUBSCRIPTIONS.values()) {
+            if (option.equals(subscription.option(kind))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean isSubscribed(ServerPlayer player, Kind kind) {

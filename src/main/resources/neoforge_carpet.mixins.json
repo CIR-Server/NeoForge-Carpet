@@ -62,6 +62,7 @@
     "rules.commands.WoolCarpetBlock_placeMixin",
     "rules.logging.ConnectionPacketCounterMixin",
     "rules.logging.PrimedTntLoggerMixin",
+    "rules.logging.ExplosionLoggerMixin",
     "rules.logging.FallingBlockEntityLoggerMixin",
     "rules.logging.AbstractArrowLoggerMixin",
     "rules.logging.ThrowableProjectileLoggerMixin",

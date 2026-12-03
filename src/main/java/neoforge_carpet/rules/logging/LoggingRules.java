@@ -38,6 +38,7 @@ public final class LoggingRules {
             return;
         }
         initialized = true;
+        NeoForge.EVENT_BUS.addListener(TNTLogHelper::onEntityJoined);
         // Game bus: restore (or apply defaultLoggers on first join) when a player connects.
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
@@ -113,6 +114,7 @@ public final class LoggingRules {
 
     public static void clear() {
         SEEN_PLAYERS.clear();
+        ExplosionLogHelper.clear();
         // Also drop subscriptions here so a stopped server never keeps logger state even if
         // the call order around RuleHooks.clear() changes.
         MetricsHud.clear();

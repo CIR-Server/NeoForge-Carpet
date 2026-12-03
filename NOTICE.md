@@ -28,4 +28,6 @@ The configuration values for empty shulker boxes follow [Fabric Carpet 1.4.147](
 
 The [Carpet TIS Addition command documentation](https://github.com/TISUnion/Carpet-TIS-Addition/blob/master/website/docs/commands.md#lifetime) is a behavioral reference for the Lifetime command. The tracker uses NeoForge lifecycle events and separate Create compatibility hooks implemented here.
 
+The explosions logger follows the `brief` and `full` formats and impact grouping from [Carpet: NeoForged 1.0.8's ExplosionLogHelper](https://github.com/chililisoup/neoforge-carpet/blob/1.0.8/src/main/java/carpet/logging/logHelpers/ExplosionLogHelper.java) under MIT. It uses NeoForge detonation events to report explosions handled by other mods.
+
 The circular project logo uses visual references from [Fabric Carpet](https://github.com/gnembon/fabric-carpet) and [NeoForge branding](https://github.com/neoforged/.github).

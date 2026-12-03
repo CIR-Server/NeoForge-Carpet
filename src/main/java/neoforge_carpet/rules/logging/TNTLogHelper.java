@@ -5,6 +5,7 @@ import neoforge_carpet.metrics.MetricsHud.Kind;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 // Ported from Carpet: NeoForged 1.0.8 (MIT); behaviour matches Fabric Carpet 1.4.147.
 public final class TNTLogHelper {
@@ -15,6 +16,19 @@ public final class TNTLogHelper {
     private Vec3 primedAngle = Vec3.ZERO;
     private static long lastGametime = 0L;
     private static int tntCount = 0;
+
+    public interface TrackedTnt {
+        void neoforgeCarpet$capturePriming();
+
+        void neoforgeCarpet$logDetonation();
+    }
+
+    static void onEntityJoined(EntityJoinLevelEvent event) {
+        if (MetricsHud.isActive(Kind.TNT) && !event.getLevel().isClientSide()
+                && event.getEntity() instanceof TrackedTnt tnt) {
+            tnt.neoforgeCarpet$capturePriming();
+        }
+    }
 
     /**
      * Runs when the TNT is primed. Expects the position and motion angle of the TNT.

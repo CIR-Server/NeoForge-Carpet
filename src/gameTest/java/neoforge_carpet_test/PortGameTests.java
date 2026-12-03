@@ -2,11 +2,13 @@ package neoforge_carpet_test;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
+import io.netty.channel.embedded.EmbeddedChannel;
 import neoforge_carpet.NeoForgeCarpet;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.helpers.BlockRotator;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.MetricsHud;
+import neoforge_carpet.mixin.ConnectionChannelAccessor;
 import neoforge_carpet.player.CarpetPlayer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSource;
@@ -37,8 +39,10 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -71,6 +75,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.network.connection.ConnectionType;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 import java.util.ArrayList;
 import java.io.IOException;
@@ -329,14 +334,13 @@ public final class PortGameTests {
     }
 
     @GameTest(template = "hopper_counter", timeoutTicks = 80)
-    public static void mergeTntMergesStationaryPrimedTnt(GameTestHelper test) {
+    public static void mergeTntMergesStationaryPrimedTnt(GameTestHelper test) throws ReflectiveOperationException {
         MinecraftServer server = test.getLevel().getServer();
         RecordingSource output = new RecordingSource();
         CommandSourceStack source = server.createCommandSourceStack().withSource(output);
         ServerLevel level = test.getLevel();
-        BlockPos center = test.absolutePos(new BlockPos(4, 3, 4));
+        BlockPos center = test.absolutePos(new BlockPos(4, 3, 2));
         level.setBlockAndUpdate(center.below(), Blocks.STONE.defaultBlockState());
-        run(server, source, "carpet mergeTNT true");
         double spawnY = center.getY() + 3.0;
         PrimedTnt first = new PrimedTnt(level, center.getX() + 0.5, spawnY, center.getZ() + 0.5, null);
         PrimedTnt second = new PrimedTnt(level, center.getX() + 0.5, spawnY, center.getZ() + 0.5, null);
@@ -344,15 +348,33 @@ public final class PortGameTests {
         second.setFuse(200);
         first.setDeltaMovement(0.0, 0.2, 0.0);
         second.setDeltaMovement(0.0, 0.2, 0.0);
+        PrimedTnt special = null;
+        if (ModList.get().isLoaded("ae2lt")) {
+            var constructor = Class.forName("com.moakiee.ae2lt.entity.OverloadTntEntity")
+                    .getConstructor(Level.class, double.class, double.class, double.class, LivingEntity.class);
+            special = (PrimedTnt) constructor.newInstance(level, center.getX() + 0.5, spawnY, center.getZ() + 0.5, null);
+            special.setFuse(200);
+            special.setDeltaMovement(0.0, 0.2, 0.0);
+        }
+        PrimedTnt overload = special;
+        run(server, source, "carpet mergeTNT true");
         level.addFreshEntity(first);
         level.addFreshEntity(second);
+        if (overload != null) {
+            level.addFreshEntity(overload);
+        }
         test.startSequence().thenExecuteAfter(80, () -> {
             int remaining = level.getEntitiesOfClass(PrimedTnt.class,
-                    new AABB(center).inflate(4.0)).size();
+                    new AABB(center).inflate(4.0), tnt -> tnt.getType() == EntityType.TNT).size();
+            boolean specialKept = overload == null || !overload.isRemoved();
             first.discard();
             second.discard();
+            if (overload != null) {
+                overload.discard();
+            }
             run(server, source, "carpet mergeTNT false");
-            test.assertTrue(remaining == 1, "mergeTNT left " + remaining + " TNT entities");
+            test.assertTrue(remaining == 1, "mergeTNT left " + remaining + " vanilla TNT entities");
+            test.assertTrue(specialKept, "mergeTNT consumed the special Overload TNT");
         }).thenSucceed();
     }
 
@@ -380,6 +402,94 @@ public final class PortGameTests {
             test.assertTrue(after.getValue(net.minecraft.world.level.block.DirectionalBlock.FACING) != Direction.NORTH,
                     "A dispenser with a cactus did not rotate the observer");
         }).thenSucceed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "explosion_log")
+    public static void explosionLoggerReportsNativeAndModEvents(GameTestHelper test) throws ReflectiveOperationException {
+        ServerLevel level = test.getLevel();
+        MinecraftServer server = level.getServer();
+        var players = server.getPlayerList();
+        var profile = new GameProfile(UUID.randomUUID(), "ExplosionViewer");
+        var viewer = new ServerPlayer(server, level, profile, clientLanguage("en_us"));
+        var connection = new RecordingConnection();
+        var channel = new EmbeddedChannel();
+        ((ConnectionChannelAccessor) (Connection) connection).neoforgeCarpet$setChannel(channel);
+        NetworkRegistry.configureMockConnection(connection);
+        boolean protectedTerrain = NeoForgeCarpet.explosionNoBlockDamage();
+        var admin = server.createCommandSourceStack();
+
+        try {
+            players.placeNewPlayer(connection, viewer,
+                    new CommonListenerCookie(profile, 0, viewer.clientInformation(), false, ConnectionType.NEOFORGE));
+            Vec3 position = Vec3.atCenterOf(test.absolutePos(new BlockPos(5, 2, 2)));
+            Vec3 observer = position.add(10, 0, 0);
+            viewer.teleportTo(level, observer.x, observer.y, observer.z, 0, 0);
+            var playerSource = viewer.createCommandSourceStack();
+            run(server, admin, "carpet explosionNoBlockDamage false");
+            run(server, playerSource, "log explosions");
+            test.assertTrue("brief".equals(MetricsHud.subscriptionOption(viewer, MetricsHud.Kind.EXPLOSIONS)),
+                    "/log explosions did not default to brief output");
+            run(server, playerSource, "log explosions full");
+            test.assertTrue("full".equals(MetricsHud.subscriptionOption(viewer, MetricsHud.Kind.EXPLOSIONS)),
+                    "/log explosions could not subscribe to full output");
+            connection.chat.clear();
+
+            BlockPos glass = BlockPos.containing(position).below();
+            level.setBlockAndUpdate(glass, Blocks.GLASS.defaultBlockState());
+            var item = new ItemEntity(level, position.x + .6, position.y, position.z,
+                    new ItemStack(Items.IRON_INGOT), 0, 0, 0);
+            test.assertTrue(level.addFreshEntity(item), "Could not spawn the test blast target");
+            level.explode(null, position.x, position.y, position.z, 1.5F, Level.ExplosionInteraction.TNT);
+            test.assertTrue(connection.chat.stream().filter(line -> line.contains(" → ")).count() == 1
+                    && connection.chat.contains("  Power: 1.5")
+                    && connection.chat.stream().noneMatch(line -> line.contains(" → ") && line.endsWith(" TNT"))
+                    && connection.chat.contains("  Affects blocks: true")
+                    && connection.chat.stream().anyMatch(line -> line.contains("minecraft:item") && line.contains("Δv")),
+                    "Full mode missed native explosion details or logged the same blast twice");
+
+            run(server, playerSource, "log explosions brief");
+            run(server, admin, "carpet explosionNoBlockDamage true");
+            level.setBlockAndUpdate(glass, Blocks.GLASS.defaultBlockState());
+            connection.chat.clear();
+            var primed = new PrimedTnt(level, position.x, position.y, position.z, null);
+            level.explode(primed, position.x, position.y, position.z, 1.5F, Level.ExplosionInteraction.TNT);
+            test.assertTrue(level.getBlockState(glass).is(Blocks.GLASS) && connection.chat.size() == 1
+                    && connection.chat.getFirst().contains(" TNT (doesn't affect blocks)"),
+                    "Brief mode failed to report protected terrain");
+
+            if (ModList.get().isLoaded("ae2")) {
+                run(server, playerSource, "log explosions full");
+                run(server, playerSource, "log tnt brief");
+                connection.chat.clear();
+                Class<?> tinyType = Class.forName("appeng.entity.TinyTNTPrimedEntity");
+                var tiny = tinyType.getConstructor(Level.class, double.class, double.class, double.class, LivingEntity.class)
+                        .newInstance(level, position.x, position.y, position.z, null);
+                test.assertTrue(level.addFreshEntity((Entity) tiny), "Could not spawn the test Tiny TNT");
+                var explode = tinyType.getDeclaredMethod("explode");
+                explode.setAccessible(true);
+                explode.invoke(tiny);
+                ((Entity) tiny).discard();
+                test.assertTrue(connection.chat.stream().filter(line -> line.contains(" TNT (mod detonation")).count() == 1
+                        && connection.chat.stream().anyMatch(line -> line.startsWith("P ") && line.contains(" E "))
+                        && connection.chat.stream().anyMatch(line -> line.contains("Block candidates reported by the event"))
+                        && level.getBlockState(glass).is(Blocks.GLASS),
+                        "AE2 Tiny TNT did not report its detonation while preserving protected terrain");
+            }
+
+            run(server, playerSource, "log explosions clear");
+            run(server, playerSource, "log tnt clear");
+            connection.chat.clear();
+            level.explode(null, position.x, position.y, position.z, 1.5F, Level.ExplosionInteraction.TNT);
+            test.assertTrue(connection.chat.isEmpty(), "An unsubscribed viewer received an explosion log");
+        } finally {
+            MetricsHud.clearPlayer(viewer);
+            if (players.getPlayer(profile.getId()) == viewer) {
+                players.remove(viewer);
+            }
+            channel.finishAndReleaseAll();
+            run(server, admin, "carpet explosionNoBlockDamage " + protectedTerrain);
+        }
+        test.succeed();
     }
 
     @GameTest(template = "hopper_counter", batch = "ae2", timeoutTicks = 70)
@@ -430,7 +540,7 @@ public final class PortGameTests {
         RecordingSource output = new RecordingSource();
         CommandSourceStack source = server.createCommandSourceStack().withSource(output);
         ServerLevel level = test.getLevel();
-        BlockPos center = test.absolutePos(new BlockPos(5, 2, 5));
+        BlockPos center = test.absolutePos(new BlockPos(5, 2, 2));
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
                 level.setBlockAndUpdate(center.offset(dx, 0, dz), Blocks.STONE.defaultBlockState());
@@ -445,6 +555,8 @@ public final class PortGameTests {
             Object entity = constructor.newInstance(
                     new Object[]{level, center.getX() + 0.5, center.getY() + 1.0, center.getZ() + 0.5, null});
             tntHolder[0] = (Entity) entity;
+            // Keep the primed entity inside the test structure's ticking chunks.
+            tntHolder[0].setDeltaMovement(0, 0, 0);
             spawned = level.addFreshEntity(tntHolder[0]);
         } catch (ReflectiveOperationException exception) {
             run(server, source, "carpet explosionNoBlockDamage false");
@@ -763,6 +875,7 @@ public final class PortGameTests {
 
     private static final class RecordingConnection extends Connection {
         private Component footer = Component.empty();
+        private final List<String> chat = new ArrayList<>();
 
         private RecordingConnection() {
             super(PacketFlow.SERVERBOUND);
@@ -772,6 +885,8 @@ public final class PortGameTests {
         public void send(Packet<?> packet, PacketSendListener listener, boolean flush) {
             if (packet instanceof ClientboundTabListPacket tabList) {
                 footer = tabList.footer();
+            } else if (packet instanceof ClientboundSystemChatPacket message && !message.overlay()) {
+                chat.add(message.content().getString());
             }
         }
     }

@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * covers TNT restored from disk or created by {@code /summon}.</p>
  */
 @Mixin(PrimedTnt.class)
-public abstract class PrimedTntLoggerMixin extends Entity {
+public abstract class PrimedTntLoggerMixin extends Entity implements TNTLogHelper.TrackedTnt {
     private TNTLogHelper carpetTntLogger;
 
     public PrimedTntLoggerMixin(EntityType<?> entityType, Level level) {
@@ -43,14 +43,19 @@ public abstract class PrimedTntLoggerMixin extends Entity {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void carpetTntLoggerPrime(CallbackInfo ci) {
+        neoforgeCarpet$capturePriming();
+    }
+
+    @Override
+    public void neoforgeCarpet$capturePriming() {
         if (carpetTntLogger != null && !carpetTntLogger.initialized && MetricsHud.isActive(Kind.TNT)) {
             carpetTntLogger.onPrimed(getX(), getY(), getZ(), getDeltaMovement());
         }
     }
 
-    @Inject(method = "explode", at = @At("HEAD"))
-    private void carpetTntLoggerExplode(CallbackInfo ci) {
-        if (carpetTntLogger != null && MetricsHud.isActive(Kind.TNT)) {
+    @Override
+    public void neoforgeCarpet$logDetonation() {
+        if (carpetTntLogger != null && carpetTntLogger.initialized) {
             carpetTntLogger.onExploded(getX(), getY(), getZ(), this.level().getGameTime());
         }
     }

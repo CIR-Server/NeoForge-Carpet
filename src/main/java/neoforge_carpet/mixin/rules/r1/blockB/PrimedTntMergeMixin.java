@@ -43,7 +43,8 @@ public abstract class PrimedTntMergeMixin extends Entity implements TntMergeAcce
             ordinal = 1
     ))
     private void neoforgeCarpet$mergeStationaryTnt(CallbackInfo ci) {
-        if (!CarpetSettings.mergeTNT.value() || this.level().isClientSide || !this.neoforgeCarpet$mergeable) {
+        if (this.getType() != EntityType.TNT || !CarpetSettings.mergeTNT.value()
+                || this.level().isClientSide || !this.neoforgeCarpet$mergeable) {
             return;
         }
         Vec3 velocity = this.getDeltaMovement();
@@ -51,7 +52,7 @@ public abstract class PrimedTntMergeMixin extends Entity implements TntMergeAcce
             return;
         }
         for (Entity entity : this.level().getEntities(this, this.getBoundingBox())) {
-            if (!(entity instanceof PrimedTnt other) || other.isRemoved()) {
+            if (!(entity instanceof PrimedTnt other) || other.getType() != EntityType.TNT || other.isRemoved()) {
                 continue;
             }
             Vec3 otherVelocity = other.getDeltaMovement();
@@ -71,7 +72,7 @@ public abstract class PrimedTntMergeMixin extends Entity implements TntMergeAcce
     ))
     private void neoforgeCarpet$markMergeable(CallbackInfo ci) {
         Vec3 velocity = this.getDeltaMovement();
-        if (!this.level().isClientSide
+        if (this.getType() == EntityType.TNT && !this.level().isClientSide
                 && (velocity.x != 0.0D || velocity.y != 0.0D || velocity.z != 0.0D)) {
             this.neoforgeCarpet$mergeable = true;
         }
