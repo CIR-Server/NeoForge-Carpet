@@ -119,6 +119,10 @@ public final class CarpetLanguage {
         if (forced != null) {
             return forced;
         }
+        return forClient(player);
+    }
+
+    public static CarpetLanguage forClient(ServerPlayer player) {
         String code = normalize(player.getLanguage());
         while (true) {
             CarpetLanguage language = LANGUAGES.get(code);

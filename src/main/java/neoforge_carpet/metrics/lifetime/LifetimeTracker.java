@@ -23,13 +23,14 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 public final class LifetimeTracker {
     private static final int MAX_ACTIVE = 65_536;
     private static Run session;
+    private static long nextSessionId;
 
     private LifetimeTracker() {
     }
 
     public enum Removal {
         KILLED, DISCARDED, UNLOADED, DIMENSION_CHANGE, ITEM_EXPIRED, ITEM_MERGED,
-        PLAYER_PICKUP, HOPPER, CREATE_BELT, CREATE_FUNNEL, CREATE_FAN
+        PLAYER_PICKUP, HOPPER, CREATE_BELT, CREATE_FUNNEL, CREATE_FAN, CREATE_CRUSHER, CREATE_CRUSHER_NO_RECIPE
     }
 
     static Run forServer(MinecraftServer server) {
@@ -106,13 +107,46 @@ public final class LifetimeTracker {
     }
 
     public static void markRemoval(Entity entity, Removal reason) {
+        markObservation(entity, reason);
+    }
+
+    public static CrusherIntake markCrusherIntake(ItemEntity item) {
+        Run current = markObservation(item, Removal.CREATE_CRUSHER);
+        return current == null ? null : new CrusherIntake(current.id, item.level().dimension(), item.getType());
+    }
+
+    public static void markCrusherNoRecipe(CrusherIntake intake) {
+        Run current = session;
+        if (intake == null || current == null || !current.running || current.id != intake.sessionId
+                || !current.server.isSameThread()) {
+            return;
+        }
+        Stats stats = current.byDimension.get(intake.dimension).get(intake.entityType);
+        Long recorded = stats.removals.get(Removal.CREATE_CRUSHER);
+        if (recorded == null) {
+            return;
+        }
+        if (recorded == 1L) {
+            stats.removals.remove(Removal.CREATE_CRUSHER);
+        } else {
+            stats.removals.put(Removal.CREATE_CRUSHER, recorded - 1L);
+        }
+        stats.removals.merge(Removal.CREATE_CRUSHER_NO_RECIPE, 1L, Long::sum);
+    }
+
+    public record CrusherIntake(long sessionId, ResourceKey<Level> dimension, EntityType<?> entityType) {
+    }
+
+    private static Run markObservation(Entity entity, Removal reason) {
         Run current = active(entity.level());
         if (current != null) {
             Observation observation = current.observations.get(entity.getId());
             if (observation != null && observation.dimension.equals(entity.level().dimension())) {
                 observation.reason = reason;
+                return current;
             }
         }
+        return null;
     }
 
     private static Removal defaultRemoval(Entity entity) {
@@ -130,6 +164,7 @@ public final class LifetimeTracker {
     }
 
     static final class Run {
+        final long id = ++nextSessionId;
         final MinecraftServer server;
         final Map<ResourceKey<Level>, Map<EntityType<?>, Stats>> byDimension = new HashMap<>();
         final Int2ObjectOpenHashMap<Observation> observations = new Int2ObjectOpenHashMap<>();

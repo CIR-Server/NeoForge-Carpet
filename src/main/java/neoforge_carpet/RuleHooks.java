@@ -26,6 +26,7 @@ public final class RuleHooks {
         neoforge_carpet.rules.medium.MediumRulesWorld.register(modBus);
         neoforge_carpet.rules.commands.CommandRules.register(modBus);
         neoforge_carpet.rules.logging.LoggingRules.register(modBus);
+        neoforge_carpet.rules.pvp.PvpRules.register();
         neoforge_carpet.rules.r1.R1WorldRules.register(modBus);
         neoforge_carpet.rules.r1.R1BlockRules.register(modBus);
         neoforge_carpet.rules.r1.R1InteractionRules.register(modBus);
@@ -38,6 +39,7 @@ public final class RuleHooks {
         run("medium-world", () -> neoforge_carpet.rules.medium.MediumRulesWorld.applyStartup(server));
         run("commands", () -> neoforge_carpet.rules.commands.CommandRules.applyStartup(server));
         run("logging", () -> neoforge_carpet.rules.logging.LoggingRules.applyStartup(server));
+        run("pvp", () -> neoforge_carpet.rules.pvp.PvpRules.applyStartup(server));
         run("r1-world", () -> neoforge_carpet.rules.r1.R1WorldRules.applyStartup(server));
         run("r1-block", () -> neoforge_carpet.rules.r1.R1BlockRules.applyStartup(server));
         run("r1-interaction", () -> neoforge_carpet.rules.r1.R1InteractionRules.applyStartup(server));
@@ -50,6 +52,7 @@ public final class RuleHooks {
         run("medium-world", neoforge_carpet.rules.medium.MediumRulesWorld::clear);
         run("commands", neoforge_carpet.rules.commands.CommandRules::clear);
         run("logging", neoforge_carpet.rules.logging.LoggingRules::clear);
+        run("pvp", neoforge_carpet.rules.pvp.PvpRules::clear);
         run("r1-world", neoforge_carpet.rules.r1.R1WorldRules::clear);
         run("r1-block", neoforge_carpet.rules.r1.R1BlockRules::clear);
         run("r1-interaction", neoforge_carpet.rules.r1.R1InteractionRules::clear);

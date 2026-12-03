@@ -8,6 +8,7 @@ import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.ServerMetrics;
 import neoforge_carpet.metrics.lifetime.LifetimeCommands;
 import neoforge_carpet.player.CarpetPlayer;
+import neoforge_carpet.rules.pvp.PvpRules;
 import neoforge_carpet.script.ScriptCommand;
 import neoforge_carpet.script.external.Carpet;
 import neoforge_carpet.settings.CarpetSettings;
@@ -24,6 +25,7 @@ import net.minecraft.world.item.DyeColor;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -179,11 +181,7 @@ public final class CarpetCommands {
     }
 
     private static int changeRule(CommandSourceStack source, Setting<?> rule, String value) {
-        CarpetLanguage language = CarpetLanguage.forSource(source);
-        try {
-            rule.setFromString(value);
-        } catch (RuntimeException ex) {
-            source.sendFailure(language.text("rules.invalid_value", rule.name, value));
+        if (!tryApplyRule(source, rule, value)) {
             return 0;
         }
         Carpet.ruleChanged(source, rule.name, value);
@@ -197,10 +195,7 @@ public final class CarpetCommands {
             source.sendFailure(language.text("rules.unknown_rule"));
             return 0;
         }
-        try {
-            rule.setFromString(value);
-        } catch (RuntimeException ex) {
-            source.sendFailure(language.text("rules.invalid_value", rule.name, value));
+        if (!tryApplyRule(source, rule, value)) {
             return 0;
         }
         Carpet.ruleChanged(source, rule.name, value);
@@ -215,11 +210,34 @@ public final class CarpetCommands {
             source.sendFailure(language.text("rules.unknown_rule"));
             return 0;
         }
-        rule.resetToDefault();
+        if (rule == CarpetSettings.disablePVP) {
+            if (!tryApplyRule(source, rule, rule.formattedDefault())) {
+                return 0;
+            }
+        } else {
+            rule.resetToDefault();
+        }
         Carpet.ruleChanged(source, rule.name, rule.formattedDefault());
         refreshCommands(source, rule);
         reply(source, language.text("rules.default_removed", rule.name));
         return showRule(source, rule);
+    }
+
+    private static boolean tryApplyRule(CommandSourceStack source, Setting<?> rule, String value) {
+        try {
+            if (rule == CarpetSettings.disablePVP) {
+                PvpRules.changeDisableSetting(source.getServer(), CarpetSettings.disablePVP.parse(value));
+            } else {
+                rule.setFromString(value);
+            }
+            return true;
+        } catch (IOException ex) {
+            NeoForgeCarpet.LOGGER.error("Could not save the PvP setting to server.properties", ex);
+            source.sendFailure(CarpetLanguage.forSource(source).text("pvp.save_failed"));
+        } catch (RuntimeException ex) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.invalid_value", rule.name, value));
+        }
+        return false;
     }
 
     private static void refreshCommands(CommandSourceStack source, Setting<?> rule) {

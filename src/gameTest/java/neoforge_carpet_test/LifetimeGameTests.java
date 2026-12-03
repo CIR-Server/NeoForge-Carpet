@@ -27,6 +27,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
 
 @GameTestHolder(PortGameTests.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -171,6 +172,49 @@ public final class LifetimeGameTests {
             remainder.discard();
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Could not exercise Create 6.0.10's item transport and processing", error);
+        } finally {
+            console.run("lifetime tracking stop");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "lifetime_create_crusher")
+    public static void reportsCrushingWheelOutcomes(GameTestHelper test) throws ReflectiveOperationException {
+        if (!ModList.get().isLoaded("create")) {
+            test.succeed();
+            return;
+        }
+        var level = test.getLevel();
+        var position = test.absolutePos(new BlockPos(3, 2, 2));
+        var controller = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "crushing_wheel_controller"));
+        level.setBlockAndUpdate(position, controller.defaultBlockState());
+        var crusher = level.getBlockEntity(position);
+        test.assertTrue(crusher != null, "Missing Create crushing wheel controller");
+        var intake = crusher.getClass().getDeclaredMethod("intakeItem", ItemEntity.class);
+        var apply = crusher.getClass().getDeclaredMethod("applyRecipe");
+        var inventory = (IItemHandler) crusher.getClass().getField("inventory").get(crusher);
+        intake.setAccessible(true);
+        apply.setAccessible(true);
+
+        var console = new TestConsole(test);
+        console.run("lifetime tracking restart");
+        try {
+            ItemEntity noRecipeItem = drop(test, Vec3.atCenterOf(position), new ItemStack(Items.WRITABLE_BOOK));
+            intake.invoke(crusher, noRecipeItem);
+            String pending = console.run("lifetime minecraft:item removal");
+            test.assertTrue(noRecipeItem.isRemoved() && pending.contains("Create crushing wheel intake ×1")
+                    && !pending.contains("destroyed item without a recipe"), "Crusher intake was not recorded at discard");
+            apply.invoke(crusher);
+            String noRecipe = console.run("lifetime minecraft:item removal");
+            test.assertTrue(inventory.getStackInSlot(0).isEmpty() && noRecipe.contains("destroyed item without a recipe ×1")
+                    && !noRecipe.contains("Create crushing wheel intake"), "No-recipe destruction did not replace the intake cause");
+
+            ItemEntity obsidian = drop(test, Vec3.atCenterOf(position), new ItemStack(Items.OBSIDIAN));
+            intake.invoke(crusher, obsidian);
+            apply.invoke(crusher);
+            String withRecipe = console.run("lifetime minecraft:item removal");
+            test.assertTrue(!inventory.getStackInSlot(1).isEmpty() && withRecipe.contains("Create crushing wheel intake ×1")
+                    && withRecipe.contains("destroyed item without a recipe ×1"), "A valid crusher recipe was counted as destruction");
         } finally {
             console.run("lifetime tracking stop");
         }

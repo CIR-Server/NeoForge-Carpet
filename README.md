@@ -31,7 +31,7 @@ After backing up your save, download `neoforge_carpet-0.1.10alpha.jar` from [the
 
 | Mod or tool / 模组或工具 | Required / 必需性 | Integration / 联动内容 |
 | --- | --- | --- |
-| Create | Optional / 可选 | Fake player interaction with moving contraptions, including train seats. Lifetime recognizes belt intake, funnel intake, and fan destruction in Create 6.0.10. <br> 假人与动态结构交互，包括列车座椅。Lifetime 可区分 Create 6.0.10 的传送带吸收、漏斗收集和风扇加工销毁。 |
+| Create | Optional / 可选 | Fake player interaction with moving contraptions, including train seats. Lifetime recognizes belt intake, funnel intake, fan destruction and crushing wheel processing in Create 6.0.10. <br> 假人与动态结构交互，包括列车座椅。Lifetime 可区分 Create 6.0.10 的传送带吸收、漏斗收集、风扇加工销毁和粉碎轮处理。 |
 | Create Aeronautics and Sable | Optional / 可选 | Fake player movement on physics structures. The test suite covered standing and moving on a Sable deck. <br> 假人在物理结构上的站立与移动。自动化测试覆盖了 Sable 甲板。 |
 | Inventory Profiles Next (IPN) | Optional / 可选 | Sorting support for the fake player's main inventory. The equipment and action pages stay outside the sorting area. <br> 支持整理假人主背包，装备与动作页独立于整理范围。 |
 | Curios API | Optional / 可选 | The equipment page shows and edits the fake player's Curios slots. Equipping follows Curios slot rules and grants its effects. <br> 装备页可直接穿戴、取下假人的 Curios 饰品，槽位限制与饰品效果由 Curios 处理。 |
@@ -105,6 +105,10 @@ Lifetime observes newly added mobs, dropped items, XP orbs, boats and minecarts.
 
 Lifetime 观测会话中新加入的生物、掉落物、经验球、船和矿车。部分转移或原地改变物品种类后，原实体继续计时。区块卸载单列为结束观测，不计入完整寿命。
 
+Crushing wheels end a dropped item's lifetime at intake. If processing clears the item because no crushing or milling recipe is available, the report replaces the intake reason with destruction without a recipe.
+
+粉碎轮收取掉落物时结束其实体寿命。如果加工时找不到粉碎或研磨配方并清空物品，报告将该条结束原因改为无配方销毁。
+
 ### Fake players / 假人
 
 Operators can target bots. Players with the rule's command permission can also target themselves for supported actions. On a dedicated server, `shadow` hands an online player's character to a bot until that player signs back in. Bots can interact with blocks, items and entities while suppressing interactive screens.
@@ -176,6 +180,9 @@ The values below come from this build's rule registry. The default is shown in p
 | `compressedEggs` | 鸡蛋 64 堆叠 | `true` / `false` (`false`) | Raises the egg limit in ordinary inventory slots to 64. <br> 鸡蛋在普通物品槽内可堆叠至 64。 |
 | `compressedPearl` | 末影珍珠 64 堆叠 | `true` / `false` (`false`) | Raises the ender pearl limit in ordinary inventory slots to 64. <br> 末影珍珠在普通物品槽内可堆叠至 64。 |
 | `compressedBucket` | 空桶 64 堆叠 | `true` / `false` (`false`) | Raises the empty bucket limit in ordinary inventory slots to 64. <br> 空桶在普通物品槽内可堆叠至 64。 |
+| `limitedPVPDamage` | PvP 最终伤害上限 | `false`, `300`, `200`, `150`, `100`, `80`, `60`, `40` (`false`) | Caps health damage dealt by one player to another after reductions and absorption. Values are health points. <br> 在减伤与吸收生命值结算后限制玩家之间的单次伤害，单位为生命值。 |
+| `PVPcontrol` | PvP 管制 | `false`, `ops`, `true` (`false`) | Warns after three attacks against real survival players within five seconds. Another attack within five seconds of the warning disconnects the attacker. `ops` exempts operators. <br> 对生存模式真人玩家五秒内攻击三次后发出警告。警告后五秒内再攻击会被踢出。`ops` 豁免管理员。 |
+| `disablePVP` | 禁止 PvP | `true` / `false` (`false`) | Disables vanilla PvP immediately. Dedicated servers save `pvp=false` and restore the previous setting when the rule is turned off. <br> 立即关闭原版 PvP。专用服写入 `pvp=false`，关闭规则时恢复原来的设置。 |
 | `movableAmethyst` | 活塞推动水晶母岩 | `true` / `false` (`false`) | Lets pistons move budding amethyst and matching modded budding blocks. <br> 允许活塞推动紫水晶母岩及符合命名条件的模组水晶母岩。 |
 | `carpets` | 彩色地毯快捷功能 | `true` / `false` (`false`) | Allows non-operators to use colored carpet shortcuts. <br> 允许非管理员使用彩色地毯快捷功能。 |
 | `persistentParrots` | 鹦鹉停留肩上 | `true` / `false` (`false`) | Keeps shoulder parrots in place until the player takes damage. <br> 让肩上的鹦鹉留到玩家受伤时才飞走。 |

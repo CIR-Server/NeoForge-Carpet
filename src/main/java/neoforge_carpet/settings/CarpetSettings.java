@@ -70,6 +70,14 @@ public final class CarpetSettings {
     public static final Setting<Boolean> tripwireDupeReintroduced =
             Setting.bool("tripwireDupeReintroduced", FEATURE, "rules.tripwire_dupe_description", true);
 
+    public static final Setting<String> limitedPVPDamage =
+            Setting.text("limitedPVPDamage", FEATURE, "rules.limited_pvp_damage",
+                    "false", true, "false", "300", "200", "150", "100", "80", "60", "40");
+    public static final Setting<String> pvpControl =
+            Setting.text("PVPcontrol", FEATURE, "rules.pvp_control", "false", true, "false", "ops", "true");
+    public static final Setting<Boolean> disablePVP =
+            Setting.bool("disablePVP", FEATURE, "rules.disable_pvp", false);
+
     // Easy rules.
     public static final Setting<String> commandSpawn =
             Setting.permission("commandSpawn", COMMAND, "rules.command_spawn_description", "ops");
