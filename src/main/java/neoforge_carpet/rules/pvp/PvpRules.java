@@ -54,14 +54,25 @@ public final class PvpRules {
         }
     }
 
-    public static void changeDisableSetting(MinecraftServer server, boolean disabled) throws IOException {
-        boolean previous = CarpetSettings.disablePVP.value();
-        CarpetSettings.disablePVP.apply(disabled);
+    public static void changeDisableSetting(MinecraftServer server, boolean disabled, boolean saveDefault) throws IOException {
+        var rule = CarpetSettings.disablePVP;
+        boolean previous = rule.value();
+        boolean previousDefault = rule.startupValue();
+        if (saveDefault) {
+            rule.apply(disabled);
+        } else {
+            rule.applyForSession(disabled);
+        }
         try {
             applyDisable(server, disabled);
         } catch (IOException ex) {
             try {
-                CarpetSettings.disablePVP.apply(previous);
+                if (saveDefault) {
+                    rule.apply(previousDefault);
+                }
+                if (!saveDefault || previous != previousDefault) {
+                    rule.applyForSession(previous);
+                }
             } catch (RuntimeException rollback) {
                 ex.addSuppressed(rollback);
             }

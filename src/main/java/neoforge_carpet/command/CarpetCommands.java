@@ -74,7 +74,7 @@ public final class CarpetCommands {
                         .requires(CarpetCommands::canEditRules)
                         .then(argument("rule", StringArgumentType.word())
                                 .suggests((context, builder) -> SharedSuggestionProvider.suggest(
-                                        CarpetSettings.nonDefault().stream().map(rule -> rule.name), builder))
+                                        CarpetSettings.savedDefaults().stream().map(rule -> rule.name), builder))
                                 .executes(context -> removeDefault(context.getSource(),
                                         CarpetSettings.find(StringArgumentType.getString(context, "rule"))))))
                 .then(literal("tps")
@@ -129,7 +129,7 @@ public final class CarpetCommands {
         }
         reply(source, categories);
         for (Setting<?> rule : CarpetSettings.nonDefault()) {
-            reply(source, ruleSummary(rule));
+            reply(source, ruleSummary(rule, rule.asString()));
         }
         return 1;
     }
@@ -142,7 +142,7 @@ public final class CarpetCommands {
             if (search.isEmpty() || rule.name.toLowerCase(Locale.ROOT).contains(search)
                     || rule.categories.contains(search)
                     || language.string(rule.description).toLowerCase(Locale.ROOT).contains(search)) {
-                matches += reply(source, ruleSummary(rule));
+                matches += reply(source, ruleSummary(rule, rule.asString()));
             }
         }
         if (matches == 0) {
@@ -155,8 +155,8 @@ public final class CarpetCommands {
         CarpetLanguage language = CarpetLanguage.forSource(source);
         reply(source, language.text("rules.list_defaults_header"));
         int count = 0;
-        for (Setting<?> rule : CarpetSettings.nonDefault()) {
-            count += reply(source, ruleSummary(rule));
+        for (Setting<?> rule : CarpetSettings.savedDefaults()) {
+            count += reply(source, ruleSummary(rule, Setting.format(rule.startupValue())));
         }
         if (count == 0) {
             reply(source, language.text("rules.no_defaults"));
@@ -166,7 +166,7 @@ public final class CarpetCommands {
 
     private static LiteralArgumentBuilder<CommandSourceStack> ruleCommand(Setting<?> rule) {
         var command = literal(rule.name)
-                .executes(context -> showRule(context.getSource(), rule));
+                .executes(context -> showRule(context.getSource(), rule, false));
         if (rule.defaultValue instanceof Boolean) {
             return command.then(argument("enabled", com.mojang.brigadier.arguments.BoolArgumentType.bool())
                     .requires(CarpetCommands::canEditRules)
@@ -181,12 +181,12 @@ public final class CarpetCommands {
     }
 
     private static int changeRule(CommandSourceStack source, Setting<?> rule, String value) {
-        if (!tryApplyRule(source, rule, value)) {
+        if (!tryApplyRule(source, rule, value, false)) {
             return 0;
         }
         Carpet.ruleChanged(source, rule.name, value);
         refreshCommands(source, rule);
-        return showRule(source, rule);
+        return showRule(source, rule, true);
     }
 
     private static int setDefault(CommandSourceStack source, Setting<?> rule, String value) {
@@ -195,13 +195,13 @@ public final class CarpetCommands {
             source.sendFailure(language.text("rules.unknown_rule"));
             return 0;
         }
-        if (!tryApplyRule(source, rule, value)) {
+        if (!tryApplyRule(source, rule, value, true)) {
             return 0;
         }
         Carpet.ruleChanged(source, rule.name, value);
         refreshCommands(source, rule);
         reply(source, language.text("rules.default_set", rule.name, rule.asString()));
-        return showRule(source, rule);
+        return showRule(source, rule, false);
     }
 
     private static int removeDefault(CommandSourceStack source, Setting<?> rule) {
@@ -210,25 +210,21 @@ public final class CarpetCommands {
             source.sendFailure(language.text("rules.unknown_rule"));
             return 0;
         }
-        if (rule == CarpetSettings.disablePVP) {
-            if (!tryApplyRule(source, rule, rule.formattedDefault())) {
-                return 0;
-            }
-        } else {
-            rule.resetToDefault();
+        if (!tryApplyRule(source, rule, rule.formattedDefault(), true)) {
+            return 0;
         }
         Carpet.ruleChanged(source, rule.name, rule.formattedDefault());
         refreshCommands(source, rule);
         reply(source, language.text("rules.default_removed", rule.name));
-        return showRule(source, rule);
+        return showRule(source, rule, false);
     }
 
-    private static boolean tryApplyRule(CommandSourceStack source, Setting<?> rule, String value) {
+    private static boolean tryApplyRule(CommandSourceStack source, Setting<?> rule, String value, boolean saveDefault) {
         try {
             if (rule == CarpetSettings.disablePVP) {
-                PvpRules.changeDisableSetting(source.getServer(), CarpetSettings.disablePVP.parse(value));
+                PvpRules.changeDisableSetting(source.getServer(), CarpetSettings.disablePVP.parse(value), saveDefault);
             } else {
-                rule.setFromString(value);
+                rule.setFromString(value, saveDefault);
             }
             return true;
         } catch (IOException ex) {
@@ -257,15 +253,16 @@ public final class CarpetCommands {
         return rule == null ? List.of() : rule.suggestions();
     }
 
-    private static MutableComponent ruleSummary(Setting<?> rule) {
+    private static MutableComponent ruleSummary(Setting<?> rule, String value) {
         return Component.empty().append(commandLink(rule.name, "/carpet " + rule.name))
-                .append("  " + rule.asString());
+                .append("  " + value);
     }
 
-    private static int showRule(CommandSourceStack source, Setting<?> rule) {
+    private static int showRule(CommandSourceStack source, Setting<?> rule, boolean offerSave) {
         CarpetLanguage language = CarpetLanguage.forSource(source);
-        MutableComponent details = ruleSummary(rule).append("  ")
-                .append(language.text("rules.default", rule.formattedDefault(), language.string(rule.description)));
+        String current = rule.asString();
+        MutableComponent details = ruleSummary(rule, current).append("  ")
+                .append(language.text("rules.default", Setting.format(rule.startupValue()), language.string(rule.description)));
         if (canEditRules(source)) {
             for (String value : rule.suggestions()) {
                 String label = rule.defaultValue instanceof Boolean
@@ -274,9 +271,10 @@ public final class CarpetCommands {
                 details.append("  ").append(commandLink("[" + label + "]",
                         "/carpet " + rule.name + " " + value));
             }
-        }
-        if (!rule.isDefault()) {
-            details.append("  ").append(menuLink(language, "rules.remove_default", "/carpet removeDefault " + rule.name));
+            if (offerSave) {
+                details.append("  ").append(menuLink(language, "rules.set_default",
+                        "/carpet setDefault " + rule.name + " " + current));
+            }
         }
         return reply(source, details);
     }

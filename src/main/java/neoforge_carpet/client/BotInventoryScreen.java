@@ -60,6 +60,11 @@ public class BotInventoryScreen extends ContainerScreen {
         this.curioPages = curioPages;
         this.curios = List.copyOf(curios);
         imageWidth = panelX() + TAB_WIDTH + 8;
+        if (page == EQUIPMENT) {
+            int trim = (EQUIPMENT.rows() - BAG.rows()) * 18;
+            imageHeight -= trim;
+            inventoryLabelY -= trim;
+        }
     }
 
     @Override
@@ -251,11 +256,27 @@ public class BotInventoryScreen extends ContainerScreen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (page == EQUIPMENT && button == 0 && hasShiftDown() && menu.getCarried().isEmpty()
+                && shiftEquipmentClick(mouseX, mouseY)) {
+            return true;
+        }
         boolean handled = super.mouseClicked(mouseX, mouseY, button);
         if (handled && page == ACTIONS && getFocused() instanceof Button) {
             clearFocus();
         }
         return handled;
+    }
+
+    private boolean shiftEquipmentClick(double mouseX, double mouseY) {
+        // A physical Shift-click uses a menu button. Sorting still uses ordinary slot packets.
+        for (int index = 0; index < menu.slots.size(); index++) {
+            Slot slot = menu.getSlot(index);
+            if (slot.isActive() && slot.hasItem() && isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY)) {
+                send(SHIFT_EQUIPMENT + index);
+                return true;
+            }
+        }
+        return false;
     }
 
     private int rowY(int row) {

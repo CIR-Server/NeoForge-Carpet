@@ -7,6 +7,7 @@ import neoforge_carpet.metrics.ServerMetrics;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
@@ -87,6 +88,32 @@ public final class SpawnReporterLite {
                 .forEach(entry -> lines.add(language.text("commands.spawn.entities.line",
                         entry.getKey().getDescription(), Integer.toString(entry.getValue()))));
         if (counts.isEmpty()) {
+            lines.add(language.text("commands.spawn.entities.empty"));
+        }
+        return lines;
+    }
+
+    /** Adapted from Fabric Carpet 1.4.147's SpawnReporter#printEntitiesByType (MIT). */
+    public static List<Component> loadedEntities(ServerLevel level, CarpetLanguage language, MobCategory category, boolean all) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(language.text("commands.spawn.entities.category_header",
+                language.string("mobcaps.name." + category.getName(), category.getName())));
+        for (Entity entity : level.getAllEntities()) {
+            if (entity.getType().getCategory() != category) {
+                continue;
+            }
+            boolean persistent = entity instanceof Mob mob && (mob.isPersistenceRequired() || mob.requiresCustomPersistence());
+            if (persistent && !all) {
+                continue;
+            }
+            BlockPos pos = entity.blockPosition();
+            String coordinates = pos.getX() + " " + pos.getY() + " " + pos.getZ();
+            Component location = Component.literal("[" + coordinates + "]").withStyle(style ->
+                    style.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/tp " + coordinates)));
+            lines.add(language.text("commands.spawn.entities.category_line", location, entity.getType().getDescription())
+                    .withStyle(persistent ? ChatFormatting.GREEN : ChatFormatting.WHITE));
+        }
+        if (lines.size() == 1) {
             lines.add(language.text("commands.spawn.entities.empty"));
         }
         return lines;

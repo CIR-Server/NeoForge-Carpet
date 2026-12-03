@@ -1,6 +1,7 @@
 package neoforge_carpet.player;
 
 import com.mojang.authlib.GameProfile;
+import com.mojang.datafixers.util.Pair;
 import neoforge_carpet.NeoForgeCarpet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.DisconnectionDetails;
@@ -8,6 +9,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.MinecraftServer;
@@ -43,6 +45,8 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
 
@@ -75,11 +79,26 @@ public final class CarpetPlayer extends ServerPlayer {
         fake.getAbilities().flying = flying;
         // The login and initial gamemode handlers have finished granting any synchronous starter items.
         if ((clearMode.equals("true") || missingPlayerData && !fake.loadedPlayerData) && !fake.hasProtectedInventory()) {
-            fake.getInventory().clearContent();
-            fake.getInventory().setChanged();
+            fake.clearSpawnInventory();
         }
         fake.broadcastPosition();
         return fake;
+    }
+
+    private void clearSpawnInventory() {
+        List<Pair<EquipmentSlot, ItemStack>> removedEquipment = new ArrayList<>();
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (!getItemBySlot(slot).isEmpty()) {
+                removedEquipment.add(Pair.of(slot, ItemStack.EMPTY));
+            }
+        }
+        getInventory().clearContent();
+        getInventory().setChanged();
+        if (!removedEquipment.isEmpty()) {
+            // A viewer can receive equipment in the spawn packet before the first entity tick.
+            // The normal equipment diff can then see empty to empty and never clear the model.
+            serverLevel().getChunkSource().broadcast(this, new ClientboundSetEquipmentPacket(getId(), removedEquipment));
+        }
     }
 
     private boolean hasNoPlayerDataFiles() {

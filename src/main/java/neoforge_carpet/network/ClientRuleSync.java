@@ -1,5 +1,6 @@
 package neoforge_carpet.network;
 
+import neoforge_carpet.NeoForgeCarpet;
 import neoforge_carpet.settings.CarpetSettings;
 import neoforge_carpet.settings.Setting;
 import net.minecraft.server.MinecraftServer;
@@ -45,7 +46,7 @@ public final class ClientRuleSync {
             return;
         }
         initialized = true;
-        modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("1").optional()
+        modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar(NeoForgeCarpet.NETWORK_VERSION).optional()
                 .playToClient(ClientRulesPayload.TYPE, ClientRulesPayload.STREAM_CODEC,
                         (payload, context) -> context.enqueueWork(
                                 () -> ClientRuleCache.apply(payload.values()))));

@@ -4,8 +4,13 @@ import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.mixin.rules.r1.worldA.CollectingNeighborUpdaterAccessor;
+import neoforge_carpet.mixin.rules.r1.worldA.Level_neighborUpdaterAccess;
+import neoforge_carpet.rules.r1.R1InteractionRules;
+import neoforge_carpet.settings.CarpetSettings;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.mixin.ConnectionChannelAccessor;
+import neoforge_carpet.client.BotEquipmentMenuView;
 import neoforge_carpet.player.BotInventoryMenu;
 import neoforge_carpet.player.BotInventoryAction;
 import neoforge_carpet.player.BotInventoryPage;
@@ -29,15 +34,24 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerEntity;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.server.network.ServerPlayerConnection;
 import net.minecraft.server.players.UserWhiteListEntry;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
@@ -55,16 +69,20 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.redstone.CollectingNeighborUpdater;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.network.connection.ConnectionType;
@@ -73,11 +91,14 @@ import net.neoforged.neoforge.network.registration.NetworkChannel;
 import net.neoforged.neoforge.network.registration.NetworkPayloadSetup;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
+import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
-import java.nio.file.Files;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 @GameTestHolder(PortGameTests.MOD_ID)
@@ -159,6 +180,8 @@ public final class PlayerGameTests {
 
             NeoForgeCarpet.setPlayerCommandPermission("true");
             viewer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.PAPER));
+            bot.getInventory().selected = 4;
+            bot.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COPPER_INGOT, 3));
             connection.handleInteract(ServerboundInteractPacket.createInteractionPacket(bot, false,
                     InteractionHand.MAIN_HAND, new Vec3(0, .8, 0)));
             var click = ServerboundInteractPacket.createInteractionPacket(bot, false, InteractionHand.MAIN_HAND);
@@ -171,6 +194,18 @@ public final class PlayerGameTests {
             viewer.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             assertStockMenu(test, connection.lastMenu);
             BotInventoryMenu bag = (BotInventoryMenu) viewer.containerMenu;
+            ClientboundContainerSetContentPacket initial = connection.packets.stream()
+                    .filter(ClientboundContainerSetContentPacket.class::isInstance)
+                    .map(ClientboundContainerSetContentPacket.class::cast)
+                    .filter(packet -> packet.getContainerId() == connection.lastMenu.getContainerId())
+                    .findFirst().orElseThrow();
+            ChestMenu mirror = BotInventoryPage.BAG.menuType().create(bag.containerId, viewer.getInventory());
+            mirror.initializeContents(initial.getStateId(), initial.getItems(), initial.getCarriedItem());
+            test.assertTrue(initial.getItems().size() == 72
+                            && bag.getSlot(31).container == bot.getInventory()
+                            && ItemStack.matches(mirror.getSlot(31).getItem(), bot.getMainHandItem())
+                            && mirror.getSlot(31).getItem().getCount() == 3,
+                    "The first vanilla content packet did not expose the bot's held hotbar stack");
             test.assertTrue(!bag.clickMenuButton(viewer, BotInventoryPage.EQUIPMENT.ordinal())
                     && !bag.clickMenuButton(viewer, BotInventoryPage.ACTIONS.ordinal()),
                     "Client missing the UI could open protected pages");
@@ -204,7 +239,27 @@ public final class PlayerGameTests {
             gear.clicked(4, 0, ClickType.QUICK_MOVE, viewer);
             test.assertTrue(gear.getCarried().isEmpty() && bot.getOffhandItem().is(Items.SHIELD)
                     && bot.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET),
-                    "Shift-click took equipment out of a gear slot");
+                    "An ordinary quick-move packet took equipment out of a gear slot");
+
+            int firstViewerSlot = BotInventoryPage.EQUIPMENT.storageSlots();
+            var gearView = new BotEquipmentMenuView(gear.containerId, viewer.getInventory(), List.of());
+            test.assertTrue(gear.getSlot(4).x == 33 && gear.getSlot(4).y == gear.getSlot(3).y
+                    && gear.getSlot(firstViewerSlot).y == bag.getSlot(BotInventoryPage.BAG.storageSlots()).y
+                    && gear.getSlot(4).x == gearView.getSlot(4).x && gear.getSlot(4).y == gearView.getSlot(4).y
+                    && gear.getSlot(firstViewerSlot).y == gearView.getSlot(firstViewerSlot).y,
+                    "The offhand or player inventory was outside the compact equipment layout");
+            int shiftEquipment = BotInventoryPage.SHIFT_EQUIPMENT;
+            viewer.getInventory().setItem(9, new ItemStack(Items.DIAMOND_BOOTS));
+            gear.clicked(firstViewerSlot, 0, ClickType.QUICK_MOVE, viewer);
+            test.assertTrue(bot.getItemBySlot(EquipmentSlot.FEET).isEmpty(),
+                    "An ordinary quick-move packet equipped the bot's boots");
+            test.assertTrue(gear.clickMenuButton(viewer, shiftEquipment + firstViewerSlot)
+                    && bot.getItemBySlot(EquipmentSlot.FEET).is(Items.DIAMOND_BOOTS)
+                    && viewer.getInventory().getItem(9).isEmpty(), "Shift-click did not equip the boots");
+            test.assertTrue(gear.clickMenuButton(viewer, shiftEquipment + 3)
+                    && bot.getItemBySlot(EquipmentSlot.FEET).isEmpty()
+                    && viewer.getInventory().contains(new ItemStack(Items.DIAMOND_BOOTS)),
+                    "Shift-click did not return the boots to the viewer");
 
             gear.setCarried(new ItemStack(Items.STICK));
             gear.clicked(0, 0, ClickType.PICKUP, viewer);
@@ -225,6 +280,9 @@ public final class PlayerGameTests {
             gear.clicked(0, 0, ClickType.PICKUP, viewer);
             test.assertTrue(gear.getCarried().isEmpty() && bot.getItemBySlot(EquipmentSlot.HEAD).is(Items.GOLDEN_HELMET),
                     "A survival viewer removed a helmet with Binding Curse");
+            test.assertTrue(!gear.clickMenuButton(viewer, shiftEquipment)
+                    && bot.getItemBySlot(EquipmentSlot.HEAD).is(Items.GOLDEN_HELMET),
+                    "Shift-click removed a helmet with Binding Curse");
             bot.tick();
             test.assertTrue(bot.getArmorValue() >= 2, "The equipped helmet did not give the bot armor");
 
@@ -312,7 +370,16 @@ public final class PlayerGameTests {
         String name = "ClearInvPolicy";
         String neverClear = "NoClearInvPolicy";
         String previousMode = NeoForgeCarpet.fakePlayerClearInventory();
-        Consumer<PlayerEvent.PlayerLoggedInEvent> loginKit = event -> giveTestLoginKit(event, name, neverClear);
+        ServerPlayer viewer = new ServerPlayer(server, level, profile("ClearInvViewer"), ClientInformation.createDefault());
+        ViewerConnection observer = new ViewerConnection(viewer);
+        viewer.connection = observer;
+        Consumer<PlayerEvent.PlayerLoggedInEvent> loginKit = event -> {
+            giveTestLoginKit(event, name, neverClear);
+            if (event.getEntity() instanceof CarpetPlayer bot && bot.getScoreboardName().equals(name)
+                    && NeoForgeCarpet.fakePlayerClearInventory().equals("true")) {
+                trackPlayer(bot, observer);
+            }
+        };
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedInEvent.class, loginKit);
         try {
             command(source, "carpet fakePlayerClearInventory firstSpawn");
@@ -334,6 +401,15 @@ public final class PlayerGameTests {
             CarpetPlayer cleared = spawnTestBot(test, source, name);
             test.assertTrue(cleared.getInventory().isEmpty() && cleared.getEnderChestInventory().getItem(0).is(Items.PAPER),
                     "true did not clear the vanilla inventory, or also erased the ender chest");
+            var equipment = observer.packets.stream().filter(ClientboundSetEquipmentPacket.class::isInstance)
+                    .map(ClientboundSetEquipmentPacket.class::cast)
+                    .filter(packet -> packet.getEntity() == cleared.getId()).toList();
+            test.assertTrue(equipment.size() == 2
+                            && equipment.getFirst().getSlots().stream().anyMatch(slot ->
+                                    slot.getFirst() == EquipmentSlot.MAINHAND && slot.getSecond().is(Items.COPPER_INGOT))
+                            && equipment.getLast().getSlots().stream().anyMatch(slot ->
+                                    slot.getFirst() == EquipmentSlot.MAINHAND && slot.getSecond().isEmpty()),
+                    "A tracking client never received the equipment clear after the spawn snapshot");
 
             command(source, "carpet fakePlayerClearInventory false");
             CarpetPlayer kept = spawnTestBot(test, source, neverClear);
@@ -346,6 +422,7 @@ public final class PlayerGameTests {
             NeoForgeCarpet.setFakePlayerClearInventory(previousMode);
             disconnectTestBot(test, name);
             disconnectTestBot(test, neverClear);
+            ((EmbeddedChannel) observer.getConnection().channel()).finishAndReleaseAll();
         }
         test.succeed();
     }
@@ -515,7 +592,13 @@ public final class PlayerGameTests {
         var seat = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "red_seat"));
         seats.add(localPos);
         blocks.put(localPos, new StructureTemplate.StructureBlockInfo(localPos, seat.defaultBlockState(), null));
-        structure.getField("bounds").set(carriage, new AABB(localPos));
+        BlockPos deck = localPos.east();
+        blocks.put(deck, new StructureTemplate.StructureBlockInfo(deck, Blocks.STONE.defaultBlockState(), null));
+        for (int x = 2; x <= 5; x++) {
+            BlockPos floor = new BlockPos(x, 0, 0);
+            blocks.put(floor, new StructureTemplate.StructureBlockInfo(floor, Blocks.STONE.defaultBlockState(), null));
+        }
+        structure.getField("bounds").set(carriage, new AABB(-7, 0, -7, 8, 1, 8));
         Class<?> entityClass = Class.forName(root + "CarriageContraptionEntity");
         Entity entity = (Entity) entityClass.getMethod("create", Level.class, structure).invoke(null, level, carriage);
         entity.setPos(anchor);
@@ -531,12 +614,140 @@ public final class PlayerGameTests {
                     "Using an assembled carriage seat did not sit the fake player");
             var mapping = (Map<?, ?>) structure.getMethod("getSeatMapping").invoke(carriage);
             test.assertTrue(mapping.get(bot.getUUID()).equals(0), "Create did not record seat occupancy");
+            verifyCreateDriverSeat(test, bot, entity, carriage, localPos);
+            verifyCreateDeckMotion(test, bot, entity, (Vec3) toGlobal.invoke(entity, new Vec3(1.5, .995, .5), 1f));
+            verifyCreateTurningDeck(test, bot, entity);
         } finally {
             bot.stopRiding();
             bot.kill();
             entity.discard();
         }
         test.succeed();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void verifyCreateDriverSeat(GameTestHelper test, CarpetPlayer bot, Entity entity,
+                                               Object carriage, BlockPos seat) throws ReflectiveOperationException {
+        var checkConductors = entity.getClass().getMethod("checkConductors");
+        Object sides = checkConductors.invoke(entity);
+        var forward = sides.getClass().getMethod("getFirst");
+        var backward = sides.getClass().getMethod("getSecond");
+        test.assertTrue(!(boolean) forward.invoke(sides) && !(boolean) backward.invoke(sides),
+                "An ordinary passenger seat was counted as a conductor seat");
+
+        var conductorSeats = (Map<BlockPos, Object>) carriage.getClass().getField("conductorSeats").get(carriage);
+        var createSides = sides.getClass().getMethod("create", Object.class, Object.class);
+        conductorSeats.put(seat, createSides.invoke(null, true, false));
+        sides = checkConductors.invoke(entity);
+        test.assertTrue((boolean) forward.invoke(sides) && !(boolean) backward.invoke(sides),
+                "A fake player at forward-facing controls was not recognized as the schedule conductor");
+        conductorSeats.put(seat, createSides.invoke(null, false, true));
+        sides = checkConductors.invoke(entity);
+        test.assertTrue(!(boolean) forward.invoke(sides) && (boolean) backward.invoke(sides),
+                "The schedule conductor did not respect Create's reverse-facing controls");
+
+        bot.stopRiding();
+        ServerPlayer human = new ServerPlayer(bot.server, bot.serverLevel(), profile("RailHuman"), ClientInformation.createDefault());
+        ViewerConnection connection = new ViewerConnection(human);
+        human.connection = connection;
+        try {
+            entity.getClass().getMethod("addSittingPassenger", Entity.class, int.class).invoke(entity, human, 0);
+            sides = checkConductors.invoke(entity);
+            test.assertTrue(human.getVehicle() == entity && !(boolean) forward.invoke(sides) && !(boolean) backward.invoke(sides),
+                    "A normal player was treated as an automatic schedule conductor");
+        } finally {
+            human.stopRiding();
+            ((EmbeddedChannel) connection.getConnection().channel()).finishAndReleaseAll();
+        }
+    }
+
+    private static void verifyCreateDeckMotion(GameTestHelper test, CarpetPlayer bot, Entity carriage, Vec3 standing)
+            throws ReflectiveOperationException {
+        String root = "com.simibubi.create.content.contraptions.";
+        Class<?> contraptionClass = Class.forName(root + "AbstractContraptionEntity");
+        var previousPositionInvalid = contraptionClass.getDeclaredField("prevPosInvalid");
+        previousPositionInvalid.setAccessible(true);
+        previousPositionInvalid.setBoolean(carriage, false);
+        var collision = Class.forName(root + "ContraptionCollider").getDeclaredMethod("collideEntities", contraptionClass);
+        collision.setAccessible(true);
+
+        ServerPlayer viewer = new ServerPlayer(bot.server, bot.serverLevel(), profile("DeckViewer"), ClientInformation.createDefault());
+        ViewerConnection observer = new ViewerConnection(viewer);
+        viewer.connection = observer;
+        trackPlayer(bot, observer);
+        try {
+            carriage.xo = carriage.getX();
+            carriage.yo = carriage.getY();
+            carriage.zo = carriage.getZ();
+            carriage.setPos(carriage.position().add(.125, 0, 0));
+            bot.setPos(standing);
+            bot.xo = standing.x;
+            bot.zo = standing.z;
+            bot.setDeltaMovement(0, -.08, 0);
+            collision.invoke(null, carriage);
+            test.assertTrue(Math.abs(bot.getX() - standing.x - .125) < 1.0E-4,
+                    "A standing bot was not carried by the train");
+            Class<?> packetClass = Class.forName(root + "sync.LimbSwingUpdatePacket");
+            test.assertTrue(createLimbSwing(observer, packetClass) < 1.0E-4F,
+                    "Riding a moving deck triggered a walking animation while the bot stood still");
+            observer.packets.clear();
+            carriage.xo = carriage.getX();
+            carriage.setPos(carriage.position().add(.125, 0, 0));
+            bot.xo = bot.getX();
+            bot.zo = bot.getZ();
+            bot.setPos(bot.position().add(.075, -.005, 0));
+            bot.setDeltaMovement(0, -.08, 0);
+            collision.invoke(null, carriage);
+            test.assertTrue(Math.abs(createLimbSwing(observer, packetClass) - .3F) < 1.0E-4F,
+                    "Walking along a moving deck did not retain the bot's relative walk animation");
+        } finally {
+            ((EmbeddedChannel) observer.getConnection().channel()).finishAndReleaseAll();
+        }
+    }
+
+    private static void verifyCreateTurningDeck(GameTestHelper test, CarpetPlayer bot, Entity carriage)
+            throws ReflectiveOperationException {
+        Class<?> carriageClass = carriage.getClass();
+        var savePreviousPosition = carriageClass.getMethod("setServerSidePrevPosition");
+        var previousYaw = carriageClass.getField("prevYaw");
+        var yaw = carriageClass.getField("yaw");
+        var toGlobal = carriageClass.getMethod("toGlobalVector", Vec3.class, float.class);
+        Class<?> contraptionClass = Class.forName("com.simibubi.create.content.contraptions.AbstractContraptionEntity");
+        var collider = Class.forName("com.simibubi.create.content.contraptions.ContraptionCollider")
+                .getDeclaredMethod("collideEntities", contraptionClass);
+        collider.setAccessible(true);
+
+        carriage.setPos(carriage.position().add(0, 12, 0));
+        savePreviousPosition.invoke(carriage);
+        Vec3 deckPoint = new Vec3(5.5, .995, .1);
+        bot.setPos((Vec3) toGlobal.invoke(carriage, deckPoint, 1f));
+        bot.setDeltaMovement(0, -.08, 0);
+        collider.invoke(null, carriage);
+
+        for (int tick = 1; tick <= 8; tick++) {
+            savePreviousPosition.invoke(carriage);
+            float angle = yaw.getFloat(carriage);
+            previousYaw.setFloat(carriage, angle);
+            yaw.setFloat(carriage, angle + 11.25F);
+            double direction = tick * Math.PI / 16;
+            carriage.setPos(carriage.position().add(.8 * Math.cos(direction), 0, .8 * Math.sin(direction)));
+
+            bot.setOldPosAndRot();
+            bot.tick();
+            collider.invoke(null, carriage);
+            Vec3 expected = (Vec3) toGlobal.invoke(carriage, deckPoint, 1f);
+            Vec3 drift = bot.position().subtract(expected);
+            test.assertTrue(drift.horizontalDistance() < .12 && Math.abs(drift.y) < .16,
+                    "A standing bot slipped in train turn tick " + tick + " by " + drift);
+        }
+    }
+
+    private static float createLimbSwing(ViewerConnection observer, Class<?> packetClass)
+            throws ReflectiveOperationException {
+        Object packet = observer.packets.stream().filter(ClientboundCustomPayloadPacket.class::isInstance)
+                .map(ClientboundCustomPayloadPacket.class::cast).map(ClientboundCustomPayloadPacket::payload)
+                .filter(packetClass::isInstance).findFirst().orElseThrow();
+        return (float) packetClass.getMethod("limbSwing").invoke(packet);
     }
 
     @GameTest(template = "hopper_counter", timeoutTicks = 100)
@@ -579,6 +790,7 @@ public final class PlayerGameTests {
                 var tracking = extension.getMethod("sable$getTrackingSubLevel");
                 test.assertTrue(bot.onGround() && tracking.invoke(bot) == ship,
                         "The fake player did not stand on the Sable deck at " + bot.position());
+                verifySableBlockUpdates(test, level, anchor.east(), new Vec3(feet.x, feet.y + 1, feet.z));
                 var position = (org.joml.Vector3d) pose.getClass().getMethod("position").invoke(pose);
                 ship.getClass().getMethod("updateLastPose").invoke(ship);
                 double before = bot.getX();
@@ -593,6 +805,86 @@ public final class PlayerGameTests {
             }
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Unable to move the Sable platform", error);
+        }
+    }
+
+    private static void verifySableBlockUpdates(GameTestHelper test, ServerLevel level, BlockPos plot, Vec3 nearPlot)
+            throws ReflectiveOperationException {
+        var source = level.getServer().createCommandSourceStack();
+        var settings = CarpetSettings.interactionUpdates;
+        var suppression = CarpetSettings.updateSuppressionBlock;
+        boolean previousInteraction = settings.value();
+        int previousSuppression = suppression.value();
+        BlockPos ordinary = test.absolutePos(new BlockPos(1, 3, 1));
+        BlockPos ordinaryBarrier = ordinary.above(4);
+        BlockPos plotBarrier = plot.above(4);
+        try {
+            command(source, "carpet interactionUpdates false");
+            verifyPlacementUpdates(test, level, ordinary, Vec3.atBottomCenterOf(ordinary.above(2)), true);
+            verifyPlacementUpdates(test, level, plot, nearPlot, false);
+
+            command(source, "carpet updateSuppressionBlock 10");
+            verifyBarrierTrigger(test, level, ordinaryBarrier, true);
+            verifyBarrierTrigger(test, level, plotBarrier, false);
+        } finally {
+            command(source, "carpet updateSuppressionBlock " + previousSuppression);
+            command(source, "carpet interactionUpdates " + previousInteraction);
+            level.removeBlock(ordinaryBarrier.above(), false);
+            level.removeBlock(ordinaryBarrier, false);
+            level.removeBlock(plotBarrier.above(), false);
+            level.removeBlock(plotBarrier, false);
+        }
+    }
+
+    private static void verifyPlacementUpdates(GameTestHelper test, ServerLevel level, BlockPos clicked,
+                                               Vec3 playerPosition, boolean expectedSkip) {
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, profile("PlacementViewer"), ClientInformation.createDefault());
+        ViewerConnection connection = new ViewerConnection(player);
+        player.connection = connection;
+        player.setPos(playerPosition);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STONE));
+        level.setBlockAndUpdate(clicked, Blocks.OAK_PLANKS.defaultBlockState());
+        AtomicReference<Boolean> skipped = new AtomicReference<>();
+        Consumer<PlayerInteractEvent.RightClickBlock> watch = event -> {
+            if (event.getEntity() == player && clicked.equals(event.getPos())) {
+                skipped.set(R1InteractionRules.fillSkipUpdates());
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.RightClickBlock.class, watch);
+        try {
+            BlockHitResult hit = new BlockHitResult(Vec3.atBottomCenterOf(clicked.above()), Direction.UP, clicked, false);
+            connection.handleUseItemOn(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND, hit, 0));
+            test.assertTrue(Boolean.valueOf(expectedSkip).equals(skipped.get())
+                            && level.getBlockState(clicked.above()).is(Blocks.STONE),
+                    "Placement on " + clicked + " expected skip=" + expectedSkip + ", got " + skipped.get()
+                            + ", placed " + level.getBlockState(clicked.above()));
+            test.assertTrue(!R1InteractionRules.fillSkipUpdates(),
+                    "The placement packet left update suppression active on the server thread");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(watch);
+            level.removeBlock(clicked.above(), false);
+            ((EmbeddedChannel) connection.getConnection().channel()).finishAndReleaseAll();
+        }
+    }
+
+    private static void verifyBarrierTrigger(GameTestHelper test, ServerLevel level, BlockPos pos, boolean expected)
+            throws ReflectiveOperationException {
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        level.setBlock(pos, Blocks.BARRIER.defaultBlockState(), flags);
+        level.setBlock(pos.above(), Blocks.ACTIVATOR_RAIL.defaultBlockState(), flags);
+        var updater = ((Level_neighborUpdaterAccess) level).getNeighborUpdater();
+        var access = (CollectingNeighborUpdaterAccessor) updater;
+        var count = CollectingNeighborUpdater.class.getDeclaredField("count");
+        count.setAccessible(true);
+        int previous = count.getInt(updater);
+        try {
+            level.getBlockState(pos).handleNeighborChanged(level, pos, Blocks.ACTIVATOR_RAIL, pos.above(), false);
+            test.assertTrue(count.getInt(updater) == (expected ? access.getMaxChainedNeighborUpdates() - 10 : previous),
+                    "Barrier changed the wrong neighbour-update budget at " + pos);
+            test.assertTrue(level.getBlockTicks().hasScheduledTick(pos, Blocks.BARRIER) == expected,
+                    "Barrier scheduled an update on the wrong kind of structure at " + pos);
+        } finally {
+            access.setCount(previous);
         }
     }
 
@@ -619,19 +911,21 @@ public final class PlayerGameTests {
                 ResourceLocation.fromNamespaceAndPath("neoforge_carpet_test", "gear_health"),
                 4.0, AttributeModifier.Operation.ADD_VALUE, "head");
         double before = bot.getAttributeValue(Attributes.MAX_HEALTH);
-        gear.setCarried(accessory);
-        gear.clicked(menuSlot, 0, ClickType.PICKUP, viewer);
-        test.assertTrue(gear.getSlot(menuSlot).getItem().is(goggles) && gear.getCarried().isEmpty(),
-                "Direct Curios click did not equip valid goggles");
+        gear.setCarried(ItemStack.EMPTY);
+        viewer.getInventory().setItem(9, accessory.copy());
+        int shiftEquipment = BotInventoryPage.SHIFT_EQUIPMENT;
+        test.assertTrue(gear.clickMenuButton(viewer, shiftEquipment + BotInventoryPage.EQUIPMENT.storageSlots())
+                && gear.getSlot(menuSlot).getItem().is(goggles)
+                && viewer.getInventory().getItem(9).isEmpty(), "Shift-click did not equip valid goggles");
         gear.clicked(menuSlot, 0, ClickType.QUICK_MOVE, viewer);
-        test.assertTrue(gear.getSlot(menuSlot).getItem().is(goggles), "Shift-click extracted a Curios item");
+        test.assertTrue(gear.getSlot(menuSlot).getItem().is(goggles), "An ordinary quick-move packet extracted a Curios item");
         // Use the level tick so NeoForge dispatches the entity tick event that Curios listens to.
         bot.serverLevel().tickNonPassenger(bot);
         test.assertTrue(bot.getAttributeValue(Attributes.MAX_HEALTH) == before + 4.0,
                 "Curios did not apply its attribute to the wearer");
-        gear.clicked(menuSlot, 0, ClickType.PICKUP, viewer);
-        test.assertTrue(gear.getSlot(menuSlot).getItem().isEmpty() && gear.getCarried().is(goggles),
-                "Direct Curios click did not return the goggles");
+        test.assertTrue(gear.clickMenuButton(viewer, shiftEquipment + menuSlot)
+                && gear.getSlot(menuSlot).getItem().isEmpty() && viewer.getInventory().contains(accessory),
+                "Shift-click did not return the goggles with their item components");
         bot.serverLevel().tickNonPassenger(bot);
         test.assertTrue(bot.getAttributeValue(Attributes.MAX_HEALTH) == before,
                 "Removing the Curios item did not remove its attribute");
@@ -707,7 +1001,25 @@ public final class PlayerGameTests {
         return new GameProfile(UUID.randomUUID(), name);
     }
 
+    @SuppressWarnings("unchecked")
+    private static void trackPlayer(CarpetPlayer bot, ViewerConnection observer) {
+        try {
+            var entityMap = ChunkMap.class.getDeclaredField("entityMap");
+            entityMap.setAccessible(true);
+            var tracked = ((Map<?, ?>) entityMap.get(bot.serverLevel().getChunkSource().chunkMap)).get(bot.getId());
+            var seenBy = tracked.getClass().getDeclaredField("seenBy");
+            seenBy.setAccessible(true);
+            ((Set<ServerPlayerConnection>) seenBy.get(tracked)).add(observer);
+            var sender = tracked.getClass().getDeclaredField("serverEntity");
+            sender.setAccessible(true);
+            ((ServerEntity) sender.get(tracked)).addPairing(observer.player);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("Could not attach a tracking client in the test", ex);
+        }
+    }
+
     private static final class ViewerConnection extends ServerGamePacketListenerImpl {
+        private final List<Packet<?>> packets = new ArrayList<>();
         private ClientboundOpenScreenPacket lastMenu;
         private Component actionMessage;
         private int menuPackets;
@@ -726,7 +1038,7 @@ public final class PlayerGameTests {
         private void enableCustomPages() {
             ResourceLocation id = BotInventoryUi.TYPE.id();
             ChannelAttributes.setPayloadSetup(getConnection(), new NetworkPayloadSetup(
-                    Map.of(ConnectionProtocol.PLAY, Map.of(id, new NetworkChannel(id, "1")))));
+                    Map.of(ConnectionProtocol.PLAY, Map.of(id, new NetworkChannel(id, NeoForgeCarpet.NETWORK_VERSION)))));
         }
 
         @Override
@@ -736,6 +1048,11 @@ public final class PlayerGameTests {
 
         @Override
         public void send(Packet<?> packet, PacketSendListener listener) {
+            if (packet instanceof ClientboundBundlePacket bundle) {
+                bundle.subPackets().forEach(part -> send(part, listener));
+                return;
+            }
+            packets.add(packet);
             if (packet instanceof ClientboundOpenScreenPacket open) {
                 lastMenu = open;
                 menuPackets++;

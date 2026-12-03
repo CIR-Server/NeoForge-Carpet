@@ -14,11 +14,9 @@ import java.util.Set;
  * Carpet rule registry.
  *
  * <p>Every rule exists as a static {@link Setting}; {@link #define} attaches the
- * NeoForge server configuration entries. The server config is stored per world
- * (or in {@code config/} on a dedicated server), is read when the world loads, and
- * therefore provides the startup overrides Carpet stores in {@code carpet.conf}.
- * {@code setDefault} writes the current value back to that file and
- * {@code removeDefault} restores the code default.</p>
+ * NeoForge server configuration entries. NeoForge loads the config when the world
+ * starts, using a world override if present. {@code setDefault} saves a startup
+ * value and {@code removeDefault} restores the built-in default.</p>
  */
 public final class CarpetSettings {
     private static final List<String> COMMAND = List.of("command");
@@ -353,6 +351,16 @@ public final class CarpetSettings {
 
     public static List<Setting<?>> nonDefault() {
         return Setting.all().stream().filter(rule -> !rule.isDefault()).toList();
+    }
+
+    public static List<Setting<?>> savedDefaults() {
+        return Setting.all().stream().filter(Setting::hasSavedDefault).toList();
+    }
+
+    public static void clearSessionValues() {
+        for (Setting<?> rule : Setting.all()) {
+            rule.clearSessionValue();
+        }
     }
 
     public static boolean locked() {

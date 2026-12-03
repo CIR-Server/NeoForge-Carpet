@@ -90,10 +90,29 @@ public final class ContainerStackLimits {
         return forShulkerBoxes(storage, stack, original);
     }
 
-    private static int emptyShulkerBoxLimit(ItemStack stack) {
+    public static boolean isEmptyVanillaShulkerBox(ItemStack stack) {
+        return isVanillaShulkerBox(stack) && hasEmptyContents(stack);
+    }
+
+    private static boolean isVanillaShulkerBox(ItemStack stack) {
         // Modded storage items can keep contents in components specific to their mod.
-        if (!(stack.getItem() instanceof BlockItem item) || !(item.getBlock() instanceof ShulkerBoxBlock box)
-                || !ResourceLocation.DEFAULT_NAMESPACE.equals(BuiltInRegistries.BLOCK.getKey(box).getNamespace())) {
+        return stack.getItem() instanceof BlockItem item && item.getBlock() instanceof ShulkerBoxBlock box
+                && ResourceLocation.DEFAULT_NAMESPACE.equals(BuiltInRegistries.BLOCK.getKey(box).getNamespace());
+    }
+
+    private static boolean hasEmptyContents(ItemStack stack) {
+        if (stack.has(DataComponents.CONTAINER_LOOT)
+                || stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
+                        .nonEmptyItems().iterator().hasNext()) {
+            return false;
+        }
+        var blockData = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        return blockData == null || !blockData.contains("LootTable") && (!blockData.contains("Items")
+                || blockData.copyTag().get("Items") instanceof ListTag items && items.isEmpty());
+    }
+
+    private static int emptyShulkerBoxLimit(ItemStack stack) {
+        if (!isVanillaShulkerBox(stack)) {
             return 1;
         }
         var rule = CarpetSettings.stackableShulkerBoxes;
@@ -102,14 +121,7 @@ public final class ContainerStackLimits {
             value = ClientRuleCache.text(rule.name, value);
         }
         value = value.strip();
-        if (value.equalsIgnoreCase("false") || stack.has(DataComponents.CONTAINER_LOOT)
-                || stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
-                        .nonEmptyItems().iterator().hasNext()) {
-            return 1;
-        }
-        var blockData = stack.get(DataComponents.BLOCK_ENTITY_DATA);
-        if (blockData != null && (blockData.contains("LootTable") || blockData.contains("Items")
-                && !(blockData.copyTag().get("Items") instanceof ListTag items && items.isEmpty()))) {
+        if (value.equalsIgnoreCase("false") || !hasEmptyContents(stack)) {
             return 1;
         }
         if (value.equalsIgnoreCase("true")) {

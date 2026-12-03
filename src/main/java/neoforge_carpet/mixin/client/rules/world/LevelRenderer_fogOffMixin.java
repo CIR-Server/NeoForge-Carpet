@@ -18,7 +18,10 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(value = LevelRenderer.class, priority = 69420)
 public class LevelRenderer_fogOffMixin {
     private static boolean neoforgeCarpet$enabled() {
-        return ClientRuleCache.bool("fogOff", CarpetSettings.fogOff.value());
+        if (Minecraft.getInstance().hasSingleplayerServer()) {
+            return CarpetSettings.fogOff.value();
+        }
+        return ClientRuleCache.bool("fogOff", false);
     }
 
     private static boolean neoforgeCarpet$darkDimension() {

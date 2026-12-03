@@ -24,7 +24,7 @@ public record BotInventoryUi(int containerId, int action, int ticks, float degre
 
     public static void register(RegisterPayloadHandlersEvent event) {
         // Menus and gear use vanilla packets. Only clients with the extension can submit the action form.
-        event.registrar("1").optional().playToServer(TYPE, STREAM_CODEC, (payload, context) -> {
+        event.registrar(NeoForgeCarpet.NETWORK_VERSION).optional().playToServer(TYPE, STREAM_CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer viewer
                     && viewer.containerMenu instanceof BotInventoryMenu menu) {
                 menu.applyAction(viewer, payload);
@@ -37,7 +37,7 @@ public record BotInventoryUi(int containerId, int action, int ticks, float degre
     }
 
     static Component textWithFallback(String key, CarpetLanguage language) {
-        // Older clients can still read feedback from the optional inventory channel.
+        // Clients without NeoForge Carpet can still read menu feedback.
         return Component.translatableWithFallback(translationKey(key), language.string("player.ui." + key));
     }
 

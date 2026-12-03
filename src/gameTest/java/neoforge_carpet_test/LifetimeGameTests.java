@@ -1,7 +1,10 @@
 package neoforge_carpet_test;
 
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.List;
+import neoforge_carpet.compat.SableSubLevels;
 import neoforge_carpet.metrics.lifetime.LifetimeTracker;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.core.BlockPos;
@@ -11,6 +14,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Containers;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -19,12 +24,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -69,6 +77,15 @@ public final class LifetimeGameTests {
             test.assertTrue(console.run("lifetime minecraft:zombie removal").contains("death ×1"),
                     "The mob's removal was not tracked");
 
+            String iron = console.run("lifetime minecraft:item minecraft:iron_ingot removal realtime");
+            test.assertTrue(iron.contains("started 1 · ended 1 · unfinished 0")
+                    && iron.contains("hopper collection ×1") && !iron.contains("player pickup"),
+                    "The item ID report mixed iron ingots with other drop types");
+            String gold = console.run("lifetime item gold_ingot removal");
+            test.assertTrue(gold.contains("started 1 · ended 1 · unfinished 0") && gold.contains("player pickup ×1"),
+                    "The short item ID command did not report gold's pickup");
+            test.assertTrue(console.run("lifetime minecraft:item minecraft:not_a_real_item").contains("Unknown item ID"),
+                    "The lifetime command accepted an invalid item ID");
             String report = console.run("lifetime minecraft:item removal");
             test.assertTrue(report.contains("started 5 · ended 5 · unfinished 0")
                     && report.contains("hopper collection ×1") && report.contains("player pickup ×1")
@@ -170,6 +187,7 @@ public final class LifetimeGameTests {
                     "Unexpected Create compatibility report " + report);
             iron.discard();
             remainder.discard();
+            verifyCreateOutputs(test, console, first, funnelPos, chest);
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Could not exercise Create 6.0.10's item transport and processing", error);
         } finally {
@@ -215,10 +233,154 @@ public final class LifetimeGameTests {
             String withRecipe = console.run("lifetime minecraft:item removal");
             test.assertTrue(!inventory.getStackInSlot(1).isEmpty() && withRecipe.contains("Create crushing wheel intake ×1")
                     && withRecipe.contains("destroyed item without a recipe ×1"), "A valid crusher recipe was counted as destruction");
+            assertSource(test, console, "minecraft:item minecraft:writable_book removal", "destroyed item without a recipe ×1");
+            Object processed = crusher.getClass().getField("inventory").get(crusher);
+            crusher.getClass().getField("crushingspeed").setFloat(crusher, 16);
+            processed.getClass().getField("appliedRecipe").setBoolean(processed, true);
+            processed.getClass().getField("remainingTime").setFloat(processed, 0);
+            crusher.getClass().getMethod("tick").invoke(crusher);
+            assertSource(test, console, "minecraft:item spawning", "Create crushing wheel output");
         } finally {
             console.run("lifetime tracking stop");
         }
         test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "lifetime_vanilla_output")
+    public static void reportsVanillaDropSourcesByItem(GameTestHelper test) {
+        var console = new TestConsole(test);
+        var level = test.getLevel();
+        BlockPos position = test.absolutePos(new BlockPos(3, 2, 2));
+        console.run("lifetime tracking restart");
+        try {
+            Block.popResource(level, position, new ItemStack(Items.WHITE_SHULKER_BOX));
+            Containers.dropItemStack(level, position.getX(), position.getY(), position.getZ(),
+                    new ItemStack(Items.MAGENTA_SHULKER_BOX));
+            console.run("summon minecraft:item ~ ~1 ~ {Item:{id:\"minecraft:iron_ingot\",count:1}}");
+            assertSource(test, console, "minecraft:item minecraft:white_shulker_box spawning", "block drop ×1");
+            assertSource(test, console, "minecraft:item minecraft:magenta_shulker_box spawning", "container contents spilled ×1");
+            assertSource(test, console, "minecraft:item minecraft:iron_ingot spawning", "summon command ×1");
+            String total = console.run("lifetime minecraft:item spawning");
+            test.assertTrue(total.contains("started 3") && !total.contains("unspecified entry"), total);
+        } finally {
+            console.run("lifetime tracking stop");
+        }
+        test.succeed();
+    }
+
+    private static void verifyCreateOutputs(GameTestHelper test, TestConsole console, BlockPos first, BlockPos funnelPos,
+                                            net.minecraft.world.Container chest) throws ReflectiveOperationException {
+        var level = test.getLevel();
+        var funnel = level.getBlockEntity(funnelPos);
+        chest.setItem(0, new ItemStack(Items.PAPER));
+        var extract = funnel.getClass().getDeclaredMethod("activateExtractor");
+        extract.setAccessible(true);
+        extract.invoke(funnel);
+        assertSource(test, console, "minecraft:item minecraft:paper spawning", "Create funnel output ×1");
+
+        BlockPos chutePos = funnelPos.above(3);
+        var chuteBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "chute"));
+        level.setBlockAndUpdate(chutePos, chuteBlock.defaultBlockState());
+        var chute = level.getBlockEntity(chutePos);
+        chute.getClass().getMethod("setItem", ItemStack.class).invoke(chute, new ItemStack(Items.STICK));
+        var output = chute.getClass().getDeclaredMethod("handleDownwardOutput", boolean.class);
+        output.setAccessible(true);
+        test.assertTrue((boolean) output.invoke(chute, false), "Create chute did not release the item");
+        assertSource(test, console, "minecraft:item minecraft:stick spawning", "Create chute output ×1");
+
+        var belt = level.getBlockEntity(first);
+        Object inventory = belt.getClass().getMethod("getInventory").invoke(belt);
+        Class<?> beltStack = Class.forName("com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack");
+        Object transported = beltStack.getConstructor(ItemStack.class).newInstance(new ItemStack(Items.CLAY_BALL));
+        inventory.getClass().getMethod("eject", beltStack).invoke(inventory, transported);
+        assertSource(test, console, "minecraft:item minecraft:clay_ball spawning", "Create belt output ×1");
+
+        BlockPos sawPos = chutePos.east(3);
+        var sawBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "mechanical_saw"));
+        level.setBlockAndUpdate(sawPos, sawBlock.defaultBlockState());
+        var saw = level.getBlockEntity(sawPos);
+        var breakingPos = Class.forName("com.simibubi.create.content.kinetics.base.BlockBreakingKineticBlockEntity")
+                .getDeclaredField("breakingPos");
+        breakingPos.setAccessible(true);
+        breakingPos.set(saw, sawPos.above());
+        saw.getClass().getMethod("dropItemFromCutTree", BlockPos.class, ItemStack.class)
+                .invoke(saw, sawPos.above(), new ItemStack(Items.OAK_LOG));
+        assertSource(test, console, "minecraft:item minecraft:oak_log spawning", "Create mechanical saw output ×1");
+    }
+
+    @GameTest(template = "hopper_counter", batch = "lifetime_cei_output")
+    public static void reportsCeiOpenPipeExperience(GameTestHelper test) throws ReflectiveOperationException {
+        if (!ModList.get().isLoaded("create_enchantment_industry")) {
+            test.succeed();
+            return;
+        }
+        var console = new TestConsole(test);
+        console.run("lifetime tracking restart");
+        try {
+            var fluid = BuiltInRegistries.FLUID.get(ResourceLocation.fromNamespaceAndPath("create_enchantment_industry", "experience"));
+            var handler = Class.forName("plus.dragons.createenchantmentindustry.common.fluids.experience.ExperienceEffectHandler");
+            BlockPos pos = test.absolutePos(new BlockPos(3, 2, 2));
+            Object consumer = handler.getConstructor().newInstance();
+            int used = (int) handler.getMethod("consume", Level.class, AABB.class, FluidStack.class)
+                    .invoke(consumer, test.getLevel(), new AABB(pos), new FluidStack(fluid, 100));
+            test.assertTrue(used == 100, "CEI did not consume the liquid experience");
+            assertSource(test, console, "minecraft:experience_orb spawning", "CEI open pipe experience");
+        } finally {
+            console.run("lifetime tracking stop");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "lifetime_sable_structures")
+    public static void reportsPhysicalStructures(GameTestHelper test) throws Throwable {
+        var console = new TestConsole(test);
+        if (!ModList.get().isLoaded("sable")) {
+            test.assertTrue(console.run("lifetime sable").contains("Sable is not installed"), "Missing Sable feedback");
+            test.succeed();
+            return;
+        }
+        var level = test.getLevel();
+        var before = SableSubLevels.population(level);
+        var subLevelType = Class.forName("dev.ryanhcode.sable.sublevel.SubLevel");
+        var containerType = Class.forName("dev.ryanhcode.sable.api.sublevel.SubLevelContainer");
+        var lookup = MethodHandles.publicLookup();
+        Class<?> holder = Class.forName("dev.ryanhcode.sable.mixinterface.plot.SubLevelContainerHolder");
+        Object container = lookup.findVirtual(holder, "sable$getPlotContainer", MethodType.methodType(containerType)).invoke(level);
+        Class<?> reasons = Class.forName("dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason");
+        var remove = lookup.findVirtual(containerType, "removeSubLevel", MethodType.methodType(void.class, subLevelType, reasons));
+        BlockPos pos = test.absolutePos(new BlockPos(3, 2, 2));
+        level.setBlockAndUpdate(pos, Blocks.OAK_PLANKS.defaultBlockState());
+        var boxType = Class.forName("dev.ryanhcode.sable.companion.math.BoundingBox3ic");
+        Object bounds = Class.forName("dev.ryanhcode.sable.companion.math.BoundingBox3i")
+                .getConstructor(BlockPos.class, BlockPos.class).newInstance(pos, pos);
+        var assembly = Class.forName("dev.ryanhcode.sable.api.SubLevelAssemblyHelper");
+        var assemble = assembly.getMethod("assembleBlocks", ServerLevel.class, BlockPos.class, Iterable.class, boxType);
+        Object structure = null;
+        console.run("lifetime tracking restart");
+        try {
+            structure = assemble.invoke(null, level, pos, List.of(pos), bounds);
+            String added = console.run("lifetime sable");
+            test.assertTrue(added.contains("existing " + (before.existing() + 1))
+                    && added.contains("loaded " + (before.loaded() + 1))
+                    && added.contains("added 1 · removed 0"), added);
+            remove.invoke(container, structure, reasons.getField("REMOVED").get(null));
+            structure = null;
+            String removed = console.run("lifetime sable");
+            test.assertTrue(removed.contains("existing " + before.existing())
+                    && removed.contains("loaded " + before.loaded())
+                    && removed.contains("added 1 · removed 1"), removed);
+        } finally {
+            if (structure != null) {
+                remove.invoke(container, structure, reasons.getField("REMOVED").get(null));
+            }
+            console.run("lifetime tracking stop");
+        }
+        test.succeed();
+    }
+
+    private static void assertSource(GameTestHelper test, TestConsole console, String query, String expected) {
+        String reply = console.run("lifetime " + query);
+        test.assertTrue(reply.contains(expected), "Expected " + expected + " in " + reply);
     }
 
     private static void blast(GameTestHelper test, ItemEntity item) throws ReflectiveOperationException {

@@ -31,6 +31,12 @@ abstract class MenuQuickCraftStackSizeMixin {
         return ContainerStackLimits.forShulkerBoxes(this, stack, original.call(stack));
     }
 
+    @ModifyExpressionValue(method = "doClick",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getMaxStackSize()I", ordinal = 1))
+    private int neoforgeCarpet$takeStackOntoCursor(int original, @Local Slot slot) {
+        return ContainerStackLimits.forSlot(slot, getCarried(), original);
+    }
+
     @ModifyExpressionValue(method = "canItemQuickReplace",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getMaxStackSize()I"))
     private static int neoforgeCarpet$quickReplaceLimit(int original, Slot slot, ItemStack stack) {

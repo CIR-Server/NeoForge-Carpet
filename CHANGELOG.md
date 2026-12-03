@@ -1,9 +1,28 @@
 # Changelog / 更新日志
 
-## Unreleased / 未发布
+## 0.2.1alpha (2026-12-03)
 
-- Added `/log explosions` with brief and full modes, including explosions reported through NeoForge by other mods. TNT reporting checks the registry path, fuse and detonation event.
-- 新增 `/log explosions` 的简要与完整模式，并记录其他模组通过 NeoForge 上报的爆炸。TNT 日志按注册名、延时引信与真实爆炸事件判定。
+**Early alpha for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your world save before upgrading.
+
+**适用于 Minecraft 1.21.1 和 NeoForge 21.1.267+ 的早期测试版。** 升级前请备份存档。
+
+### English
+
+- Updated the network protocol to `0.2.1`. When both sides have NeoForge Carpet installed, older versions cannot connect to this release. Clients without the mod retain access to server commands and the fake player's main inventory.
+- Fixed empty shulker box count loss during creative inventory changes, whole-stack drops, item pickup and hopper transfers. Create's brass funnel can extract the configured number of boxes with `stackableShulkerBoxes` enabled.
+- Added Lifetime reports by item ID, source reporting for vanilla drops and Create machines, and CEI open-pipe experience orbs. `/lifetime sable` reports existing and loaded structures and counts additions and removals.
+- Fixed fake player equipment sync on spawn and standing movement on Create trains. Added Shift + left-click for armor and Curios in the compact equipment screen.
+- Added `/log explosions` with brief and full reports. TNT classification checks the registry path, the fuse and the detonation event.
+- Fixed startup rule persistence through `/carpet setDefault`, including `fogOff`. Expanded `/spawn entities` with category and persistent-entity options.
+
+### 中文
+
+- 网络协议升级至 `0.2.1`。双方都安装本模组时，旧版无法与本版互连。未安装本模组的客户端仍可使用服务端指令并打开假人主背包。
+- 修复空潜影盒在创造背包操作、整堆投掷、拾取和漏斗转移时的数量异常。启用 `stackableShulkerBoxes` 后，Create 黄铜漏斗可按设定数量批量取出。
+- Lifetime 支持按物品 ID 查询，并细分原版掉落、Create 机器输出和 CEI 敞口管道经验球的来源。`/lifetime sable` 可查看现存、已加载、新增和移除的物理结构。
+- 修复假人生成时的装备同步及站在 Create 列车上的位移。精简装备页布局，盔甲与 Curios 饰品支持 Shift＋左键快捷穿戴和取回。
+- 新增 `/log explosions` 的简要与完整模式。TNT 日志按注册名、延时引信和实际爆炸事件判定。
+- 修复 `/carpet setDefault` 对 `fogOff` 等规则的默认值保存。`/spawn entities` 支持按生物类别查询并纳入持久生物。
 
 ## 0.2.0alpha (2026-12-03)
 

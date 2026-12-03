@@ -11,11 +11,8 @@ import java.util.function.Supplier;
 /**
  * A single Carpet rule.
  *
- * <p>The live value is held by a getter/setter pair so the backing store can be the
- * NeoForge server config, which is loaded per world and therefore doubles as the
- * Carpet {@code carpet.conf} startup override. Rules are constructed as static
- * fields in {@link CarpetSettings}; {@link CarpetSettings#define} binds each one to
- * its config entry exactly once.</p>
+ * <p>NeoForge's server config stores the startup value. A temporary value can
+ * override it until the server stops or a new startup value is saved.</p>
  */
 public final class Setting<T> {
     private static final List<Setting<?>> REGISTRY = new ArrayList<>();
@@ -32,6 +29,7 @@ public final class Setting<T> {
     private final double doubleMin;
     private final double doubleMax;
     private Supplier<T> getter;
+    private volatile T sessionValue;
     private Consumer<T> setter = value -> {
     };
     private Consumer<T> onChange = value -> {
@@ -136,21 +134,41 @@ public final class Setting<T> {
     }
 
     public T value() {
+        T temporary = sessionValue;
+        return temporary == null ? startupValue() : temporary;
+    }
+
+    public T startupValue() {
         return getter.get();
     }
 
+    /** Saves a startup value and makes it effective immediately. */
     public void apply(T value) {
         setter.accept(value);
+        sessionValue = null;
         onChange.accept(value);
     }
 
-    /** Applies the current stored value to whatever the rule configures. */
+    public void applyForSession(T value) {
+        sessionValue = value;
+        onChange.accept(value);
+    }
+
+    void clearSessionValue() {
+        sessionValue = null;
+    }
+
+    /** Reapplies the effective value to whatever the rule configures. */
     public void reapply() {
         onChange.accept(value());
     }
 
     public boolean isDefault() {
         return value().equals(defaultValue);
+    }
+
+    public boolean hasSavedDefault() {
+        return !startupValue().equals(defaultValue);
     }
 
     public String asString() {
@@ -161,22 +179,17 @@ public final class Setting<T> {
         return format(defaultValue);
     }
 
-    /** Parses a command argument, applies it, and returns the previous value. */
-    public T setFromString(String raw) {
-        T value = parser.apply(raw);
-        T previous = value();
-        apply(value);
-        return previous;
+    public void setFromString(String raw, boolean saveDefault) {
+        T value = parse(raw);
+        if (saveDefault) {
+            apply(value);
+        } else {
+            applyForSession(value);
+        }
     }
 
     public T parse(String raw) {
         return parser.apply(raw);
-    }
-
-    /** Restores the code default. */
-    @SuppressWarnings("unchecked")
-    public void resetToDefault() {
-        apply((T) defaultValue);
     }
 
     public boolean accepts(String raw) {

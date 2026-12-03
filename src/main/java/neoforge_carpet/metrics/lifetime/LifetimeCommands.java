@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import neoforge_carpet.compat.SableSubLevels;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.commands.CommandSourceStack;
@@ -16,10 +17,14 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
+import net.neoforged.fml.ModList;
 
 public final class LifetimeCommands {
     private static final int OVERVIEW_LIMIT = 16;
+    private static final ResourceLocation ITEM_ENTITY_ID = ResourceLocation.withDefaultNamespace("item");
 
     private LifetimeCommands() {
     }
@@ -30,15 +35,25 @@ public final class LifetimeCommands {
                         BuiltInRegistries.ENTITY_TYPE.keySet(), builder))
                 .executes(context -> entityReport(context, "all", false))
                 .then(literal("realtime").executes(context -> entityReport(context, "all", true)));
+        var item = argument("item_id", ResourceLocationArgument.id())
+                .suggests((context, builder) -> ResourceLocationArgument.getId(context, "entity").equals(ITEM_ENTITY_ID)
+                        ? SharedSuggestionProvider.suggestResource(BuiltInRegistries.ITEM.keySet(), builder)
+                        : builder.buildFuture())
+                .executes(context -> itemReport(context, "all", false))
+                .then(literal("realtime").executes(context -> itemReport(context, "all", true)));
         for (String part : List.of("life_time", "removal", "spawning")) {
             entity.then(literal(part).executes(context -> entityReport(context, part, false))
                     .then(literal("realtime").executes(context -> entityReport(context, part, true))));
+            item.then(literal(part).executes(context -> itemReport(context, part, false))
+                    .then(literal("realtime").executes(context -> itemReport(context, part, true))));
         }
+        entity.then(item);
 
         dispatcher.register(literal("lifetime")
                 .requires(source -> CarpetSettings.allows(source, CarpetSettings.commandLifeTime))
-                .executes(context -> report(context.getSource(), null, "all", false))
-                .then(literal("realtime").executes(context -> report(context.getSource(), null, "all", true)))
+                .executes(context -> report(context.getSource(), null, null, "all", false))
+                .then(literal("realtime").executes(context -> report(context.getSource(), null, null, "all", true)))
+                .then(literal("sable").executes(context -> structureReport(context.getSource())))
                 .then(literal("tracking").executes(context -> trackingStatus(context.getSource()))
                         .then(literal("start").requires(source -> source.hasPermission(2))
                                 .executes(context -> start(context.getSource(), false)))
@@ -47,6 +62,30 @@ public final class LifetimeCommands {
                         .then(literal("stop").requires(source -> source.hasPermission(2))
                                 .executes(context -> stop(context.getSource()))))
                 .then(entity));
+    }
+
+    private static int structureReport(CommandSourceStack source) {
+        var language = CarpetLanguage.forSource(source);
+        if (!ModList.get().isLoaded("sable")) {
+            source.sendFailure(language.text("lifetime.sable_missing"));
+            return 0;
+        }
+        var level = source.getLevel();
+        var population = SableSubLevels.population(level);
+        if (population == null) {
+            source.sendFailure(language.text("lifetime.sable_unavailable"));
+            return 0;
+        }
+        var dimension = level.dimension();
+        tell(source, language.text("lifetime.sable_total", dimension.location().toString(),
+                population.existing(), population.loaded()));
+        var run = LifetimeTracker.forServer(source.getServer());
+        if (run == null) {
+            return tell(source, language.text("lifetime.never_started"));
+        }
+        var counts = run.structures.get(dimension);
+        return tell(source, language.text("lifetime.sable_changes", counts == null ? 0L : counts.added,
+                counts == null ? 0L : counts.removed));
     }
 
     private static int trackingStatus(CommandSourceStack source) {
@@ -85,10 +124,26 @@ public final class LifetimeCommands {
             source.sendFailure(CarpetLanguage.forSource(source).text("lifetime.unknown_entity", id.toString()));
             return 0;
         }
-        return report(source, type.get(), part, realtime);
+        return report(source, type.get(), null, part, realtime);
     }
 
-    private static int report(CommandSourceStack source, EntityType<?> type, String part, boolean realtime) {
+    private static int itemReport(CommandContext<CommandSourceStack> context, String part, boolean realtime) {
+        var source = context.getSource();
+        var language = CarpetLanguage.forSource(source);
+        if (!ResourceLocationArgument.getId(context, "entity").equals(ITEM_ENTITY_ID)) {
+            source.sendFailure(language.text("lifetime.item_filter_only"));
+            return 0;
+        }
+        var id = ResourceLocationArgument.getId(context, "item_id");
+        var item = BuiltInRegistries.ITEM.getOptional(id);
+        if (item.isEmpty()) {
+            source.sendFailure(language.text("lifetime.unknown_item", id.toString()));
+            return 0;
+        }
+        return report(source, EntityType.ITEM, item.get(), part, realtime);
+    }
+
+    private static int report(CommandSourceStack source, EntityType<?> type, Item item, String part, boolean realtime) {
         var language = CarpetLanguage.forSource(source);
         var run = LifetimeTracker.forServer(source.getServer());
         if (run == null) {
@@ -112,18 +167,19 @@ public final class LifetimeCommands {
                             entry -> entry.getValue().started).reversed()
                             .thenComparing(entry -> BuiltInRegistries.ENTITY_TYPE.getKey(entry.getKey())))
                     .limit(OVERVIEW_LIMIT)
-                    .forEach(entry -> tell(source, totals(language, entry.getKey(), entry.getValue(), seconds)));
+                    .forEach(entry -> tell(source, totals(language, entry.getKey().getDescription(), entry.getValue(), seconds)));
             if (entries.size() > OVERVIEW_LIMIT) {
                 tell(source, language.text("lifetime.more_types", entries.size() - OVERVIEW_LIMIT));
             }
             return 1;
         }
 
-        var stats = entries.get(type);
+        Component name = item == null ? type.getDescription() : item.getDescription();
+        var stats = item == null ? entries.get(type) : run.itemsByDimension.getOrDefault(dimension, Map.of()).get(item);
         if (stats == null) {
-            return tell(source, language.text("lifetime.empty_type", type.getDescription()));
+            return tell(source, language.text("lifetime.empty_type", name));
         }
-        tell(source, totals(language, type, stats, seconds));
+        tell(source, totals(language, name, stats, seconds));
         if (part.equals("all") || part.equals("life_time")) {
             tell(source, stats.lifetimeSamples == 0 ? language.text("lifetime.no_samples")
                     : language.text("lifetime.duration", stats.minimumTicks,
@@ -137,6 +193,8 @@ public final class LifetimeCommands {
             }
             stats.spawnTypes.forEach((reason, count) -> tell(source, language.text("lifetime.spawn_reason",
                     reason.name().toLowerCase(Locale.ROOT), count)));
+            stats.sources.forEach((reason, count) -> tell(source, language.text("lifetime.spawn_reason",
+                    language.text("lifetime.source." + reason.name().toLowerCase(Locale.ROOT)), count)));
         }
         if (part.equals("all") || part.equals("removal")) {
             stats.removals.forEach((reason, count) -> tell(source, language.text("lifetime.end_reason",
@@ -145,10 +203,10 @@ public final class LifetimeCommands {
         return 1;
     }
 
-    private static Component totals(CarpetLanguage language, EntityType<?> type, LifetimeTracker.Stats stats,
+    private static Component totals(CarpetLanguage language, Component name, LifetimeTracker.Stats stats,
                                     double seconds) {
         double rate = seconds == 0 ? 0 : stats.started * 3600.0 / seconds;
-        return language.text("lifetime.totals", type.getDescription(), stats.started, stats.ended, stats.open,
+        return language.text("lifetime.totals", name, stats.started, stats.ended, stats.open,
                 decimal(rate));
     }
 

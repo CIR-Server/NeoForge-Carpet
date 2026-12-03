@@ -77,9 +77,9 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
-import java.util.ArrayList;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -302,6 +302,48 @@ public final class PortGameTests {
             run(server, source, "carpet flippinCactus false");
         }
         test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 80)
+    public static void spawnQueriesFilterLoadedEntities(GameTestHelper test) {
+        var level = test.getLevel();
+        MinecraftServer server = level.getServer();
+        RecordingSource output = new RecordingSource();
+        CommandSourceStack source = server.createCommandSourceStack().withSource(output);
+        var normal = java.util.Objects.requireNonNull(EntityType.PIG.create(level));
+        normal.setPos(Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(0, 2, 1))));
+        test.assertTrue(level.addFreshEntity(normal), "Could not add a non-persistent pig");
+        var persistent = test.spawn(EntityType.PIG, new BlockPos(1, 2, 1));
+        var otherCategory = test.spawn(EntityType.BAT, new BlockPos(2, 2, 1));
+        persistent.setPersistenceRequired();
+        try {
+            run(server, source, "spawn entities creature");
+            test.assertTrue(output.hasLink(teleportCommand(normal.blockPosition()))
+                            && !output.hasLink(teleportCommand(persistent.blockPosition()))
+                            && !output.hasLink(teleportCommand(otherCategory.blockPosition())),
+                    "The category query did not filter out persistent mobs or other categories");
+
+            output.clear();
+            run(server, source, "spawn entities creature all");
+            test.assertTrue(output.hasLink(teleportCommand(normal.blockPosition()))
+                            && output.hasLink(teleportCommand(persistent.blockPosition()))
+                            && !output.hasLink(teleportCommand(otherCategory.blockPosition())),
+                    "The all option did not include persistent mobs in the selected category");
+
+            output.clear();
+            run(server, source, "spawn entities missing_category");
+            test.assertTrue(output.contains("Unknown mob category missing_category"),
+                    "An invalid mob category did not report a command error");
+        } finally {
+            normal.discard();
+            persistent.discard();
+            otherCategory.discard();
+        }
+        test.succeed();
+    }
+
+    private static String teleportCommand(BlockPos pos) {
+        return "/tp " + pos.getX() + " " + pos.getY() + " " + pos.getZ();
     }
 
     @GameTest(template = "hopper_counter", timeoutTicks = 80)
@@ -654,7 +696,7 @@ public final class PortGameTests {
                         && traditional.getString().contains("總計 0"), "Changing language did not refresh the Tab footer");
         verifyVanillaTextPackets(test, server, traditional, output.messages.getLast());
         run(server, source, "carpet hopperCounters");
-        test.assertTrue(output.contains("預設 false"), "Rule details did not use the selected locale");
+        test.assertTrue(output.contains("啟動預設值 false"), "Rule details did not use the selected locale");
         run(server, source, "language fr_fr");
         test.assertTrue(output.contains("不支援語言「fr_fr」") && connection.footer == traditional,
                 "An unsupported locale changed the active language");
@@ -798,7 +840,7 @@ public final class PortGameTests {
 
         output.messages.clear();
         run(server, playerSource, "carpet hopperCounters");
-        test.assertTrue(output.contains("Default false") && !output.hasLink("/carpet hopperCounters true"),
+        test.assertTrue(output.contains("Startup default false") && !output.hasLink("/carpet hopperCounters true"),
                 "A read-only player did not receive a read-only rule page");
         run(server, source, "carpet hopperCounters");
         test.assertTrue(output.hasLink("/carpet hopperCounters true") && output.hasLink("/carpet hopperCounters false"),
@@ -834,6 +876,51 @@ public final class PortGameTests {
                         .equals("tps,carpetLegacyMobcaps"),
                 "defaultLoggers rejected the tps,carpetLegacyMobcaps combination");
         run(server, source, "carpet defaultLoggers none");
+        verifySavedRuleDefaults(test, server, source, output);
+    }
+
+    private static void verifySavedRuleDefaults(GameTestHelper test, MinecraftServer server,
+                                               CommandSourceStack source, RecordingSource output) {
+        var config = net.neoforged.fml.config.ModConfigs.getFileMap().get("neoforge_carpet-server.toml").getFullPath();
+        boolean previous = neoforge_carpet.settings.CarpetSettings.fogOff.value();
+        try {
+            boolean previousDefault = Files.readString(config).lines().anyMatch("fogOff = true"::equals);
+            try {
+                run(server, source, "carpet removeDefault fogOff");
+                output.clear();
+                run(server, source, "carpet fogOff true");
+                test.assertTrue(output.hasLink("/carpet setDefault fogOff true")
+                                && !output.hasLink("/carpet removeDefault fogOff"),
+                        "Changing fogOff did not offer to save the current value");
+                test.assertTrue(neoforge_carpet.settings.CarpetSettings.fogOff.value()
+                                && Files.readString(config).lines().anyMatch("fogOff = false"::equals),
+                        "Changing fogOff for the session also overwrote its startup value");
+
+                output.clear();
+                run(server, source, "carpet setDefault fogOff true");
+                test.assertTrue(output.contains("Startup default true")
+                                && Files.readString(config).lines().anyMatch("fogOff = true"::equals),
+                        "setDefault did not write and display the new fogOff startup value");
+
+                run(server, source, "carpet fogOff false");
+                output.clear();
+                run(server, source, "carpet list defaults");
+                test.assertTrue(!neoforge_carpet.settings.CarpetSettings.fogOff.value()
+                                && output.contains("fogOff  true")
+                                && Files.readString(config).lines().anyMatch("fogOff = true"::equals),
+                        "The saved fogOff default disappeared after a temporary override");
+                run(server, source, "carpet removeDefault fogOff");
+                test.assertTrue(Files.readString(config).lines().anyMatch("fogOff = false"::equals),
+                        "removeDefault did not restore the built-in fogOff value");
+            } finally {
+                run(server, source, "carpet setDefault fogOff " + previousDefault);
+                if (previous != previousDefault) {
+                    run(server, source, "carpet fogOff " + previous);
+                }
+            }
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not read the test server configuration", ex);
+        }
     }
 
     private static HopperBlockEntity placeHopper(GameTestHelper test, BlockPos pos, ItemStack stack) {

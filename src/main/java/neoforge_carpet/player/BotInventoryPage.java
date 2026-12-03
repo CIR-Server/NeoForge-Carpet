@@ -12,8 +12,10 @@ public enum BotInventoryPage {
     public static final int CURIO_SLOTS_PER_PAGE = 18;
     public static final int PREVIOUS_CURIOS = 3;
     public static final int NEXT_CURIOS = 4;
+    public static final int SHIFT_EQUIPMENT = 16;
     public static final int ARMOR_AND_OFFHAND_SLOTS = 5;
-    public static final int ARMOR_COLUMN_X = 8;
+    private static final int ARMOR_COLUMN_X = 8;
+    private static final int OFFHAND_COLUMN_X = 33;
     public static final int CURIO_COLUMN_X = 53;
     private final String titleKey;
     private final MenuType<ChestMenu> menuType;
@@ -49,8 +51,16 @@ public enum BotInventoryPage {
         return rows * 9;
     }
 
+    public int inventoryOffset() {
+        return this == EQUIPMENT ? 0 : (rows - BAG.rows) * 18;
+    }
+
+    public static int armorX(int index) {
+        return index == ARMOR_AND_OFFHAND_SLOTS - 1 ? OFFHAND_COLUMN_X : ARMOR_COLUMN_X;
+    }
+
     public static int armorY(int index) {
-        return index == ARMOR_AND_OFFHAND_SLOTS - 1 ? 97 : 18 + index * 18;
+        return 18 + Math.min(index, ARMOR_AND_OFFHAND_SLOTS - 2) * 18;
     }
 
     public static int curioMenuSlot(int index) {

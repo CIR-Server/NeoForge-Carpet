@@ -30,7 +30,7 @@ public final class BotEquipmentMenuView extends ChestMenu {
             Slot slot;
             int curio = curioIndex(index);
             if (index < ARMOR_AND_OFFHAND_SLOTS) {
-                slot = visibleSlot(contents, index, ARMOR_COLUMN_X, armorY(index), ARMOR_ICONS.get(index));
+                slot = visibleSlot(contents, index, armorX(index), armorY(index), ARMOR_ICONS.get(index));
             } else if (curio >= 0 && curio < curios.size()) {
                 slot = visibleSlot(contents, index, curioX(curio), curioY(curio), CuriosEquipment.slotIcon(curios.get(curio)));
             } else {
@@ -44,6 +44,13 @@ public final class BotEquipmentMenuView extends ChestMenu {
             // Keep the chest's original slot count, order, and synchronization buffers.
             slot.index = index;
             slots.set(index, slot);
+        }
+        int trim = (EQUIPMENT.rows() - BAG.rows()) * 18;
+        for (int index = EQUIPMENT.storageSlots(); index < slots.size(); index++) {
+            Slot original = getSlot(index);
+            Slot compact = new Slot(inventory, original.getContainerSlot(), original.x, original.y - trim);
+            compact.index = index;
+            slots.set(index, compact);
         }
     }
 

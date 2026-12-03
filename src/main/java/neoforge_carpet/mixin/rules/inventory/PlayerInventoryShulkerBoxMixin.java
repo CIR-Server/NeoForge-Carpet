@@ -9,6 +9,12 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(Inventory.class)
 abstract class PlayerInventoryShulkerBoxMixin {
+    @ModifyExpressionValue(method = "placeItemBackInInventory(Lnet/minecraft/world/item/ItemStack;Z)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getMaxStackSize()I"))
+    private int neoforgeCarpet$spaceForReturnedBoxes(int original, ItemStack stack) {
+        return ContainerStackLimits.forShulkerBoxes(this, stack, original);
+    }
+
     @ModifyExpressionValue(method = "hasRemainingSpaceForItem",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;isStackable()Z"))
     private boolean neoforgeCarpet$canMergeShulkerBoxes(boolean original, ItemStack existing) {

@@ -98,8 +98,8 @@ public final class BotInventoryMenu extends AbstractContainerMenu {
                 addSlot(equipmentSlot(unused, i));
             }
         }
-        // Match the slot order and positions of the native chest protocol.
-        int offset = (page.rows() - 4) * 18;
+        // Keep the slot order of the native chest protocol.
+        int offset = page.inventoryOffset();
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(viewerInventory, 9 + row * 9 + col, 8 + col * 18, 103 + offset + row * 18));
@@ -115,7 +115,7 @@ public final class BotInventoryMenu extends AbstractContainerMenu {
             if (index < ARMOR_AND_OFFHAND_SLOTS) {
                 int nativeIndex = index == ARMOR_AND_OFFHAND_SLOTS - 1
                         ? InventoryMenu.SHIELD_SLOT : InventoryMenu.ARMOR_SLOT_START + index;
-                return new BotEquipmentSlot(bot.inventoryMenu.getSlot(nativeIndex), ARMOR_COLUMN_X, armorY(index), () -> true);
+                return new BotEquipmentSlot(bot.inventoryMenu.getSlot(nativeIndex), armorX(index), armorY(index), () -> true);
             }
             int curio = curioIndex(index);
             if (curio >= 0 && curio < curios.slots.size()) {
@@ -196,11 +196,70 @@ public final class BotInventoryMenu extends AbstractContainerMenu {
             BotInventoryPage requested = BotInventoryPage.values()[button];
             return requested != page && changePage(requested, 0);
         }
-        if (page == EQUIPMENT && (button == PREVIOUS_CURIOS || button == NEXT_CURIOS)) {
-            int index = curios.index + (button == NEXT_CURIOS ? 1 : -1);
-            return index >= 0 && index < curios.total && changePage(EQUIPMENT, index);
+        if (page == EQUIPMENT) {
+            if (button == PREVIOUS_CURIOS || button == NEXT_CURIOS) {
+                int index = curios.index + (button == NEXT_CURIOS ? 1 : -1);
+                return index >= 0 && index < curios.total && changePage(EQUIPMENT, index);
+            }
+            if (button >= SHIFT_EQUIPMENT && button < SHIFT_EQUIPMENT + slots.size()) {
+                return shiftEquipment(button - SHIFT_EQUIPMENT);
+            }
         }
         return false;
+    }
+
+    private boolean shiftEquipment(int index) {
+        Slot source = getSlot(index);
+        if (!getCarried().isEmpty() || !source.isActive() || !source.hasItem() || !source.mayPickup(viewer)) {
+            return false;
+        }
+        if (!CuriosEquipment.isCurrent(bot, curios.slots)) {
+            staleEquipment = true;
+            return false;
+        }
+        if (index < storageSlots) {
+            ItemStack equipped = source.getItem();
+            ItemStack remaining = equipped.copy();
+            if (!moveItemStackTo(remaining, storageSlots, slots.size(), true)) {
+                return false;
+            }
+            ItemStack removed = equipped.copyWithCount(equipped.getCount() - remaining.getCount());
+            source.setByPlayer(remaining);
+            source.onTake(viewer, removed);
+            return true;
+        }
+        for (int armor = 0; armor < ARMOR_AND_OFFHAND_SLOTS - 1; armor++) {
+            if (equipInto(source, getSlot(armor))) {
+                return true;
+            }
+        }
+        for (CuriosEquipment.Accessory accessory : CuriosEquipment.getSlots(bot)) {
+            if (equipInto(source, accessory.createSlot(bot, 0, 0))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean equipInto(Slot source, Slot destination) {
+        ItemStack stack = source.getItem();
+        if (!destination.isActive() || destination.hasItem() || !destination.mayPlace(stack)) {
+            return false;
+        }
+        int amount = Math.min(stack.getCount(), destination.getMaxStackSize(stack));
+        if (amount <= 0) {
+            return false;
+        }
+        ItemStack equipped = stack.copyWithCount(amount);
+        destination.setByPlayer(equipped);
+        stack.shrink(amount);
+        if (stack.isEmpty()) {
+            source.setByPlayer(ItemStack.EMPTY);
+        } else {
+            source.setChanged();
+        }
+        source.onTake(viewer, equipped);
+        return true;
     }
 
     private boolean changePage(BotInventoryPage requested, int index) {
