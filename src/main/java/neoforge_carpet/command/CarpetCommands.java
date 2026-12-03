@@ -38,7 +38,7 @@ import static net.minecraft.commands.Commands.literal;
 public final class CarpetCommands {
     private static final Set<String> REFRESHES_COMMANDS = Set.of(
             "commandSpawn", "commandLog", "commandProfile", "commandInfo", "commandPerimeterInfo",
-            "commandDraw", "commandTrackAI", "commandLifeTime");
+            "commandDraw", "commandTrackAI", "commandLifeTime", "commandBot");
     private static final List<String> TOGGLE_VALUES = List.of("true", "false");
 
     private CarpetCommands() {
@@ -95,6 +95,8 @@ public final class CarpetCommands {
         LifetimeCommands.register(dispatcher);
         LanguageCommands.register(dispatcher);
         PlayerCommands.register(dispatcher);
+        BotCommands.register(dispatcher);
+        DrawCommands.register(dispatcher, event.getBuildContext());
         new DistanceCommands().register(dispatcher);
         ScriptCommand.register(dispatcher, event.getBuildContext());
     }

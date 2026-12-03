@@ -10,9 +10,8 @@ import net.neoforged.bus.api.IEventBus;
  * <p>All three rules are pure mixin behaviour and read their {@code CarpetSettings} value on
  * every call, so changing the rule takes effect immediately and there is no per-world state to
  * rebuild at startup. The only shared state is {@link #fillSkipUpdates()}: Carpet's
- * {@code impendingFillSkipUpdates} thread-local, which lets the structure-block path (and only
- * that path in this port - {@code /draw} and the custom-command path are Codex's work) suppress
- * neighbour/block updates while a structure is being placed.</p>
+ * {@code impendingFillSkipUpdates} thread-local, shared by structure placement and {@code /draw}
+ * to suppress neighbor and block updates while placing blocks.</p>
  *
  * <p>The flag is a {@link ThreadLocal} on purpose: structure placement runs on a server thread
  * while commands may already be running on it, and a plain {@code static boolean} would leak the

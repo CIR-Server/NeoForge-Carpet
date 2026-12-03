@@ -15,6 +15,7 @@ import neoforge_carpet.player.BotInventoryMenu;
 import neoforge_carpet.player.BotInventoryAction;
 import neoforge_carpet.player.BotInventoryPage;
 import neoforge_carpet.player.BotInventoryUi;
+import neoforge_carpet.player.BotRoster;
 import neoforge_carpet.player.CarpetPlayer;
 import neoforge_carpet.player.FakePlayerNetHandler;
 import net.minecraft.commands.CommandSourceStack;
@@ -22,10 +23,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.Connection;
 import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.PacketSendListener;
@@ -43,12 +47,14 @@ import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.network.ServerPlayerConnection;
@@ -61,12 +67,15 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -80,7 +89,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.ItemFishedEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -91,6 +102,7 @@ import net.neoforged.neoforge.network.registration.NetworkChannel;
 import net.neoforged.neoforge.network.registration.NetworkPayloadSetup;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -119,7 +131,7 @@ public final class PlayerGameTests {
                 .withPosition(Vec3.atBottomCenterOf(test.absolutePos(start)));
         var target = server.getCommands().getDispatcher().findNode(List.of("player", "player"));
         for (String name : List.of("spawn", "kill", "shadow", "stop", "use", "attack", "jump", "move", "look", "turn",
-                "sneak", "unsneak", "sprint", "unsprint", "drop", "dropStack", "swapHands", "mount", "dismount",
+                "sneak", "unsneak", "sprint", "unsprint", "drop", "dropStack", "dropstack", "swapHands", "mount", "dismount",
                 "hotbar", "inventory", "refill")) {
             test.assertTrue(target != null && target.getChild(name) != null, "Missing /player " + name);
         }
@@ -512,6 +524,300 @@ public final class PlayerGameTests {
     }
 
     @GameTest(template = "hopper_counter", timeoutTicks = 100)
+    public static void siliconeNamingAndInventoryRules(GameTestHelper test) {
+        var level = test.getLevel();
+        var server = level.getServer();
+        var players = server.getPlayerList();
+        Vec3 pos = Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(2, 2, 2)));
+        var source = server.createCommandSourceStack().withLevel(level).withPosition(pos);
+        String prefix = CarpetSettings.fakePlayerNamePrefix.value();
+        String suffix = CarpetSettings.fakePlayerNameSuffix.value();
+        boolean inventoryAllowed = CarpetSettings.openFakePlayerInventory.value();
+        String enderChestRule = CarpetSettings.openFakePlayerEnderChest.value();
+        String permission = NeoForgeCarpet.playerCommandPermission();
+        String name = "bot_RuleBot_fake";
+        String preAffixed = "BOT_New_FAKE";
+        GameProfile protectedAccount = null;
+        try {
+            command(source, "carpet commandPlayer true");
+            command(source, "carpet fakePlayerNamePrefix bot_");
+            command(source, "carpet fakePlayerNameSuffix _fake");
+            command(source, "carpet fakePlayerNamePrefix two words");
+            test.assertTrue(CarpetSettings.fakePlayerNamePrefix.value().equals("bot_"),
+                    "Invalid affix overrode the previous rule");
+            command(source, "player RuleBot spawn");
+            test.assertTrue(players.getPlayerByName(name) instanceof CarpetPlayer, "Spawn did not apply the two affixes");
+            var bot = (CarpetPlayer) players.getPlayerByName(name);
+            command(source, "player " + preAffixed + " spawn");
+            test.assertTrue(players.getPlayerByName(preAffixed) instanceof CarpetPlayer,
+                    "The rule reapplied an existing affix with different case");
+            String longName = "abcdefghijklmnopqrstuvwxyz0123456789";
+            command(source, "player " + longName + " spawn");
+            test.assertTrue(players.getPlayerByName("bot_" + longName + "_fake") == null,
+                    "The name length check ignored the affixes");
+
+            var viewer = new ServerPlayer(server, level, profile("RuleBotViewer"), ClientInformation.createDefault());
+            var connection = new ViewerConnection(viewer);
+            viewer.connection = connection;
+            viewer.setPos(pos.add(1, 0, 0));
+            var click = ServerboundInteractPacket.createInteractionPacket(bot, false, InteractionHand.MAIN_HAND);
+            var sneak = ServerboundInteractPacket.createInteractionPacket(bot, true, InteractionHand.MAIN_HAND);
+            command(source, "carpet openFakePlayerInventory true");
+            connection.handleInteract(click);
+            test.assertTrue(viewer.containerMenu instanceof BotInventoryMenu, "The rule did not allow regular right-click");
+            var bag = viewer.containerMenu;
+            command(source, "carpet openFakePlayerInventory false");
+            test.assertTrue(!bag.stillValid(viewer), "An open inventory stayed valid after the rule was disabled");
+            viewer.closeContainer();
+            int openedMenus = connection.menuPackets;
+            connection.handleInteract(click);
+            command(viewer.createCommandSourceStack(), "player " + name + " inventory");
+            test.assertTrue(connection.menuPackets == openedMenus, "Right-click or command bypassed the disabled rule");
+
+            command(source, "carpet openFakePlayerEnderChest ender_chest");
+            connection.handleInteract(sneak);
+            test.assertTrue(connection.menuPackets == openedMenus, "An empty hand bypassed the ender chest requirement");
+            viewer.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ENDER_CHEST));
+            bot.getEnderChestInventory().setItem(0, new ItemStack(Items.DIAMOND, 2));
+            connection.handleInteract(sneak);
+            test.assertTrue(viewer.containerMenu instanceof ChestMenu chest && chest.getRowCount() == 3
+                            && chest.getContainer() == bot.getEnderChestInventory()
+                            && chest.getSlot(0).getItem().getCount() == 2,
+                    "Sneak-right-click did not open the real ender chest through a vanilla menu");
+            command(source, "carpet openFakePlayerEnderChest true");
+            viewer.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            viewer.closeContainer();
+            connection.handleInteract(sneak);
+            var enderChest = viewer.containerMenu;
+            test.assertTrue(enderChest instanceof ChestMenu && enderChest.stillValid(viewer),
+                    "The true rule required an ender chest item");
+            protectedAccount = bot.getGameProfile();
+            players.getWhiteList().add(new UserWhiteListEntry(protectedAccount));
+            test.assertTrue(!enderChest.stillValid(viewer), "An open ender chest bypassed whitelist protection");
+            viewer.closeContainer();
+            openedMenus = connection.menuPackets;
+            connection.handleInteract(sneak);
+            test.assertTrue(connection.menuPackets == openedMenus, "Sneak-right-click opened a protected ender chest");
+        } finally {
+            if (protectedAccount != null) players.getWhiteList().remove(protectedAccount);
+            disconnectTestBot(test, name);
+            disconnectTestBot(test, preAffixed);
+            CarpetSettings.fakePlayerNamePrefix.applyForSession(prefix);
+            CarpetSettings.fakePlayerNameSuffix.applyForSession(suffix);
+            CarpetSettings.openFakePlayerInventory.applyForSession(inventoryAllowed);
+            CarpetSettings.openFakePlayerEnderChest.applyForSession(enderChestRule);
+            CarpetSettings.commandPlayer.applyForSession(permission);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 100)
+    public static void siliconeRestockAndSpawnMotion(GameTestHelper test) {
+        var level = test.getLevel();
+        var server = level.getServer();
+        BlockPos start = new BlockPos(2, 2, 1);
+        BlockPos support = new BlockPos(3, 1, 2);
+        test.setBlock(start.below(), Blocks.STONE);
+        test.setBlock(support, Blocks.STONE);
+        var source = server.createCommandSourceStack().withLevel(level)
+                .withPosition(Vec3.atBottomCenterOf(test.absolutePos(start)));
+        boolean refill = CarpetSettings.fakePlayerAutoReplenishment.value();
+        boolean shulker = CarpetSettings.fakePlayerAutoReplenishmentFromShulkerBox.value();
+        boolean motion = CarpetSettings.fakePlayerSpawnNoKnockback.value();
+        String name = "RestockRuleBot";
+        Consumer<PlayerEvent.PlayerLoggedInEvent> causeMotion = event -> {
+            if (event.getEntity().getScoreboardName().equals(name)) {
+                event.getEntity().setDeltaMovement(.4, -.6, 0);
+                event.getEntity().setRemainingFireTicks(20);
+                event.getEntity().fallDistance = 3;
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedInEvent.class, causeMotion);
+        try {
+            command(source, "carpet fakePlayerAutoReplenishment true");
+            command(source, "carpet fakePlayerAutoReplenishmentFromShulkerBox true");
+            command(source, "carpet fakePlayerSpawnNoKnockback true");
+            CarpetPlayer bot = spawnTestBot(test, source, name);
+            test.assertTrue(bot.getDeltaMovement().equals(Vec3.ZERO) && !bot.isOnFire() && bot.fallDistance == 0,
+                    "Opt-in spawn reset did not clear velocity, fire, and fall distance");
+            test.assertTrue(bot.refillEnabled(), "The global rule did not enable replenishment for a new fake player");
+            bot.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.OAK_PLANKS));
+            ItemStack box = new ItemStack(Items.SHULKER_BOX);
+            box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(ItemStack.EMPTY,
+                    new ItemStack(Items.OAK_PLANKS, 45), new ItemStack(Items.DIAMOND))));
+            ItemStack independentCopy = box.copy();
+            bot.getInventory().setItem(20, box);
+            bot.actions().lookAt(Vec3.atBottomCenterOf(test.absolutePos(support.above())).add(0, .02, 0));
+            command(source, "player " + name + " use once");
+            bot.actions().onUpdate();
+            test.assertBlockPresent(Blocks.OAK_PLANKS, support.above());
+            ItemContainerContents remaining = box.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
+            test.assertTrue(bot.getMainHandItem().getCount() == 32 && remaining.getStackInSlot(0).isEmpty()
+                            && remaining.getStackInSlot(1).getCount() == 13 && remaining.getStackInSlot(2).is(Items.DIAMOND)
+                            && independentCopy.get(DataComponents.CONTAINER).getStackInSlot(1).getCount() == 45,
+                    "Shulker refill changed slot order, lost items, or mutated a shared component");
+            command(source, "player " + name + " refill false");
+            test.assertTrue(!bot.refillEnabled(), "Per-player refill override did not take precedence");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(causeMotion);
+            disconnectTestBot(test, name);
+            CarpetSettings.fakePlayerAutoReplenishment.applyForSession(refill);
+            CarpetSettings.fakePlayerAutoReplenishmentFromShulkerBox.applyForSession(shulker);
+            CarpetSettings.fakePlayerSpawnNoKnockback.applyForSession(motion);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "bot_fishing", timeoutTicks = 100)
+    public static void siliconeFishingAndToolReplacement(GameTestHelper test) throws ReflectiveOperationException {
+        var level = test.getLevel();
+        var server = level.getServer();
+        var source = server.createCommandSourceStack().withLevel(level)
+                .withPosition(Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(2, 2, 1))));
+        boolean autoFish = CarpetSettings.fakePlayerAutoFish.value();
+        boolean autoReplace = CarpetSettings.fakePlayerAutoReplaceTool.value();
+        String name = "FishRuleBot";
+        var catchSource = new AtomicReference<FishingHook>();
+        Consumer<ItemFishedEvent> caughtFish = event -> {
+            if (event.getHookEntity().getPlayerOwner() instanceof CarpetPlayer bot
+                    && bot.getScoreboardName().equals(name)) {
+                catchSource.set(event.getHookEntity());
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(ItemFishedEvent.class, caughtFish);
+        test.runAfterDelay(19, () -> {
+            try {
+                var bot = (CarpetPlayer) server.getPlayerList().getPlayerByName(name);
+                test.assertTrue(catchSource.get() != null && catchSource.get().isRemoved()
+                                && bot != null && bot.fishing != null && bot.fishing != catchSource.get(),
+                        "A bite did not reel in the fish and recast through the normal fishing rod");
+            } finally {
+                disconnectTestBot(test, name);
+                CarpetSettings.fakePlayerAutoFish.applyForSession(autoFish);
+                CarpetSettings.fakePlayerAutoReplaceTool.applyForSession(autoReplace);
+                NeoForge.EVENT_BUS.unregister(caughtFish);
+            }
+            test.succeed();
+        });
+        test.setBlock(new BlockPos(2, 1, 1), Blocks.STONE);
+        command(source, "carpet fakePlayerAutoFish true");
+        command(source, "carpet fakePlayerAutoReplaceTool true");
+        CarpetPlayer bot = spawnTestBot(test, source, name);
+        bot.actions().look(0, 0);
+        ItemStack worn = new ItemStack(Items.FISHING_ROD);
+        worn.setDamageValue(worn.getMaxDamage() - 8);
+        ItemStack spare = new ItemStack(Items.FISHING_ROD);
+        bot.setItemInHand(InteractionHand.MAIN_HAND, worn);
+        bot.getInventory().setItem(19, spare);
+        command(source, "player " + name + " use once");
+        bot.actions().onUpdate();
+        test.assertTrue(bot.getMainHandItem() == spare && bot.getInventory().getItem(19) == worn,
+                "The fake player could not swap the worn fishing rod for its replacement");
+        FishingHook hook = bot.fishing;
+        test.assertTrue(hook != null, "The replacement fishing rod was not cast");
+        var nibble = FishingHook.class.getDeclaredField("nibble");
+        nibble.setAccessible(true);
+        nibble.setInt(hook, 20);
+        var biting = FishingHook.class.getDeclaredField("DATA_BITING");
+        biting.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        var bitingData = (EntityDataAccessor<Boolean>) biting.get(null);
+        hook.getEntityData().set(bitingData, true);
+    }
+
+    @GameTest(template = "hopper_counter", batch = "bot_roster", timeoutTicks = 100)
+    public static void siliconeRosterAndResident(GameTestHelper test) {
+        var level = test.getLevel();
+        var server = level.getServer();
+        Vec3 start = Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(2, 2, 1)));
+        test.setBlock(new BlockPos(2, 1, 1), Blocks.STONE);
+        var source = server.createCommandSourceStack().withLevel(level).withPosition(start);
+        var roster = BotRoster.get(server);
+        String name = "ResidentRuleBot";
+        String group = "TestDolls";
+        String access = CarpetSettings.commandBot.value();
+        String clear = CarpetSettings.fakePlayerClearInventory.value();
+        boolean resident = CarpetSettings.fakePlayerResident.value();
+        boolean reload = CarpetSettings.fakePlayerReloadAction.value();
+        Runnable cleanup = () -> {
+            disconnectTestBot(test, name);
+            roster.removeBot(name);
+            roster.removeGroup(group);
+            CarpetSettings.fakePlayerResident.applyForSession(false);
+            BotRoster.rememberResidents(server);
+            CarpetSettings.commandBot.applyForSession(access);
+            CarpetSettings.fakePlayerClearInventory.applyForSession(clear);
+            CarpetSettings.fakePlayerResident.applyForSession(resident);
+            CarpetSettings.fakePlayerReloadAction.applyForSession(reload);
+        };
+        try {
+            command(source, "carpet commandBot ops");
+            command(source.withPermission(0), "bot group create " + group);
+            test.assertTrue(!roster.groupNames().contains(group), "Non-operator used an operator-only bot command");
+            CarpetPlayer original = spawnTestBot(test, source, name);
+            original.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 4));
+            original.actions().setSneaking(true);
+            command(source, "bot add " + name + " Test shift bot");
+            command(source, "bot group create " + group);
+            command(source, "bot group add " + name + " " + group);
+            test.assertTrue(roster.botNames().contains(name) && roster.members(group).equals(List.of(name)),
+                    "The saved bot was not added to its group");
+            command(source, "bot group remove " + name + " " + group);
+            test.assertTrue(roster.members(group).isEmpty(), "The two-argument group remove did not remove its member");
+            command(source, "bot group add " + name + " " + group);
+            command(source, "bot list");
+            command(source, "bot group info " + group);
+            disconnectTestBot(test, name);
+            command(source, "carpet fakePlayerClearInventory true");
+            command(source, "bot group load " + group);
+            var first = (CarpetPlayer) server.getPlayerList().getPlayerByName(name);
+            test.assertTrue(first != null && first != original && first.getUUID().equals(original.getUUID())
+                            && first.isShiftKeyDown() && first.position().distanceToSqr(start) < .01
+                            && first.getMainHandItem().is(Items.EMERALD) && first.getMainHandItem().getCount() == 4,
+                    "The group load did not restore the saved profile, location, actions, and inventory");
+            command(source, "bot group unload " + group);
+        } catch (RuntimeException | AssertionError failure) {
+            cleanup.run();
+            throw failure;
+        }
+        test.runAfterDelay(4, () -> {
+            try {
+                test.assertTrue(server.getPlayerList().getPlayerByName(name) == null, "Group unload kept a fake player online");
+                command(source, "bot load " + name);
+                var bot = (CarpetPlayer) server.getPlayerList().getPlayerByName(name);
+                test.assertTrue(bot != null, "The saved bot could not reload by name");
+                bot.actions().setSneaking(false).setSprinting(true);
+                command(source, "carpet fakePlayerResident true");
+                command(source, "carpet fakePlayerReloadAction true");
+                BotRoster.rememberResidents(server);
+                level.getDataStorage().save();
+                IOUtilities.waitUntilIOWorkerComplete();
+                var file = server.getWorldPath(LevelResource.ROOT).resolve("data/neoforge_carpet_bots.dat");
+                var savedData = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompound("data");
+                test.assertTrue(savedData.getCompound("residents").getCompound(name.toLowerCase(Locale.ROOT))
+                                .getCompound("actionPack").getBoolean("sprint"),
+                        "Resident actions were not saved to the world");
+                disconnectTestBot(test, name);
+                command(source, "carpet fakePlayerReloadAction false");
+                BotRoster.restoreResidents(server);
+                var idle = (CarpetPlayer) server.getPlayerList().getPlayerByName(name);
+                test.assertTrue(idle != null && !idle.isSprinting(), "A disabled reload action rule restored actions");
+                disconnectTestBot(test, name);
+                command(source, "carpet fakePlayerReloadAction true");
+                BotRoster.restoreResidents(server);
+                var active = (CarpetPlayer) server.getPlayerList().getPlayerByName(name);
+                test.assertTrue(active != null && active.isSprinting() && active.getMainHandItem().getCount() == 4,
+                        "Restart restoration did not bring back the bot and its saved action");
+            } catch (IOException error) {
+                throw new IllegalStateException("Unable to read the saved roster", error);
+            } finally {
+                cleanup.run();
+            }
+            test.succeed();
+        });
+    }
+
+    @GameTest(template = "hopper_counter", timeoutTicks = 100)
     public static void selfControlAndShadow(GameTestHelper test) {
         var level = test.getLevel();
         var server = level.getServer();
@@ -575,14 +881,36 @@ public final class PlayerGameTests {
     }
 
     @GameTest(template = "hopper_counter", timeoutTicks = 100)
-    @SuppressWarnings("unchecked")
-    public static void createSeatUse(GameTestHelper test) throws ReflectiveOperationException {
+    public static void createSeatUse(GameTestHelper test) {
         if (!ModList.get().isLoaded("create")) {
             test.succeed();
             return;
         }
         var level = test.getLevel();
-        Vec3 anchor = Vec3.atLowerCornerOf(test.absolutePos(new BlockPos(3, 2, 3)));
+        BlockPos origin = test.absolutePos(new BlockPos(3, 2, 3));
+        ChunkPos chunk = new ChunkPos(origin);
+        BlockPos anchor = new BlockPos(chunk.getMinBlockX() + 4, origin.getY(), chunk.getMinBlockZ() + 10);
+        int ticketKey = anchor.hashCode();
+        var chunks = level.getChunkSource();
+        // The route crosses into the next chunk. Let the entity manager activate both before moving the train.
+        test.startSequence().thenWaitUntil(() -> {
+            chunks.addRegionTicket(TicketType.POST_TELEPORT, chunk, 3, ticketKey);
+            test.assertTrue(level.isPositionEntityTicking(anchor) && level.isPositionEntityTicking(anchor.south(16)),
+                    "Waiting for the adjacent train chunks to tick entities");
+        }).thenExecute(() -> {
+            try {
+                verifyCreateSeatUse(test, Vec3.atLowerCornerOf(anchor));
+            } catch (ReflectiveOperationException ex) {
+                throw new IllegalStateException("Could not exercise the Create carriage", ex);
+            } finally {
+                chunks.removeRegionTicket(TicketType.POST_TELEPORT, chunk, 3, ticketKey);
+            }
+        }).thenSucceed();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void verifyCreateSeatUse(GameTestHelper test, Vec3 anchor) throws ReflectiveOperationException {
+        var level = test.getLevel();
         BlockPos localPos = BlockPos.ZERO;
         String root = "com.simibubi.create.content.trains.entity.";
         var structure = Class.forName(root + "CarriageContraption");
@@ -622,7 +950,6 @@ public final class PlayerGameTests {
             bot.kill();
             entity.discard();
         }
-        test.succeed();
     }
 
     @SuppressWarnings("unchecked")
@@ -724,6 +1051,7 @@ public final class PlayerGameTests {
         bot.setDeltaMovement(0, -.08, 0);
         collider.invoke(null, carriage);
 
+        ChunkPos startingChunk = bot.chunkPosition();
         for (int tick = 1; tick <= 8; tick++) {
             savePreviousPosition.invoke(carriage);
             float angle = yaw.getFloat(carriage);
@@ -740,6 +1068,7 @@ public final class PlayerGameTests {
             test.assertTrue(drift.horizontalDistance() < .12 && Math.abs(drift.y) < .16,
                     "A standing bot slipped in train turn tick " + tick + " by " + drift);
         }
+        test.assertTrue(!bot.chunkPosition().equals(startingChunk), "The turn did not cross a chunk boundary");
     }
 
     private static float createLimbSwing(ViewerConnection observer, Class<?> packetClass)

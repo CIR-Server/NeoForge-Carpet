@@ -101,6 +101,30 @@ public final class PortGameTests {
         bus.addListener(PortGameTests::registerTestCapability);
     }
 
+    @GameTest(template = "hopper_counter", batch = "draw_command")
+    public static void drawShapesAndReplaceFilter(GameTestHelper test) {
+        var level = test.getLevel();
+        var server = level.getServer();
+        var source = server.createCommandSourceStack().withLevel(level).withSuppressedOutput();
+        var center = new BlockPos(3, 3, 3);
+        var absolute = test.absolutePos(center);
+        String target = absolute.getX() + " " + absolute.getY() + " " + absolute.getZ();
+        run(server, source.withPermission(0), "draw ball " + target + " 1 minecraft:diamond_block");
+        test.assertBlockPresent(Blocks.AIR, center);
+        run(server, source, "draw sphere " + target + " 1 minecraft:stone");
+        test.assertBlockPresent(Blocks.AIR, center);
+        test.assertBlockPresent(Blocks.STONE, center.above());
+        run(server, source, "draw ball " + target + " 1 minecraft:glass replace minecraft:air");
+        test.assertBlockPresent(Blocks.GLASS, center);
+        test.assertBlockPresent(Blocks.STONE, center.above());
+        run(server, source, "draw cylinder " + target + " 1 2 x minecraft:calcite");
+        test.assertBlockPresent(Blocks.CALCITE, center);
+        test.assertBlockPresent(Blocks.CALCITE, center.east());
+        run(server, source, "draw ball " + target + " 10000 minecraft:diamond_block");
+        test.assertBlockPresent(Blocks.CALCITE, center);
+        test.succeed();
+    }
+
     private static void registerTestCapability(RegisterCapabilitiesEvent event) {
         ItemStackHandler fullInventory = new ItemStackHandler(0);
         event.registerBlock(Capabilities.ItemHandler.BLOCK, (level, pos, state, entity, side) -> fullInventory,

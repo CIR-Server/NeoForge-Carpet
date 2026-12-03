@@ -66,11 +66,7 @@ public final class ShulkerStackGameTests {
         var rule = CarpetSettings.stackableShulkerBoxes;
         String previous = rule.value();
         var level = test.getLevel();
-        var player = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "ShulkerTester"),
-                ClientInformation.createDefault());
-        player.connection = new CreativeConnection(player);
-        player.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
-        player.setPos(Vec3.atCenterOf(test.absolutePos(new BlockPos(3, 2, 2))));
+        var player = creativePlayer(test, "ShulkerTester");
         var box = new ItemStack(Items.WHITE_SHULKER_BOX);
         try {
             rule.apply("true");
@@ -202,7 +198,17 @@ public final class ShulkerStackGameTests {
         test.succeed();
     }
 
-    private static ItemEntity throwFromCreativeSlot(GameTestHelper test, ServerPlayer player, int slot, int button,
+    static ServerPlayer creativePlayer(GameTestHelper test, String name) {
+        var level = test.getLevel();
+        var player = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), name),
+                ClientInformation.createDefault());
+        player.connection = new CreativeConnection(player);
+        player.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
+        player.setPos(Vec3.atCenterOf(test.absolutePos(new BlockPos(3, 2, 2))));
+        return player;
+    }
+
+    static ItemEntity throwFromCreativeSlot(GameTestHelper test, ServerPlayer player, int slot, int button,
                                                      Item item, int count) {
         var menu = player.inventoryMenu;
         player.connection.handleContainerClick(new ServerboundContainerClickPacket(menu.containerId, menu.getStateId(),
@@ -210,7 +216,7 @@ public final class ShulkerStackGameTests {
         var drops = player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3),
                 entity -> entity.getItem().is(item));
         test.assertTrue(drops.size() == 1 && drops.getFirst().getItem().getCount() == count,
-                "Throwing from the creative inventory did not produce exactly " + count + " boxes");
+                "Throwing from the creative inventory " + item + " did not produce a single drop of " + count);
         return drops.getFirst();
     }
 
@@ -295,7 +301,7 @@ public final class ShulkerStackGameTests {
         output.forEach(ItemEntity::discard);
     }
 
-    private static void sendCreativeSlot(GameTestHelper test, ServerPlayer player, int slot, ItemStack stack) {
+    static void sendCreativeSlot(GameTestHelper test, ServerPlayer player, int slot, ItemStack stack) {
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), test.getLevel().registryAccess(), ConnectionType.NEOFORGE);
         try {
             ServerboundSetCreativeModeSlotPacket.STREAM_CODEC.encode(buffer, new ServerboundSetCreativeModeSlotPacket(slot, stack));

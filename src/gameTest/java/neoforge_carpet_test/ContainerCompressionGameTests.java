@@ -2,19 +2,28 @@ package neoforge_carpet_test;
 
 import neoforge_carpet.settings.CarpetSettings;
 import neoforge_carpet.settings.Setting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -31,6 +40,113 @@ public final class ContainerCompressionGameTests {
         verify(test, Items.ENDER_PEARL, CarpetSettings.compressedPearl);
         verify(test, Items.BUCKET, CarpetSettings.compressedBucket);
         test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "compressed_creative")
+    public static void creativeCompressionConservesStacks(GameTestHelper test) {
+        var player = ShulkerStackGameTests.creativePlayer(test, "CompressionTest");
+        verifyCreative(test, player, Items.EGG, CarpetSettings.compressedEggs);
+        verifyCreative(test, player, Items.ENDER_PEARL, CarpetSettings.compressedPearl);
+        verifyCreative(test, player, Items.BUCKET, CarpetSettings.compressedBucket);
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "compressed_create_depot")
+    public static void createDepotReceivesWholeCompressedItems(GameTestHelper test) {
+        if (ModList.get().isLoaded("create")) {
+            verifyDepot(test, Items.EGG, CarpetSettings.compressedEggs);
+            verifyDepot(test, Items.ENDER_PEARL, CarpetSettings.compressedPearl);
+            verifyDepot(test, Items.BUCKET, CarpetSettings.compressedBucket);
+        }
+        test.succeed();
+    }
+
+    private static void verifyCreative(GameTestHelper test, ServerPlayer player, Item item, Setting<Boolean> rule) {
+        boolean previous = rule.value();
+        int slot = InventoryMenu.USE_ROW_SLOT_START;
+        var inventory = player.getInventory();
+        ItemStack stack = new ItemStack(item, 64);
+        try {
+            rule.applyForSession(true);
+            ShulkerStackGameTests.sendCreativeSlot(test, player, slot, stack);
+            test.assertTrue(inventory.getItem(0).getCount() == 64,
+                    "Creative slot packet dropped " + rule.name + " from 64 to " + inventory.getItem(0).getCount());
+            ShulkerStackGameTests.sendCreativeSlot(test, player, slot, stack.copyWithCount(65));
+            test.assertTrue(inventory.getItem(0).getCount() == 64, "Creative slot packet accepted over 64");
+
+            ItemEntity single = ShulkerStackGameTests.throwFromCreativeSlot(test, player, slot, 0, item, 1);
+            test.assertTrue(inventory.getItem(0).getCount() == 63, "Single throw did not leave 63 in the source slot");
+            single.setNoPickUpDelay();
+            single.playerTouch(player);
+            test.assertTrue(single.isRemoved() && inventory.getItem(0).getCount() == 64,
+                    "Picking up a single item did not restore the stack to 64");
+
+            rule.applyForSession(false);
+            ItemEntity whole = ShulkerStackGameTests.throwFromCreativeSlot(test, player, slot, 1, item, 64);
+            test.assertTrue(inventory.getItem(0).isEmpty(), "Whole stack throw left items in the source slot");
+            whole.setNoPickUpDelay();
+            whole.playerTouch(player);
+            test.assertTrue(whole.isRemoved() && inventory.countItem(item) == 64,
+                    "Picking up a stack after disabling its rule lost items");
+            inventory.clearContent();
+            ShulkerStackGameTests.sendCreativeSlot(test, player, slot, stack);
+            test.assertTrue(inventory.getItem(0).isEmpty(), "Creative slot accepted 64 with its rule disabled");
+
+            rule.applyForSession(true);
+            ShulkerStackGameTests.sendCreativeSlot(test, player, -1, stack);
+            var cursorDrop = player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3),
+                    drop -> drop.getItem().is(item));
+            test.assertTrue(cursorDrop.size() == 1 && cursorDrop.getFirst().getItem().getCount() == 64,
+                    "Creative cursor throw did not put an intact stack of 64 on the ground");
+            cursorDrop.forEach(ItemEntity::discard);
+        } finally {
+            inventory.clearContent();
+            rule.applyForSession(previous);
+        }
+    }
+
+    private static void verifyDepot(GameTestHelper test, Item item, Setting<Boolean> rule) {
+        var level = test.getLevel();
+        var pos = test.absolutePos(new BlockPos(3, 2, 2));
+        var depot = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "depot"));
+        boolean previous = rule.value();
+        try {
+            level.setBlockAndUpdate(pos, depot.defaultBlockState());
+            var storage = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, Direction.UP);
+            test.assertTrue(storage != null, "Create depot did not expose its item handler");
+            var stack = new ItemStack(item, 64);
+            int standard = stack.getMaxStackSize();
+
+            rule.applyForSession(false);
+            var ordinaryDrop = dropOntoDepot(test, pos, stack.copy());
+            test.assertTrue(storage.getStackInSlot(0).getCount() == standard
+                            && ordinaryDrop.getItem().getCount() == 64 - standard,
+                    "Disabled compression did not leave the ordinary depot limit and remainder");
+            ordinaryDrop.discard();
+            storage.extractItem(0, 64, false);
+
+            rule.applyForSession(true);
+            test.assertTrue(storage.insertItem(0, stack.copy(), true).isEmpty() && storage.getStackInSlot(0).isEmpty(),
+                    "Simulated depot insertion used the ordinary limit for " + item);
+            var compressedDrop = dropOntoDepot(test, pos, stack.copy());
+            test.assertTrue(compressedDrop.isRemoved() && storage.getStackInSlot(0).getCount() == 64,
+                    "A Create depot stored " + storage.getStackInSlot(0).getCount()
+                            + " and left " + compressedDrop.getItem().getCount() + " of 64 " + item);
+            test.assertTrue(storage.getSlotLimit(0) == 64 && storage.extractItem(0, 64, false).getCount() == 64,
+                    "The depot advertised or extracted a different count than it stored");
+        } finally {
+            rule.applyForSession(previous);
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        }
+    }
+
+    private static ItemEntity dropOntoDepot(GameTestHelper test, BlockPos pos, ItemStack stack) {
+        var level = test.getLevel();
+        Vec3 position = Vec3.atBottomCenterOf(pos).add(0, .9, 0);
+        ItemEntity drop = new ItemEntity(level, position.x, position.y, position.z, stack);
+        level.addFreshEntity(drop);
+        level.getBlockState(pos).getBlock().updateEntityAfterFallOn(level, drop);
+        return drop;
     }
 
     private static void verify(GameTestHelper test, Item item, Setting<Boolean> rule) throws ReflectiveOperationException {

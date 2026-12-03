@@ -44,7 +44,7 @@ public final class ContainerStackLimits {
     }
 
     public static int forContainer(Container container, ItemStack stack, int original) {
-        return forStorage(container, stack, original);
+        return forPhysicalStorage(container, stack, original);
     }
 
     public static int forHandler(IItemHandler handler, ItemStack stack, int original) {
@@ -52,7 +52,7 @@ public final class ContainerStackLimits {
             return forContainer(wrapped.getInv(), stack, original);
         }
         if (handler instanceof ItemStackHandler || handler instanceof SidedInvWrapper) {
-            return forStorage(handler, stack, original);
+            return forPhysicalStorage(handler, stack, original);
         }
         return original;
     }
@@ -80,7 +80,7 @@ public final class ContainerStackLimits {
         return limit > 1 && limit > original && !isAeStorage(storage) ? limit : original;
     }
 
-    private static int forStorage(Object storage, ItemStack stack, int original) {
+    public static int forPhysicalStorage(Object storage, ItemStack stack, int original) {
         if (original >= COMPRESSED_LIMIT) {
             return original;
         }
@@ -88,6 +88,11 @@ public final class ContainerStackLimits {
             return isAeStorage(storage) ? original : COMPRESSED_LIMIT;
         }
         return forShulkerBoxes(storage, stack, original);
+    }
+
+    public static boolean isOversizedPhysicalStack(ItemStack stack) {
+        return stack.getCount() > stack.getMaxStackSize()
+                && (compressionRule(stack) != null || isEmptyVanillaShulkerBox(stack));
     }
 
     public static boolean isEmptyVanillaShulkerBox(ItemStack stack) {
@@ -136,13 +141,18 @@ public final class ContainerStackLimits {
     }
 
     private static boolean enabledFor(ItemStack stack) {
+        Setting<Boolean> rule = compressionRule(stack);
+        return rule != null && enabled(rule);
+    }
+
+    private static Setting<Boolean> compressionRule(ItemStack stack) {
         if (stack.is(Items.EGG)) {
-            return enabled(CarpetSettings.compressedEggs);
+            return CarpetSettings.compressedEggs;
         }
         if (stack.is(Items.ENDER_PEARL)) {
-            return enabled(CarpetSettings.compressedPearl);
+            return CarpetSettings.compressedPearl;
         }
-        return stack.is(Items.BUCKET) && enabled(CarpetSettings.compressedBucket);
+        return stack.is(Items.BUCKET) ? CarpetSettings.compressedBucket : null;
     }
 
     private static boolean enabled(Setting<Boolean> rule) {

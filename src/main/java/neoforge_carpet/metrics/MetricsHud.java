@@ -2,6 +2,8 @@ package neoforge_carpet.metrics;
 
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.i18n.CarpetLanguage;
+import neoforge_carpet.metrics.lifetime.LifetimePresentation;
+import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -57,6 +59,7 @@ public final class MetricsHud {
     public enum Kind {
         TPS("tps", "", new String[0]),
         PACKETS("packets", "", new String[0]),
+        LIFETIME("lifetime", "", new String[0]),
         MOBCAPS("mobcaps", "dynamic", new String[]{"dynamic", "overworld", "nether", "end"}),
         CARPET_LEGACY_MOBCAPS("carpetLegacyMobcaps", "dynamic",
                 new String[]{"dynamic", "overworld", "nether", "end"}),
@@ -96,7 +99,7 @@ public final class MetricsHud {
         /** True for loggers delivered through the Tab footer instead of chat. */
         public boolean isHud() {
             return this == TPS || this == PACKETS || this == MOBCAPS
-                    || this == CARPET_LEGACY_MOBCAPS || this == COUNTER;
+                    || this == CARPET_LEGACY_MOBCAPS || this == COUNTER || this == LIFETIME;
         }
     }
 
@@ -340,6 +343,10 @@ public final class MetricsHud {
         if (subscription.has(Kind.PACKETS)) {
             appendLine(footer, samples.packets());
         }
+        if (subscription.has(Kind.LIFETIME)
+                && CarpetSettings.allows(player.createCommandSourceStack(), CarpetSettings.commandLifeTime)) {
+            appendLine(footer, samples.lifetime(player.serverLevel(), language));
+        }
         send(player, footer);
     }
 
@@ -436,6 +443,7 @@ public final class MetricsHud {
         private final MinecraftServer server;
         private final Map<CarpetLanguage, Map<ResourceKey<Level>, Component>> mobcaps = new HashMap<>();
         private final Map<ResourceKey<Level>, Component> legacyMobcaps = new HashMap<>();
+        private final Map<CarpetLanguage, Map<ResourceKey<Level>, Component>> lifetimes = new HashMap<>();
         private final Map<CarpetLanguage, Map<DyeColor, Component>> counters = new HashMap<>();
         private Component tps;
         private Component packets;
@@ -466,6 +474,11 @@ public final class MetricsHud {
             Map<ResourceKey<Level>, Component> cache = legacy ? legacyMobcaps
                     : mobcaps.computeIfAbsent(language, ignored -> new HashMap<>());
             return cache.computeIfAbsent(level.dimension(), ignored -> ServerMetrics.compactMobcaps(level, legacy, language));
+        }
+
+        private Component lifetime(ServerLevel level, CarpetLanguage language) {
+            return lifetimes.computeIfAbsent(language, ignored -> new HashMap<>())
+                    .computeIfAbsent(level.dimension(), ignored -> LifetimePresentation.tabFooter(level, language));
         }
 
         private Component counter(DyeColor color, CarpetLanguage language) {

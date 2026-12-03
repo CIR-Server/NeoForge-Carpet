@@ -54,6 +54,8 @@ public final class LifetimeCommands {
                 .executes(context -> report(context.getSource(), null, null, "all", false))
                 .then(literal("realtime").executes(context -> report(context.getSource(), null, null, "all", true)))
                 .then(literal("sable").executes(context -> structureReport(context.getSource())))
+                .then(LifetimeDiagnosticsCommands.filterCommand())
+                .then(LifetimeDiagnosticsCommands.recorderCommand())
                 .then(literal("tracking").executes(context -> trackingStatus(context.getSource()))
                         .then(literal("start").requires(source -> source.hasPermission(2))
                                 .executes(context -> start(context.getSource(), false)))
@@ -188,17 +190,17 @@ public final class LifetimeCommands {
         }
         if (part.equals("all") || part.equals("spawning")) {
             if (stats.unspecifiedSpawns > 0) {
-                tell(source, language.text("lifetime.spawn_reason", language.text("lifetime.spawn_unspecified"),
-                        stats.unspecifiedSpawns));
+                tell(source, language.text("lifetime.spawn_reason", language.text("lifetime.spawn_unspecified")
+                        .withStyle(style -> style.withColor(0xAAAAAA)), stats.unspecifiedSpawns));
             }
             stats.spawnTypes.forEach((reason, count) -> tell(source, language.text("lifetime.spawn_reason",
-                    reason.name().toLowerCase(Locale.ROOT), count)));
+                    LifetimePresentation.mobSpawn(language, reason), count)));
             stats.sources.forEach((reason, count) -> tell(source, language.text("lifetime.spawn_reason",
-                    language.text("lifetime.source." + reason.name().toLowerCase(Locale.ROOT)), count)));
+                    LifetimePresentation.source(language, reason), count)));
         }
         if (part.equals("all") || part.equals("removal")) {
             stats.removals.forEach((reason, count) -> tell(source, language.text("lifetime.end_reason",
-                    language.text("lifetime.cause." + reason.name().toLowerCase(Locale.ROOT)), count)));
+                    LifetimePresentation.removal(language, reason), count)));
         }
         return 1;
     }

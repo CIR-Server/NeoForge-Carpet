@@ -19,14 +19,14 @@ abstract class CreativeInventoryShulkerBoxMixin {
 
     @WrapOperation(method = "handleSetCreativeModeSlot",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getMaxStackSize()I"))
-    private int neoforgeCarpet$validateShulkerCount(ItemStack stack, Operation<Integer> original,
-                                                   ServerboundSetCreativeModeSlotPacket packet) {
+    private int neoforgeCarpet$validateCreativeStackCount(ItemStack stack, Operation<Integer> original,
+                                                         ServerboundSetCreativeModeSlotPacket packet) {
         int ordinary = original.call(stack);
         int slot = packet.slotNum();
         if (slot >= 0 && (slot < InventoryMenu.INV_SLOT_START || slot > InventoryMenu.SHIELD_SLOT)) {
             return ordinary;
         }
-        int limit = ContainerStackLimits.forShulkerBoxes(player.getInventory(), stack, ordinary);
+        int limit = ContainerStackLimits.forContainer(player.getInventory(), stack, ordinary);
         return limit == ordinary || slot < 0 ? limit : Math.min(limit, player.inventoryMenu.getSlot(slot).getMaxStackSize(stack));
     }
 }

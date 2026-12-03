@@ -7,6 +7,8 @@ import java.util.Map;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -66,6 +68,50 @@ public final class EntityPlayerActionPack
         strafing = other.strafing;
 
         itemUseCooldown = other.itemUseCooldown;
+    }
+
+    CompoundTag saveActions() {
+        CompoundTag state = new CompoundTag();
+        state.putFloat("forward", forward);
+        state.putFloat("strafe", strafing);
+        state.putBoolean("sneak", sneaking);
+        state.putBoolean("sprint", sprinting);
+        CompoundTag saved = new CompoundTag();
+        actions.forEach((type, action) -> {
+            if (action.done) return;
+            CompoundTag entry = new CompoundTag();
+            entry.putInt("interval", action.interval);
+            entry.putInt("next", action.next);
+            entry.putBoolean("once", action.limit == 1);
+            entry.putBoolean("continuous", action.isContinuous);
+            saved.put(type.name(), entry);
+        });
+        state.put("actions", saved);
+        return state;
+    }
+
+    void restoreActions(CompoundTag state) {
+        stopAll();
+        setForward(Mth.clamp(state.getFloat("forward"), -1, 1));
+        setStrafing(Mth.clamp(state.getFloat("strafe"), -1, 1));
+        setSneaking(state.getBoolean("sneak"));
+        setSprinting(state.getBoolean("sprint"));
+        CompoundTag saved = state.getCompound("actions");
+        for (ActionType type : ActionType.values()) {
+            if (!saved.contains(type.name(), Tag.TAG_COMPOUND)) {
+                continue;
+            }
+            CompoundTag entry = saved.getCompound(type.name());
+            int interval = Math.max(1, entry.getInt("interval"));
+            Action action;
+            if (entry.getBoolean("once")) {
+                action = Action.once();
+            } else {
+                action = entry.getBoolean("continuous") ? Action.continuous() : Action.interval(interval);
+            }
+            action.next = Math.max(1, entry.getInt("next"));
+            start(type, action);
+        }
     }
 
     public EntityPlayerActionPack start(ActionType type, Action action)
@@ -167,6 +213,9 @@ public final class EntityPlayerActionPack
     {
         for (ActionType type : actions.keySet()) type.stop(player, actions.get(type));
         actions.clear();
+        if (player instanceof CarpetPlayer bot) {
+            bot.cancelAutoFishing();
+        }
         return stopMovement();
     }
 
@@ -216,6 +265,9 @@ public final class EntityPlayerActionPack
     {
         if (!actions.isEmpty()) {
             actions.values().removeIf(action -> action.done);
+            if (player instanceof CarpetPlayer bot && (actions.containsKey(ActionType.USE) || actions.containsKey(ActionType.ATTACK))) {
+                BotRestock.replaceWornTools(bot);
+            }
             Boolean useStatus = null;
             for (Map.Entry<ActionType, Action> entry : actions.entrySet()) {
                 ActionType type = entry.getKey();

@@ -16,10 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(CreativeModeInventoryScreen.class)
 abstract class CreativeShulkerDropMixin {
     @Inject(method = "slotClicked", at = @At("HEAD"), cancellable = true)
-    private void neoforgeCarpet$dropShulkerBoxesFromRealSlot(Slot slot, int slotId, int button, ClickType type,
-                                                           CallbackInfo ci) {
-        if (type != ClickType.THROW || slot == null || slot.getItem().getCount() <= 1
-                || !ContainerStackLimits.isEmptyVanillaShulkerBox(slot.getItem())) {
+    private void neoforgeCarpet$dropExtendedStackFromRealSlot(Slot slot, int slotId, int button, ClickType type,
+                                                             CallbackInfo ci) {
+        if (type != ClickType.THROW || slot == null || !ContainerStackLimits.isOversizedPhysicalStack(slot.getItem())) {
             return;
         }
         Minecraft client = Minecraft.getInstance();

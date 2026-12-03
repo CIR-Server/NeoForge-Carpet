@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.mixin.ConnectionChannelAccessor;
 import neoforge_carpet.settings.CarpetSettings;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
@@ -18,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.dedicated.DedicatedServerProperties;
 import net.minecraft.server.dedicated.DedicatedServerSettings;
 import net.minecraft.server.level.ClientInformation;
@@ -25,6 +27,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
@@ -48,6 +51,7 @@ public final class PvpGameTests {
         server.setPvpAllowed(true);
         try {
             var attacker = player(test, "DamageAttacker", "en_us");
+            disableCriticalDamageBonus(attacker);
             var victim = player(test, "DamageVictim", "en_us");
             victim.getAttribute(Attributes.MAX_HEALTH).setBaseValue(250);
             victim.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(50);
@@ -70,6 +74,7 @@ public final class PvpGameTests {
                     "The PvP rule did not cap a player's projectile damage");
 
             var mob = EntityType.ZOMBIE.create(test.getLevel());
+            disableCriticalDamageBonus(mob);
             resetHealth(victim, 0);
             test.assertTrue(victim.hurt(test.getLevel().damageSources().mobAttack(mob), 75) && victim.getHealth() == 175,
                     "The PvP rule capped mob damage");
@@ -204,6 +209,13 @@ public final class PvpGameTests {
 
     private static boolean attack(ServerPlayer attacker, ServerPlayer victim) {
         return NeoForge.EVENT_BUS.post(new AttackEntityEvent(attacker, victim)).isCanceled();
+    }
+
+    private static void disableCriticalDamageBonus(LivingEntity attacker) {
+        // Apothic Attributes can roll a critical hit for both player and mob damage sources.
+        BuiltInRegistries.ATTRIBUTE.getHolder(ResourceLocation.fromNamespaceAndPath("apothic_attributes", "crit_damage"))
+                .map(attacker::getAttribute)
+                .ifPresent(attribute -> attribute.setBaseValue(1.0));
     }
 
     private static void resetHealth(ServerPlayer victim, float absorption) {

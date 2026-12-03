@@ -7,6 +7,7 @@ import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.MetricsHud;
 import neoforge_carpet.metrics.lifetime.LifetimeTracker;
 import neoforge_carpet.player.BotInventoryUi;
+import neoforge_carpet.player.BotRoster;
 import neoforge_carpet.rules.logging.ExplosionLogHelper;
 import neoforge_carpet.script.ScarpetRuntime;
 import neoforge_carpet.settings.CarpetSettings;
@@ -23,6 +24,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import org.slf4j.Logger;
 
 import java.util.List;
@@ -71,7 +73,9 @@ public final class NeoForgeCarpet {
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> {
             applyScriptsAppStore(CarpetSettings.scriptsAppStore.value());
             RuleHooks.applyStartup(event.getServer());
+            BotRoster.restoreResidents(event.getServer());
         });
+        NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> BotRoster.rememberResidents(event.getServer()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
                 MetricsHud.remove(player);

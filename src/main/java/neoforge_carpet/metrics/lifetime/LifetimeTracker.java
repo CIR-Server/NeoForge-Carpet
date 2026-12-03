@@ -1,9 +1,15 @@
 package neoforge_carpet.metrics.lifetime;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.settings.CarpetSettings;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
+import java.lang.StackWalker.StackFrame;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -11,6 +17,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.vehicle.AbstractMinecart;
@@ -23,15 +30,27 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 /** Observes entities added during a manual server-side tracking session. */
 public final class LifetimeTracker {
     private static final int MAX_ACTIVE = 65_536;
+    private static final StackWalker DISCARD_WALKER = StackWalker.getInstance();
     private static Run session;
+    private static MinecraftServer filterServer;
+    private static LifetimeFilters filters;
     private static long nextSessionId;
 
     private LifetimeTracker() {
     }
 
     public enum Removal {
-        KILLED, DISCARDED, UNLOADED, DIMENSION_CHANGE, ITEM_EXPIRED, ITEM_MERGED,
-        PLAYER_PICKUP, HOPPER, CREATE_BELT, CREATE_FUNNEL, CREATE_FAN, CREATE_CRUSHER, CREATE_CRUSHER_NO_RECIPE
+        KILLED(0xF25C75), DISCARDED(0xAAAAAA), UNLOADED(0x7F8C9D), DIMENSION_CHANGE(0xB18CFF),
+        ITEM_EXPIRED(0xD7AA70), ITEM_MERGED(0x69CADE), PLAYER_PICKUP(0x8AF1B0), HOPPER(0x9AABBD),
+        CREATE_BELT(0x54BFEA), CREATE_FUNNEL(0xEAB65A), CREATE_CHUTE(0x9EB6D5), CREATE_FAN(0xFF9F62),
+        CREATE_CRUSHER(0xE584AB), CREATE_CRUSHER_NO_RECIPE(0xD99CFF), EXPLOSION(0xFF5555),
+        LAVA(0xDC4D28), FIRE(0xFFAA00), CACTUS(0x55FF55), VOID(0xAA00AA), COMMAND_CLEANUP(0x9893FF);
+
+        final int color;
+
+        Removal(int color) {
+            this.color = color;
+        }
     }
 
     static Run forServer(MinecraftServer server) {
@@ -39,8 +58,19 @@ public final class LifetimeTracker {
         return current != null && current.server == server ? current : null;
     }
 
+    static LifetimeFilters filters(MinecraftServer server) {
+        if (filterServer != server) {
+            filterServer = server;
+            filters = new LifetimeFilters();
+        }
+        return filters;
+    }
+
     static void start(MinecraftServer server) {
-        session = new Run(server);
+        if (session != null && session.running) {
+            session.stop();
+        }
+        session = new Run(server, filters(server));
     }
 
     public static void permissionChanged(String permission) {
@@ -51,8 +81,14 @@ public final class LifetimeTracker {
     }
 
     public static void clear(MinecraftServer server) {
-        if (forServer(server) != null) {
+        Run current = forServer(server);
+        if (current != null) {
+            current.stopRecording();
             session = null;
+        }
+        if (filterServer == server) {
+            filterServer = null;
+            filters = null;
         }
     }
 
@@ -72,7 +108,12 @@ public final class LifetimeTracker {
                 || entity instanceof Boat || entity instanceof AbstractMinecart)) {
             return;
         }
-        if (current.observations.containsKey(entity.getId())) {
+        if (entity instanceof Mob mob && CarpetSettings.lifeTimeTrackerConsidersMobcap.value()
+                && (mob.getType().getCategory() == MobCategory.MISC
+                || mob.isPersistenceRequired() || mob.requiresCustomPersistence())) {
+            return;
+        }
+        if (!current.filters.allows(entity) || current.observations.containsKey(entity.getId())) {
             return;
         }
         if (current.observations.size() >= MAX_ACTIVE) {
@@ -94,8 +135,10 @@ public final class LifetimeTracker {
                     .computeIfAbsent(item, unused -> new Stats());
             itemStats.recordStart(null, source);
         }
-        current.observations.put(entity.getId(),
-                new Observation(dimension, stats, item, itemStats, event.getLevel().getGameTime()));
+        long tick = event.getLevel().getGameTime();
+        current.observations.put(entity.getId(), new Observation(dimension, stats, item, itemStats, tick));
+        current.trace("spawn", tick, dimension, entity.getType(), item, entity.getId(),
+                spawnType == null ? source : spawnType, 0);
     }
 
     public static void entityLeft(EntityLeaveLevelEvent event) {
@@ -115,15 +158,59 @@ public final class LifetimeTracker {
         if (observation.itemStats != null) {
             observation.itemStats.recordEnd(reason, age);
         }
+        current.trace("remove", event.getLevel().getGameTime(), observation.dimension, entity.getType(),
+                observation.item, entity.getId(), reason, age);
     }
 
     public static void markRemoval(Entity entity, Removal reason) {
         markObservation(entity, reason);
     }
 
+    /**
+     * Classifies a {@code DISCARDED} removal that has no explicit marker yet, using the call stack.
+     * This catches cleanup tools which discard an item directly.
+     */
+    public static void classifyDiscard(Entity entity) {
+        Run current = active(entity.level());
+        if (current == null || !(entity instanceof ItemEntity item)) {
+            return;
+        }
+        Observation observation = current.observations.get(item.getId());
+        if (observation == null || observation.reason != null || item.getAge() >= item.lifespan) {
+            return;
+        }
+        Removal reason = discardCaller();
+        if (reason != null) {
+            observation.reason = reason;
+        }
+    }
+
+    private static Removal discardCaller() {
+        return DISCARD_WALKER.walk(frames -> {
+            Iterator<StackFrame> iterator = frames.iterator();
+            while (iterator.hasNext()) {
+                StackFrame frame = iterator.next();
+                String owner = frame.getClassName();
+                if (owner.startsWith("net.minecraft.server.commands.")
+                        || owner.startsWith("net.minecraft.commands.")) {
+                    return Removal.COMMAND_CLEANUP;
+                }
+                if (owner.startsWith("com.cirserver.createciraddition.cleanup.")) {
+                    return Removal.COMMAND_CLEANUP;
+                }
+                if (owner.startsWith("com.simibubi.create.")) {
+                    // Specific Create mixins mark their own reasons before discard.
+                    return null;
+                }
+            }
+            return null;
+        });
+    }
+
     public static CrusherIntake markCrusherIntake(ItemEntity item) {
         Observation observation = markObservation(item, Removal.CREATE_CRUSHER);
-        return observation == null ? null : new CrusherIntake(session.id, observation.dimension, observation.item);
+        return observation == null ? null
+                : new CrusherIntake(session.id, observation.dimension, observation.item, item.getId(), observation.started);
     }
 
     public static void markCrusherNoRecipe(CrusherIntake intake) {
@@ -136,9 +223,17 @@ public final class LifetimeTracker {
         if (intake.item != null) {
             current.itemsByDimension.get(intake.dimension).get(intake.item).recordCrusherNoRecipe();
         }
+        if (current.recorder != null) {
+            ServerLevel level = current.server.getLevel(intake.dimension);
+            if (level != null) {
+                long tick = level.getGameTime();
+                current.trace("reclassify", tick, intake.dimension, EntityType.ITEM, intake.item, intake.entityId,
+                        Removal.CREATE_CRUSHER_NO_RECIPE, Math.max(0, tick - intake.started));
+            }
+        }
     }
 
-    public record CrusherIntake(long sessionId, ResourceKey<Level> dimension, Item item) {
+    public record CrusherIntake(long sessionId, ResourceKey<Level> dimension, Item item, int entityId, long started) {
     }
 
     private static Observation markObservation(Entity entity, Removal reason) {
@@ -182,6 +277,9 @@ public final class LifetimeTracker {
     static final class Run {
         final long id = ++nextSessionId;
         final MinecraftServer server;
+        final LifetimeFilters filters;
+        LifetimeRecorder recorder;
+        Path recordingPath;
         final Map<ResourceKey<Level>, Map<EntityType<?>, Stats>> byDimension = new HashMap<>();
         final Map<ResourceKey<Level>, Map<Item, Stats>> itemsByDimension = new HashMap<>();
         final Map<ResourceKey<Level>, StructureChanges> structures = new HashMap<>();
@@ -193,12 +291,40 @@ public final class LifetimeTracker {
         long skipped;
         boolean running = true;
 
-        private Run(MinecraftServer server) {
+        private Run(MinecraftServer server, LifetimeFilters filters) {
             this.server = server;
+            this.filters = filters;
             this.startTick = server.overworld().getGameTime();
         }
 
+        void trace(String event, long tick, ResourceKey<Level> dimension, EntityType<?> type, Item item,
+                   int entityId, Enum<?> reason, long age) {
+            if (recorder == null) {
+                return;
+            }
+            try {
+                recorder.record(event, tick, dimension, type, item, entityId, reason, age);
+            } catch (IOException error) {
+                NeoForgeCarpet.LOGGER.warn("Could not write the lifetime recording {}", recordingPath, error);
+                stopRecording();
+            }
+        }
+
+        void stopRecording() {
+            if (recorder == null) {
+                return;
+            }
+            try {
+                recorder.close();
+            } catch (IOException error) {
+                NeoForgeCarpet.LOGGER.warn("Could not close the lifetime recording {}", recordingPath, error);
+            } finally {
+                recorder = null;
+            }
+        }
+
         void stop() {
+            stopRecording();
             stoppedTicks = elapsedTicks();
             stoppedNanos = elapsedNanos();
             running = false;

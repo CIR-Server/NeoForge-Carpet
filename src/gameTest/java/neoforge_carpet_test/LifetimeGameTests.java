@@ -1,11 +1,18 @@
 package neoforge_carpet_test;
 
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.ArrayList;
+import java.nio.file.Files;
 import java.util.List;
+import java.util.Optional;
 import neoforge_carpet.compat.SableSubLevels;
+import neoforge_carpet.i18n.CarpetLanguage;
+import neoforge_carpet.metrics.MetricsHud;
+import neoforge_carpet.metrics.lifetime.LifetimePresentation;
 import neoforge_carpet.metrics.lifetime.LifetimeTracker;
+import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -13,6 +20,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
@@ -29,6 +37,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
@@ -103,6 +112,121 @@ public final class LifetimeGameTests {
             test.assertTrue(console.run("lifetime").contains("No observed entities"), "Restart kept past observations");
         } finally {
             console.run("lifetime tracking stop");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "lifetime_damage")
+    public static void lifetimeReportsLethalItemCausesAndColors(GameTestHelper test) throws ReflectiveOperationException {
+        var level = test.getLevel();
+        var pos = Vec3.atCenterOf(test.absolutePos(new BlockPos(3, 2, 2)));
+        var console = new TestConsole(test);
+        console.run("lifetime tracking restart");
+        try {
+            var damage = level.damageSources();
+            drop(test, pos, new ItemStack(Items.STICK)).hurt(damage.explosion(null, null), 10);
+            var star = drop(test, pos, new ItemStack(Items.NETHER_STAR));
+            star.hurt(damage.explosion(null, null), 10);
+            test.assertTrue(!star.isRemoved(), "Explosion destroyed an explosion-resistant item");
+            star.hurt(damage.cactus(), 4.5f);
+            drop(test, pos, new ItemStack(Items.PAPER)).hurt(damage.onFire(), 10);
+            drop(test, pos, new ItemStack(Items.LEATHER)).hurt(damage.lava(), 10);
+            var fallen = drop(test, pos, new ItemStack(Items.ARROW));
+            var belowWorld = Entity.class.getDeclaredMethod("onBelowWorld");
+            belowWorld.setAccessible(true);
+            belowWorld.invoke(fallen);
+            var cleaned = drop(test, pos, new ItemStack(Items.STRING));
+            cleaned.addTag("lifetime_test_cleanup");
+            console.run("kill @e[type=item,tag=lifetime_test_cleanup]");
+
+            test.assertTrue(console.run("lifetime item stick removal").contains("explosion destroyed item ×1")
+                            && console.hasColor("explosion destroyed item", 0xFF5555),
+                    "Explosion report did not render in red");
+            test.assertTrue(console.run("lifetime item nether_star removal").contains("cactus destroyed item ×1")
+                            && console.hasColor("cactus destroyed item", 0x55FF55),
+                    "Lethal cactus damage was not classified or rendered in green");
+            test.assertTrue(console.run("lifetime item paper removal").contains("fire destroyed item ×1"),
+                    "The vanilla on-fire damage type was not attributed to fire");
+            test.assertTrue(console.run("lifetime item leather removal").contains("lava destroyed item ×1"),
+                    "Lava damage was not attributed to lava");
+            test.assertTrue(console.run("lifetime item arrow removal").contains("void destroyed item ×1"),
+                    "Falling out of the world did not register a void removal");
+            test.assertTrue(console.run("lifetime item string removal").contains("command cleanup ×1"),
+                    "The vanilla kill command did not register a cleanup removal");
+
+            Block.popResource(level, test.absolutePos(new BlockPos(3, 2, 2)), new ItemStack(Items.COPPER_INGOT));
+            test.assertTrue(console.run("lifetime item copper_ingot spawning").contains("block drop ×1")
+                            && console.hasColor("block drop", 0xD1E6F0),
+                    "A generated item did not receive its source color");
+        } finally {
+            console.run("lifetime tracking stop");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "lifetime_advanced")
+    public static void lifetimeFiltersRecordsAndDisplays(GameTestHelper test) throws IOException {
+        var level = test.getLevel();
+        var server = level.getServer();
+        var console = new TestConsole(test);
+        var pos = Vec3.atCenterOf(test.absolutePos(new BlockPos(3, 2, 2)));
+        boolean mobcap = CarpetSettings.lifeTimeTrackerConsidersMobcap.value();
+        console.run("lifetime filter global set @e[type=minecraft:item,tag=tracked]");
+        console.run("lifetime filter minecraft:item set @e[tag=keep]");
+        console.run("lifetime tracking restart");
+        try {
+            test.assertTrue(console.run("lifetime filter global").contains("@e[type=minecraft:item,tag=tracked]"),
+                    "The selector did not survive restarting Lifetime");
+            test.assertTrue(console.run("lifetime filter global set @e[limit=1]").contains("without a result limit"),
+                    "The filter silently accepted a result limit");
+            console.run("lifetime recorder enable");
+            var item = new ItemEntity(level, pos.x, pos.y, pos.z, new ItemStack(Items.AMETHYST_SHARD));
+            item.addTag("tracked");
+            item.addTag("keep");
+            level.addFreshEntity(item);
+            item.hurt(level.damageSources().cactus(), 10);
+            var ignored = new ItemEntity(level, pos.x, pos.y, pos.z, new ItemStack(Items.AMETHYST_SHARD));
+            ignored.addTag("tracked");
+            level.addFreshEntity(ignored);
+            ignored.discard();
+            test.assertTrue(console.run("lifetime item amethyst_shard removal").contains("started 1 · ended 1"),
+                    "Global and entity selectors did not combine on entry");
+            test.assertTrue(MetricsHud.kindByName("lifetime").isHud()
+                            && LifetimePresentation.tabFooter(level, CarpetLanguage.byCode("en_us")).getString()
+                                    .contains("cactus destroyed item ×1"),
+                    "The Lifetime Tab footer omitted the latest item removal");
+
+            test.assertTrue(console.run("lifetime recorder disable").contains("Saved Lifetime CSV"),
+                    "The recorder did not close and return its path");
+            var directory = server.getWorldPath(LevelResource.ROOT).resolve("neoforge_carpet").resolve("lifetime");
+            try (var files = Files.list(directory)) {
+                var output = Files.readAllLines(files.filter(file -> file.toString().endsWith(".csv")).findFirst().orElseThrow());
+                test.assertTrue(output.size() == 3 && output.get(1).startsWith("spawn,")
+                                && output.get(2).contains(",minecraft:item,minecraft:amethyst_shard,")
+                                && output.get(2).contains(",cactus,"),
+                        "The CSV omitted an event or recorded a filtered item");
+            }
+
+            console.run("lifetime filter global clear");
+            console.run("lifetime filter minecraft:item clear");
+            console.run("carpet lifeTimeTrackerConsidersMobcap true");
+            console.run("lifetime tracking restart");
+            var persistent = EntityType.ZOMBIE.create(level);
+            persistent.setPersistenceRequired();
+            persistent.setPos(pos);
+            level.addFreshEntity(persistent);
+            var ordinary = EntityType.ZOMBIE.create(level);
+            ordinary.setPos(pos);
+            level.addFreshEntity(ordinary);
+            persistent.discard();
+            ordinary.discard();
+            test.assertTrue(console.run("lifetime minecraft:zombie").contains("started 1 · ended 1"),
+                    "Counting only mobs that contribute to mobcaps did not exclude persistent mobs");
+        } finally {
+            console.run("lifetime filter global clear");
+            console.run("lifetime filter minecraft:item clear");
+            console.run("lifetime tracking stop");
+            CarpetSettings.lifeTimeTrackerConsidersMobcap.applyForSession(mobcap);
         }
         test.succeed();
     }
@@ -407,7 +531,7 @@ public final class LifetimeGameTests {
 
     private static final class TestConsole implements CommandSource {
         private final GameTestHelper test;
-        private final List<String> messages = new ArrayList<>();
+        private final List<Component> messages = new ArrayList<>();
 
         private TestConsole(GameTestHelper test) {
             this.test = test;
@@ -418,12 +542,18 @@ public final class LifetimeGameTests {
             var server = test.getLevel().getServer();
             var source = server.createCommandSourceStack().withSource(this).withLevel(test.getLevel());
             server.getCommands().performPrefixedCommand(source, command);
-            return String.join("\n", messages);
+            return String.join("\n", messages.stream().map(Component::getString).toList());
+        }
+
+        private boolean hasColor(String phrase, int rgb) {
+            return messages.stream().anyMatch(message -> message.visit((style, text) ->
+                    text.contains(phrase) && style.getColor() != null && style.getColor().getValue() == rgb
+                            ? Optional.of(true) : Optional.empty(), Style.EMPTY).orElse(false));
         }
 
         @Override
         public void sendSystemMessage(Component message) {
-            messages.add(message.getString());
+            messages.add(message);
         }
 
         @Override

@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.At;
 abstract class PlayerInventoryShulkerBoxMixin {
     @ModifyExpressionValue(method = "placeItemBackInInventory(Lnet/minecraft/world/item/ItemStack;Z)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getMaxStackSize()I"))
-    private int neoforgeCarpet$spaceForReturnedBoxes(int original, ItemStack stack) {
-        return ContainerStackLimits.forShulkerBoxes(this, stack, original);
+    private int neoforgeCarpet$spaceForReturningStack(int original, ItemStack stack) {
+        return ContainerStackLimits.forContainer((Inventory) (Object) this, stack, original);
     }
 
     @ModifyExpressionValue(method = "hasRemainingSpaceForItem",

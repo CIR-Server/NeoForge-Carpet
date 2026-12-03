@@ -2,17 +2,22 @@ package neoforge_carpet.player;
 
 import neoforge_carpet.NeoForgeCarpet;
 import neoforge_carpet.i18n.CarpetLanguage;
+import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +37,9 @@ public final class BotInventoryMenu extends AbstractContainerMenu {
     }
 
     static boolean openOnInteract(ServerPlayer viewer, CarpetPlayer bot) {
+        if (viewer.isShiftKeyDown() && allowsEnderChest(viewer)) {
+            return openEnderChest(viewer, bot);
+        }
         if (viewer.containerMenu instanceof BotInventoryMenu current && current.bot == bot && current.stillValid(viewer)) {
             return true;
         }
@@ -75,6 +83,38 @@ public final class BotInventoryMenu extends AbstractContainerMenu {
     }
 
     private static boolean canOpen(ServerPlayer viewer, CarpetPlayer bot) {
+        return CarpetSettings.openFakePlayerInventory.value() && canAccess(viewer, bot);
+    }
+
+    private static boolean allowsEnderChest(ServerPlayer viewer) {
+        return switch (CarpetSettings.openFakePlayerEnderChest.value()) {
+            case "true" -> true;
+            case "ender_chest" -> viewer.getMainHandItem().is(Items.ENDER_CHEST)
+                    || viewer.getOffhandItem().is(Items.ENDER_CHEST);
+            default -> false;
+        };
+    }
+
+    private static boolean openEnderChest(ServerPlayer viewer, CarpetPlayer bot) {
+        if (!canAccess(viewer, bot)) {
+            return false;
+        }
+        if (viewer.containerMenu instanceof ChestMenu current && current.getContainer() == bot.getEnderChestInventory()
+                && current.stillValid(viewer)) {
+            return true;
+        }
+        Component title = CarpetLanguage.forPlayer(viewer).text("player.ender_chest_title", bot.getScoreboardName());
+        return viewer.openMenu(new SimpleMenuProvider((id, inventory, player) ->
+                new ChestMenu(MenuType.GENERIC_9x3, id, inventory, bot.getEnderChestInventory(), 3) {
+                    @Override
+                    public boolean stillValid(Player player) {
+                        return player == viewer && canAccess(viewer, bot) && allowsEnderChest(viewer)
+                                && super.stillValid(player);
+                    }
+                }, title)).isPresent();
+    }
+
+    private static boolean canAccess(ServerPlayer viewer, CarpetPlayer bot) {
         return !(viewer instanceof CarpetPlayer) && !viewer.isSpectator()
                 && bot.isAlive() && !bot.isRemoved()
                 && viewer.server.getPlayerList().getPlayer(bot.getUUID()) == bot

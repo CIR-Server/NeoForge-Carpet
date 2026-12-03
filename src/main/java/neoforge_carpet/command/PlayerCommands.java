@@ -8,6 +8,7 @@ import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.player.ServerPlayerInterface;
 import neoforge_carpet.player.CarpetPlayer;
 import neoforge_carpet.player.BotInventoryMenu;
+import neoforge_carpet.settings.CarpetSettings;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
@@ -39,6 +40,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import static net.minecraft.commands.Commands.argument;
@@ -62,6 +64,8 @@ public final class PlayerCommands
                         .then(makeDropCommand("drop", false))
                         .then(makeActionCommand("dropStack", ActionType.DROP_STACK))
                         .then(makeDropCommand("dropStack", true))
+                        .then(makeActionCommand("dropstack", ActionType.DROP_STACK))
+                        .then(makeDropCommand("dropstack", true))
                         .then(makeActionCommand("swapHands", ActionType.SWAP_HANDS))
                         .then(literal("hotbar")
                                 .then(argument("slot", IntegerArgumentType.integer(1, 9))
@@ -125,6 +129,7 @@ public final class PlayerCommands
                 .executes(manipulation(ap -> ap.start(type, Action.once())))
                 .then(literal("once").executes(manipulation(ap -> ap.start(type, Action.once()))))
                 .then(literal("continuous").executes(manipulation(ap -> ap.start(type, Action.continuous()))))
+                .then(literal("continue").executes(manipulation(ap -> ap.start(type, Action.continuous()))))
                 .then(literal("stop").executes(manipulation(ap -> ap.start(type, null))))
                 .then(literal("interval").then(argument("ticks", IntegerArgumentType.integer(1))
                         .executes(c -> manipulate(c, ap -> ap.start(type, Action.interval(IntegerArgumentType.getInteger(c, "ticks")))))));
@@ -192,8 +197,9 @@ public final class PlayerCommands
     {
         CarpetPlayer bot = requireFake(context);
         if (bot == null) return 0;
-        int opened = BotInventoryMenu.open(context.getSource().getPlayerOrException(), bot);
-        return opened == 0 && bot.hasProtectedInventory() ? fail(context.getSource(), "protected_inventory") : opened;
+        if (bot.hasProtectedInventory()) return fail(context.getSource(), "protected_inventory");
+        if (!CarpetSettings.openFakePlayerInventory.value()) return fail(context.getSource(), "inventory_disabled");
+        return BotInventoryMenu.open(context.getSource().getPlayerOrException(), bot);
     }
 
     private static GameProfile spawnProfile(CommandSourceStack source, String name)
@@ -232,6 +238,20 @@ public final class PlayerCommands
             }
         }
         return profile;
+    }
+
+    public static CarpetPlayer restoreBot(CommandSourceStack source, String name, UUID savedId, ServerLevel level,
+                                          Vec3 position, float yaw, float pitch, GameType mode, boolean flying) {
+        if (name.isEmpty() || name.length() > maxNameLength(source.getServer())
+                || !Level.isInSpawnableBounds(BlockPos.containing(position))) {
+            return null;
+        }
+        GameProfile profile = spawnProfile(source, name);
+        if (profile == null || !savedId.equals(profile.getId())
+                || CarpetPlayer.isWhitelistedProfile(source.getServer().getPlayerList(), profile)) {
+            return null;
+        }
+        return CarpetPlayer.restore(level, profile, position, yaw, pitch, mode, flying);
     }
 
     private static int kill(CommandContext<CommandSourceStack> context)
@@ -301,10 +321,24 @@ public final class PlayerCommands
             // Force override flying to false for survival-like players, or they will fly too
             flying = false;
         }
-        String playerName = StringArgumentType.getString(context, "player");
+        String playerName = withNameAffixes(StringArgumentType.getString(context, "player"));
         CarpetPlayer bot = spawn(source, playerName, level, pos, facing.y, facing.x, mode, flying);
         return bot == null ? 0 : CarpetCommands.reply(source,
                 CarpetLanguage.forSource(source).text("player.spawned", bot.getScoreboardName()));
+    }
+
+    private static String withNameAffixes(String name) {
+        String prefix = CarpetSettings.fakePlayerNamePrefix.value();
+        if (!prefix.equals(CarpetSettings.NO_PLAYER_NAME_AFFIX)
+                && !name.regionMatches(true, 0, prefix, 0, prefix.length())) {
+            name = prefix + name;
+        }
+        String suffix = CarpetSettings.fakePlayerNameSuffix.value();
+        if (!suffix.equals(CarpetSettings.NO_PLAYER_NAME_AFFIX)
+                && !name.regionMatches(true, name.length() - suffix.length(), suffix, 0, suffix.length())) {
+            name += suffix;
+        }
+        return name;
     }
 
     public static CarpetPlayer spawn(CommandSourceStack source, String name, ServerLevel level, Vec3 pos,

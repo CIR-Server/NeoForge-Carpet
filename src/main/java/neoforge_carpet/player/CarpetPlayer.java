@@ -3,6 +3,7 @@ package neoforge_carpet.player;
 import com.mojang.authlib.GameProfile;
 import com.mojang.datafixers.util.Pair;
 import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -27,8 +28,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BaseCommandBlock;
@@ -41,6 +42,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 
 import java.nio.file.Files;
@@ -56,7 +58,8 @@ public final class CarpetPlayer extends ServerPlayer {
     private final boolean whitelistedAtCreation;
     private boolean loadedPlayerData = true;
     private boolean disconnectScheduled;
-    private boolean refill;
+    private Boolean refillOverride;
+    private FishingCycle autoFishing;
     private boolean shadow;
 
     private CarpetPlayer(ServerLevel level, GameProfile profile, ClientInformation client) {
@@ -66,8 +69,19 @@ public final class CarpetPlayer extends ServerPlayer {
 
     public static CarpetPlayer spawn(ServerLevel level, GameProfile profile, Vec3 position, float yaw, float pitch,
                                      GameType gameMode, boolean flying) {
+        return place(level, profile, position, yaw, pitch, gameMode, flying, NeoForgeCarpet.fakePlayerClearInventory());
+    }
+
+    public static CarpetPlayer restore(ServerLevel level, GameProfile profile, Vec3 position, float yaw, float pitch,
+                                       GameType gameMode, boolean flying) {
+        String clearMode = NeoForgeCarpet.fakePlayerClearInventory().equals("false")
+                ? "false" : NeoForgeCarpet.DEFAULT_FAKE_PLAYER_CLEAR_INVENTORY;
+        return place(level, profile, position, yaw, pitch, gameMode, flying, clearMode);
+    }
+
+    private static CarpetPlayer place(ServerLevel level, GameProfile profile, Vec3 position, float yaw, float pitch,
+                                      GameType gameMode, boolean flying, String clearMode) {
         CarpetPlayer fake = new CarpetPlayer(level, profile, ClientInformation.createDefault());
-        String clearMode = NeoForgeCarpet.fakePlayerClearInventory();
         boolean missingPlayerData = !fake.whitelistedAtCreation
                 && clearMode.equals(NeoForgeCarpet.DEFAULT_FAKE_PLAYER_CLEAR_INVENTORY) && fake.hasNoPlayerDataFiles();
         fake.startPosition = () -> fake.moveTo(position.x, position.y, position.z, yaw, pitch);
@@ -81,6 +95,7 @@ public final class CarpetPlayer extends ServerPlayer {
         if ((clearMode.equals("true") || missingPlayerData && !fake.loadedPlayerData) && !fake.hasProtectedInventory()) {
             fake.clearSpawnInventory();
         }
+        fake.resetSpawnMotion();
         fake.broadcastPosition();
         return fake;
     }
@@ -98,6 +113,14 @@ public final class CarpetPlayer extends ServerPlayer {
             // A viewer can receive equipment in the spawn packet before the first entity tick.
             // The normal equipment diff can then see empty to empty and never clear the model.
             serverLevel().getChunkSource().broadcast(this, new ClientboundSetEquipmentPacket(getId(), removedEquipment));
+        }
+    }
+
+    private void resetSpawnMotion() {
+        if (CarpetSettings.fakePlayerSpawnNoKnockback.value()) {
+            setDeltaMovement(Vec3.ZERO);
+            clearFire();
+            resetFallDistance();
         }
     }
 
@@ -146,6 +169,7 @@ public final class CarpetPlayer extends ServerPlayer {
         shadow.setSprinting(sprinting);
         shadow.entityData.set(DATA_PLAYER_MODE_CUSTOMISATION, player.getEntityData().get(DATA_PLAYER_MODE_CUSTOMISATION));
         shadow.getAbilities().flying = player.getAbilities().flying;
+        shadow.resetSpawnMotion();
         shadow.broadcastPosition();
         server.getPlayerList().broadcastAll(new ClientboundPlayerInfoUpdatePacket(
                 ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER, shadow));
@@ -160,6 +184,10 @@ public final class CarpetPlayer extends ServerPlayer {
 
     public boolean isShadow() {
         return shadow;
+    }
+
+    boolean canBeSaved() {
+        return !disconnectScheduled && isAlive() && !isRemoved() && !shadow && !hasProtectedInventory();
     }
 
     private void join(boolean transferred) {
@@ -203,31 +231,74 @@ public final class CarpetPlayer extends ServerPlayer {
     }
 
     public boolean refillEnabled() {
-        return refill;
+        return refillOverride == null ? CarpetSettings.fakePlayerAutoReplenishment.value() : refillOverride;
     }
 
     public void setRefillEnabled(boolean enabled) {
-        refill = enabled;
+        refillOverride = enabled;
+    }
+
+    Boolean refillOverride() {
+        return refillOverride;
     }
 
     ItemStack refillTemplate(InteractionHand hand) {
         ItemStack held = getItemInHand(hand);
-        return refill && !held.isEmpty() ? held.copyWithCount(1) : ItemStack.EMPTY;
+        if (!refillEnabled() || held.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        if (CarpetSettings.fakePlayerAutoReplenishment.value() && held.getCount() <= held.getMaxStackSize() / 8) {
+            BotRestock.replenish(this, hand, held, held.getMaxStackSize() / 2);
+        }
+        return held.copyWithCount(1);
     }
 
     void refillHand(InteractionHand hand, ItemStack used) {
-        if (used.isEmpty() || !getItemInHand(hand).isEmpty()) {
+        if (!used.isEmpty() && getItemInHand(hand).isEmpty()) {
+            BotRestock.replenish(this, hand, used, Integer.MAX_VALUE);
+        }
+    }
+
+    public void onFishingBite(FishingHook hook) {
+        if (!CarpetSettings.fakePlayerAutoFish.value() || fishing != hook || autoFishing != null) {
             return;
         }
-        Inventory inventory = getInventory();
-        for (int i = 0; i < inventory.items.size(); i++) {
-            ItemStack stack = inventory.items.get(i);
-            if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(used, stack)) {
-                setItemInHand(hand, inventory.removeItemNoUpdate(i));
-                inventory.setChanged();
+        for (InteractionHand hand : InteractionHand.values()) {
+            ItemStack rod = getItemInHand(hand);
+            if (rod.canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
+                autoFishing = new FishingCycle(hook, hand, rod, level().getGameTime() + 5);
                 return;
             }
         }
+    }
+
+    void cancelAutoFishing() {
+        autoFishing = null;
+    }
+
+    private void advanceFishing() {
+        FishingCycle cycle = autoFishing;
+        if (cycle == null) {
+            return;
+        }
+        if (!CarpetSettings.fakePlayerAutoFish.value() || !isAlive() || isSpectator()
+                || fishing != cycle.hook || getItemInHand(cycle.hand) != cycle.rod || cycle.rod.isEmpty()) {
+            cancelAutoFishing();
+            return;
+        }
+        if (level().getGameTime() < cycle.useAt) {
+            return;
+        }
+        cancelAutoFishing();
+        BotRestock.replaceWornTools(this);
+        ItemStack rod = getItemInHand(cycle.hand);
+        gameMode.useItem(this, serverLevel(), rod, cycle.hand);
+        if (cycle.hook != null && fishing == null && getItemInHand(cycle.hand) == rod && !rod.isEmpty()) {
+            autoFishing = new FishingCycle(null, cycle.hand, rod, level().getGameTime() + 10);
+        }
+    }
+
+    private record FishingCycle(FishingHook hook, InteractionHand hand, ItemStack rod, long useAt) {
     }
 
     @Override
@@ -252,6 +323,7 @@ public final class CarpetPlayer extends ServerPlayer {
             SablePlayerTracking.resume(this, tracking);
         }
         doTick();
+        advanceFishing();
         SablePlayerTracking.update(this);
     }
 

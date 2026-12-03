@@ -1,5 +1,27 @@
 # Changelog / 更新日志
 
+## 0.2.2alpha (2026-12-04)
+
+**Early alpha for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your world save before upgrading. Network protocol `0.2.1` remains compatible with 0.2.1alpha.
+
+**适用于 Minecraft 1.21.1 和 NeoForge 21.1.267+ 的早期测试版。** 升级前请备份存档。网络协议为 `0.2.1`，可与 0.2.1alpha 联机。
+
+### English
+
+- Fixed creative inventory sync and whole-stack drops for compressed eggs, ender pearls and empty buckets. An empty Create depot accepts all 64 with the matching rule enabled.
+- Added colored Lifetime causes and distinct explosion, cactus, lava, fire, void, cleanup and Create chute removal reports.
+- Added Lifetime selector filters, mob-cap filtering, CSV event recording and the `/log lifetime` Tab footer.
+- Added SiliconeDolls-style fake player naming, inventory controls, automation, residency and `/bot` groups. Existing fake player and Create behavior is covered by regression tests.
+- Ported `/draw` including spheres, balls, diamonds, pyramids, cones, cylinders, cuboids and replacement filters.
+
+### 中文
+
+- 修复鸡蛋、末影珍珠和空桶压缩堆叠在创造栏的同步和整堆抛出。开启对应规则后，Create 空置物台可收取全部 64 个。
+- Lifetime 为生成和移除原因着色，并单列爆炸、仙人掌、岩浆、火焰、虚空、指令清除和 Create 溜槽收取。
+- 增加 Lifetime 的实体选择器、刷怪上限筛选、CSV 事件记录和 `/log lifetime` Tab 显示。
+- 增加 SiliconeDolls 风格的假人命名、背包权限、自动化、驻留和 `/bot` 分组，回归验证现有假人和 Create 联动功能。
+- 移植 `/draw`，支持空心球、实心球、菱形、棱锥、圆锥、圆柱、长方体及替换筛选。
+
 ## 0.2.1alpha (2026-12-03)
 
 **Early alpha for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your world save before upgrading.

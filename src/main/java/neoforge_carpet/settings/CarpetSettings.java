@@ -28,6 +28,8 @@ public final class CarpetSettings {
     private static final List<String> OPTIMIZATION = List.of("optimization");
     private static final List<String> CLIENT = List.of("client");
     private static final List<String> SCARPET = List.of("scarpet");
+    private static final List<String> BOT = List.of("command", "bot");
+    public static final String NO_PLAYER_NAME_AFFIX = "#none";
 
     // Existing NeoForge Carpet rules. Key names are unchanged so stored configs survive.
     public static final Setting<Boolean> hopperCounters =
@@ -38,6 +40,8 @@ public final class CarpetSettings {
                     "rules.explosion_no_block_damage", false);
     public static final Setting<String> commandPlayer =
             Setting.permission("commandPlayer", COMMAND, "rules.command_player_description", "ops");
+    public static final Setting<String> commandBot =
+            Setting.permission("commandBot", BOT, "rules.command_bot_description", "ops");
     public static final Setting<String> commandDistance =
             Setting.permission("commandDistance", COMMAND, "rules.command_distance_description", "true");
     public static final Setting<String> commandScript =
@@ -55,6 +59,32 @@ public final class CarpetSettings {
     public static final Setting<String> fakePlayerClearInventory =
             Setting.text("fakePlayerClearInventory", COMMAND, "rules.fake_inventory_clear_description",
                     "firstSpawn", true, "false", "firstSpawn", "true");
+    public static final Setting<String> fakePlayerNamePrefix =
+            Setting.text("fakePlayerNamePrefix", BOT, "rules.fake_name_prefix_description",
+                    NO_PLAYER_NAME_AFFIX, CarpetSettings::parsePlayerNameAffix, NO_PLAYER_NAME_AFFIX, "bot_");
+    public static final Setting<String> fakePlayerNameSuffix =
+            Setting.text("fakePlayerNameSuffix", BOT, "rules.fake_name_suffix_description",
+                    NO_PLAYER_NAME_AFFIX, CarpetSettings::parsePlayerNameAffix, NO_PLAYER_NAME_AFFIX, "_fake");
+    public static final Setting<Boolean> openFakePlayerInventory =
+            Setting.bool("openFakePlayerInventory", BOT, "rules.open_fake_inventory_description", true);
+    public static final Setting<String> openFakePlayerEnderChest =
+            Setting.text("openFakePlayerEnderChest", BOT, "rules.open_fake_ender_chest_description",
+                    "false", true, "false", "true", "ender_chest");
+    public static final Setting<Boolean> fakePlayerResident =
+            Setting.bool("fakePlayerResident", BOT, "rules.fake_resident_description", false);
+    public static final Setting<Boolean> fakePlayerReloadAction =
+            Setting.bool("fakePlayerReloadAction", BOT, "rules.fake_reload_action_description", false);
+    public static final Setting<Boolean> fakePlayerAutoReplenishment =
+            Setting.bool("fakePlayerAutoReplenishment", BOT, "rules.fake_auto_replenishment_description", false);
+    public static final Setting<Boolean> fakePlayerAutoReplenishmentFromShulkerBox =
+            Setting.bool("fakePlayerAutoReplenishmentFromShulkerBox", BOT,
+                    "rules.fake_shulker_replenishment_description", false);
+    public static final Setting<Boolean> fakePlayerAutoFish =
+            Setting.bool("fakePlayerAutoFish", BOT, "rules.fake_auto_fish_description", false);
+    public static final Setting<Boolean> fakePlayerAutoReplaceTool =
+            Setting.bool("fakePlayerAutoReplaceTool", BOT, "rules.fake_auto_replace_tool_description", false);
+    public static final Setting<Boolean> fakePlayerSpawnNoKnockback =
+            Setting.bool("fakePlayerSpawnNoKnockback", BOT, "rules.fake_spawn_no_knockback_description", false);
 
     public static final Setting<String> stackableShulkerBoxes =
             Setting.text("stackableShulkerBoxes", List.of("survival", "feature"), "rules.stackable_shulker_boxes",
@@ -83,6 +113,8 @@ public final class CarpetSettings {
             Setting.permission("commandLog", COMMAND, "rules.command_log_description", "true");
     public static final Setting<String> commandLifeTime =
             Setting.permission("commandLifeTime", COMMAND, "rules.command_lifetime", "ops");
+    public static final Setting<Boolean> lifeTimeTrackerConsidersMobcap =
+            Setting.bool("lifeTimeTrackerConsidersMobcap", COMMAND, "rules.lifetime_considers_mobcap", false);
     public static final Setting<String> commandProfile =
             Setting.permission("commandProfile", COMMAND, "rules.command_profile_description", "true");
     public static final Setting<String> commandInfo =
@@ -90,7 +122,7 @@ public final class CarpetSettings {
     public static final Setting<String> commandPerimeterInfo =
             Setting.permission("commandPerimeterInfo", COMMAND, "rules.command_perimeter_info_description", "true");
     public static final Setting<String> commandDraw =
-            Setting.permission("commandDraw", COMMAND, "rules.command_draw_description", "true");
+            Setting.permission("commandDraw", COMMAND, "rules.command_draw_description", "ops");
     public static final Setting<String> commandTrackAI =
             Setting.permission("commandTrackAI", COMMAND, "rules.command_track_ai_description", "ops");
     public static final Setting<Integer> perfPermissionLevel =
@@ -243,6 +275,14 @@ public final class CarpetSettings {
     private static final List<String> RULE_CATEGORIES;
     private static boolean locked;
     private static ModConfigSpec.BooleanValue lockedEntry;
+
+    private static String parsePlayerNameAffix(String raw) {
+        String value = raw.strip();
+        if (value.equals(NO_PLAYER_NAME_AFFIX) || value.matches("[A-Za-z0-9_]{1,16}")) {
+            return value;
+        }
+        throw new IllegalArgumentException("use #none or 1–16 letters, digits or underscores");
+    }
 
     static {
         Map<String, Setting<?>> byName = new LinkedHashMap<>();
