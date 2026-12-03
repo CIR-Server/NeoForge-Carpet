@@ -889,7 +889,8 @@ public final class PlayerGameTests {
         var level = test.getLevel();
         BlockPos origin = test.absolutePos(new BlockPos(3, 2, 3));
         ChunkPos chunk = new ChunkPos(origin);
-        BlockPos anchor = new BlockPos(chunk.getMinBlockX() + 4, origin.getY(), chunk.getMinBlockZ() + 10);
+        // Keep the seat's line of sight above this and neighboring GameTest structures.
+        BlockPos anchor = new BlockPos(chunk.getMinBlockX() + 4, origin.getY() + 16, chunk.getMinBlockZ() + 10);
         int ticketKey = anchor.hashCode();
         var chunks = level.getChunkSource();
         // The route crosses into the next chunk. Let the entity manager activate both before moving the train.
