@@ -6,6 +6,7 @@ import neoforge_carpet.NeoForgeCarpet;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.ServerMetrics;
+import neoforge_carpet.metrics.lifetime.LifetimeCommands;
 import neoforge_carpet.player.CarpetPlayer;
 import neoforge_carpet.script.ScriptCommand;
 import neoforge_carpet.script.external.Carpet;
@@ -35,7 +36,7 @@ import static net.minecraft.commands.Commands.literal;
 public final class CarpetCommands {
     private static final Set<String> REFRESHES_COMMANDS = Set.of(
             "commandSpawn", "commandLog", "commandProfile", "commandInfo", "commandPerimeterInfo",
-            "commandDraw", "commandTrackAI");
+            "commandDraw", "commandTrackAI", "commandLifeTime");
     private static final List<String> TOGGLE_VALUES = List.of("true", "false");
 
     private CarpetCommands() {
@@ -89,6 +90,7 @@ public final class CarpetCommands {
         dispatcher.register(carpet);
         dispatcher.register(counter().requires(source -> CarpetSettings.hopperCounters.value()));
         LogCommands.register(dispatcher);
+        LifetimeCommands.register(dispatcher);
         LanguageCommands.register(dispatcher);
         PlayerCommands.register(dispatcher);
         new DistanceCommands().register(dispatcher);

@@ -26,6 +26,10 @@ public final class ClientRuleCache {
         VALUES.clear();
     }
 
+    public static String text(String name, String fallback) {
+        return VALUES.getOrDefault(name, fallback);
+    }
+
     public static boolean bool(String name, boolean fallback) {
         String value = VALUES.get(name);
         return value == null ? fallback : Boolean.parseBoolean(value);

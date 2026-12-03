@@ -96,29 +96,29 @@ public class BotInventoryScreen extends ContainerScreen {
     }
 
     private void addActionButtons() {
-        interaction = choice(7, 0, 56, "Interaction", value -> resetRun(0), "Attack", "Use");
-        EditBox ticks = input(0, "ticks", "Interval from 1 to 32767 ticks", 5);
+        interaction = choice(7, 0, 56, "interaction", value -> resetRun(0), "attack", "use");
+        EditBox ticks = input(0, "ticks", "interval_hint", 5);
         ticks.setFilter(value -> value.matches("[0-9]*"));
-        CycleButton<String> cadence = choice(MODE_X, 0, 71, "Cadence", value -> {
-            showInput(ticks, value.equals("Interval"));
+        CycleButton<String> cadence = choice(MODE_X, 0, 71, "cadence", value -> {
+            showInput(ticks, value.equals("interval"));
             resetRun(0);
-        }, "Once", "Continuous", "Interval");
+        }, "once", "continuous", "interval");
         runButton(0, () -> applyInteraction(cadence.getValue(), ticks));
-        applyButton(1, "Stop", button -> {
+        applyButton(1, "stop", button -> {
             if (sendAction(isAttack() ? ATTACK_STOP : USE_STOP, 0, 0)) {
                 resetRun(0);
             }
         });
 
-        CycleButton<String> movement = choice(MODE_X, 2, 71, "Movement", value -> resetRun(2),
-                "Forward", "Backward", "Left", "Right");
+        CycleButton<String> movement = choice(MODE_X, 2, 71, "movement", value -> resetRun(2),
+                "forward", "backward", "left", "right");
         runButton(2, () -> sendAction(switch (movement.getValue()) {
-            case "Forward" -> MOVE_FORWARD;
-            case "Backward" -> MOVE_BACKWARD;
-            case "Left" -> MOVE_LEFT;
+            case "forward" -> MOVE_FORWARD;
+            case "backward" -> MOVE_BACKWARD;
+            case "left" -> MOVE_LEFT;
             default -> MOVE_RIGHT;
         }, 0, 0));
-        applyButton(3, "Stop", button -> {
+        applyButton(3, "stop", button -> {
             if (sendAction(MOVE_STOP, 0, 0)) {
                 resetRun(2);
             }
@@ -126,17 +126,17 @@ public class BotInventoryScreen extends ContainerScreen {
 
         addAxisControls(4, true);
         addAxisControls(5, false);
-        CycleButton<String> sneak = choice(MODE_X, 6, 71, "Sneak", value -> resetRun(6), "Yes", "No");
-        runButton(6, () -> sendAction(sneak.getValue().equals("Yes") ? SNEAK_ON : SNEAK_OFF, 0, 0));
-        applyButton(7, "Toggle", button -> sendAction(REFILL, 0, 0));
+        CycleButton<String> sneak = choice(MODE_X, 6, 71, "sneak", value -> resetRun(6), "yes", "no");
+        runButton(6, () -> sendAction(sneak.getValue().equals("yes") ? SNEAK_ON : SNEAK_OFF, 0, 0));
+        applyButton(7, "toggle", button -> sendAction(REFILL, 0, 0));
     }
 
     private boolean isAttack() {
-        return interaction.getValue().equals("Attack");
+        return interaction.getValue().equals("attack");
     }
 
     private boolean applyInteraction(String mode, EditBox input) {
-        if (mode.equals("Interval")) {
+        if (mode.equals("interval")) {
             try {
                 int ticks = Integer.parseInt(input.getValue());
                 if (ticks >= 1 && ticks <= MAX_INTERVAL) {
@@ -144,36 +144,36 @@ public class BotInventoryScreen extends ContainerScreen {
                 }
             } catch (NumberFormatException ignored) {
             }
-            inputError = Component.literal("Enter 1–32767 ticks.");
+            inputError = actionText("invalid_interval");
             return false;
         }
-        BotInventoryAction action = mode.equals("Once")
+        BotInventoryAction action = mode.equals("once")
                 ? (isAttack() ? ATTACK_ONCE : USE_ONCE)
                 : (isAttack() ? ATTACK_CONTINUOUS : USE_CONTINUOUS);
         return sendAction(action, 0, 0);
     }
 
     private void addAxisControls(int row, boolean yaw) {
-        EditBox angle = input(row, "°", yaw ? "Yaw in degrees" : "Pitch from -90° to 90°", 12);
+        EditBox angle = input(row, "degrees", yaw ? "yaw_hint" : "pitch_hint", 12);
         angle.setFilter(value -> value.matches("[-+]?[0-9]*(\\.[0-9]*)?"));
-        String[] options = yaw ? new String[]{"East", "South", "West", "North", "Angle"}
-                : new String[]{"Up", "Down", "Forward", "Angle"};
-        CycleButton<String> axis = choice(MODE_X, row, 71, yaw ? "Yaw" : "Pitch", value -> {
-            showInput(angle, value.equals("Angle"));
+        String[] options = yaw ? new String[]{"east", "south", "west", "north", "angle"}
+                : new String[]{"up", "down", "forward", "angle"};
+        CycleButton<String> axis = choice(MODE_X, row, 71, yaw ? "yaw" : "pitch", value -> {
+            showInput(angle, value.equals("angle"));
             resetRun(row);
         }, options);
         runButton(row, () -> {
             String value = axis.getValue();
-            if (value.equals("Angle")) {
+            if (value.equals("angle")) {
                 return applyAngle(yaw, angle);
             }
             return sendAction(switch (value) {
-                case "East" -> YAW_EAST;
-                case "South" -> YAW_SOUTH;
-                case "West" -> YAW_WEST;
-                case "North" -> YAW_NORTH;
-                case "Up" -> PITCH_UP;
-                case "Down" -> PITCH_DOWN;
+                case "east" -> YAW_EAST;
+                case "south" -> YAW_SOUTH;
+                case "west" -> YAW_WEST;
+                case "north" -> YAW_NORTH;
+                case "up" -> PITCH_UP;
+                case "down" -> PITCH_DOWN;
                 default -> PITCH_FORWARD;
             }, 0, 0);
         });
@@ -187,22 +187,23 @@ public class BotInventoryScreen extends ContainerScreen {
             }
         } catch (NumberFormatException ignored) {
         }
-        inputError = Component.literal(yaw ? "Enter an angle in degrees." : "Enter a pitch from -90° to 90°.");
+        inputError = actionText(yaw ? "invalid_yaw" : "invalid_pitch");
         return false;
     }
 
     private CycleButton<String> choice(int x, int row, int width, String label, Consumer<String> change,
                                        String... values) {
-        return addRenderableWidget(CycleButton.<String>builder(Component::literal).withValues(values).displayOnlyValue()
-                .create(leftPos + x, topPos + rowY(row), width, 16, Component.literal(label),
+        return addRenderableWidget(CycleButton.<String>builder(this::actionText).withValues(values).displayOnlyValue()
+                .create(leftPos + x, topPos + rowY(row), width, 16, actionText(label),
                         (widget, value) -> change.accept(value)));
     }
 
     private EditBox input(int row, String unit, String explanation, int maxLength) {
-        EditBox input = new EditBox(font, leftPos + INPUT_X, topPos + rowY(row), 47, 16, Component.literal(explanation));
+        Component tip = actionText(explanation);
+        EditBox input = new EditBox(font, leftPos + INPUT_X, topPos + rowY(row), 47, 16, tip);
         input.setMaxLength(maxLength);
-        input.setHint(Component.literal(unit));
-        input.setTooltip(Tooltip.create(Component.literal(explanation)));
+        input.setHint(actionText(unit));
+        input.setTooltip(Tooltip.create(tip));
         previousInput[row] = input.getValue();
         input.setResponder(value -> {
             // The responder can also run when the caret moves.
@@ -228,7 +229,7 @@ public class BotInventoryScreen extends ContainerScreen {
     }
 
     private void runButton(int row, BooleanSupplier apply) {
-        runButtons[row] = applyButton(row, "Run", button -> {
+        runButtons[row] = applyButton(row, "run", button -> {
             if (apply.getAsBoolean()) {
                 button.active = false;
             }
@@ -236,8 +237,9 @@ public class BotInventoryScreen extends ContainerScreen {
     }
 
     private Button applyButton(int row, String label, Button.OnPress apply) {
-        int width = Math.max(31, font.width(label) + 10);
-        return addRenderableWidget(Button.builder(Component.literal(label), apply)
+        Component text = actionText(label);
+        int width = Math.max(31, font.width(text) + 10);
+        return addRenderableWidget(Button.builder(text, apply)
                 .bounds(leftPos + APPLY_X + 31 - width, topPos + rowY(row), width, 16).build());
     }
 
@@ -278,6 +280,10 @@ public class BotInventoryScreen extends ContainerScreen {
 
     private Component label(String key) {
         return language.text("player.ui." + key);
+    }
+
+    private Component actionText(String key) {
+        return label("action." + key);
     }
 
     private void send(int button) {
@@ -348,21 +354,21 @@ public class BotInventoryScreen extends ContainerScreen {
             graphics.drawString(font, actionHelp.get(line), 8, HELP_Y + line * font.lineHeight, TEXT, false);
         }
         int headerY = rowY(0) - 12;
-        graphics.drawString(font, "Action", 8, headerY, ACCENT, false);
-        graphics.drawString(font, "Mode", MODE_X, headerY, ACCENT, false);
-        graphics.drawString(font, "Input", INPUT_X, headerY, ACCENT, false);
-        graphics.drawString(font, interaction.getValue(), 8, rowY(1) + 4, TEXT, false);
-        actionLabel(graphics, "Move", 2);
-        actionLabel(graphics, "Move", 3);
-        actionLabel(graphics, "Look yaw", 4);
-        actionLabel(graphics, "Look pitch", 5);
-        actionLabel(graphics, "Sneak", 6);
-        actionLabel(graphics, "Refill", 7);
+        graphics.drawString(font, actionText("action"), 8, headerY, ACCENT, false);
+        graphics.drawString(font, actionText("mode"), MODE_X, headerY, ACCENT, false);
+        graphics.drawString(font, actionText("input"), INPUT_X, headerY, ACCENT, false);
+        graphics.drawString(font, actionText(interaction.getValue()), 8, rowY(1) + 4, TEXT, false);
+        actionLabel(graphics, "move", 2);
+        actionLabel(graphics, "move", 3);
+        actionLabel(graphics, "look_yaw", 4);
+        actionLabel(graphics, "look_pitch", 5);
+        actionLabel(graphics, "sneak", 6);
+        actionLabel(graphics, "refill", 7);
         graphics.drawString(font, inputError, 8, imageHeight - 12, ERROR, false);
     }
 
     private void actionLabel(GuiGraphics graphics, String label, int row) {
-        graphics.drawString(font, label, 8, rowY(row) + 4, TEXT, false);
+        graphics.drawString(font, actionText(label), 8, rowY(row) + 4, TEXT, false);
     }
 
     @Override

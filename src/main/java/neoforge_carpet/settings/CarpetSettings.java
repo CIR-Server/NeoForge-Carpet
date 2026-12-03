@@ -58,6 +58,9 @@ public final class CarpetSettings {
             Setting.text("fakePlayerClearInventory", COMMAND, "rules.fake_inventory_clear_description",
                     "firstSpawn", true, "false", "firstSpawn", "true");
 
+    public static final Setting<String> stackableShulkerBoxes =
+            Setting.text("stackableShulkerBoxes", List.of("survival", "feature"), "rules.stackable_shulker_boxes",
+                    "false", CarpetSettings::parseShulkerBoxLimit, "false", "true", "16", "64");
     public static final Setting<Boolean> compressedEggs =
             Setting.bool("compressedEggs", FEATURE, "rules.compressed_eggs_description", false);
     public static final Setting<Boolean> compressedPearl =
@@ -72,6 +75,8 @@ public final class CarpetSettings {
             Setting.permission("commandSpawn", COMMAND, "rules.command_spawn_description", "ops");
     public static final Setting<String> commandLog =
             Setting.permission("commandLog", COMMAND, "rules.command_log_description", "true");
+    public static final Setting<String> commandLifeTime =
+            Setting.permission("commandLifeTime", COMMAND, "rules.command_lifetime", "ops");
     public static final Setting<String> commandProfile =
             Setting.permission("commandProfile", COMMAND, "rules.command_profile_description", "true");
     public static final Setting<String> commandInfo =
@@ -245,6 +250,20 @@ public final class CarpetSettings {
     }
 
     private CarpetSettings() {
+    }
+
+    private static String parseShulkerBoxLimit(String input) {
+        String value = input.strip().toLowerCase(Locale.ROOT);
+        if (value.equals("true") || value.equals("false")) {
+            return value;
+        }
+        if (value.matches("[0-9]+")) {
+            int limit = Integer.parseInt(value);
+            if (limit >= 2 && limit <= 64) {
+                return Integer.toString(limit);
+            }
+        }
+        throw new IllegalArgumentException("value must be true, false, or an integer from 2 to 64");
     }
 
     /** Attaches every rule and the lock flag to the server config spec. */

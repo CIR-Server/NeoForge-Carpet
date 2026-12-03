@@ -24,4 +24,8 @@ The server-side contraption ray trace adapts [Create 6.0.10's contraption shape 
 
 The easy and medium rules (TNT priming, shoulder parrots, budding/amethyst piston movement, silverfish drops, pickaxe glass speed, wither skulls, log noise, structure outline, server list text and sample limit, spawning overrides, renewable coral/blackstone/deepslate, fluids, piston/rail/forceload limits, entity collisions, view and simulation distance, placement rotation, creative flight, fog and smooth animations), the rule default/persistence commands, the read-only `/spawn` and `/info` queries, the colored carpet shortcuts, the logger registry with the `packets`, `tnt`, `fallingBlocks` and `projectiles` loggers, and the player/statistics Scarpet event hooks are ported from [Fabric Carpet 1.4.147](https://github.com/gnembon/fabric-carpet/tree/1.4.147) and [Carpet: NeoForged 1.0.8](https://github.com/chililisoup/neoforge-carpet/tree/1.0.8) under the same MIT license. Per-rule upstream references are listed in `docs/UPSTREAM-MAP.md`.
 
+The configuration values for empty shulker boxes follow [Fabric Carpet 1.4.147](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/CarpetSettings.java). This port applies the limit at physical inventory slots.
+
+The [Carpet TIS Addition command documentation](https://github.com/TISUnion/Carpet-TIS-Addition/blob/master/website/docs/commands.md#lifetime) is a behavioral reference for the Lifetime command. The tracker uses NeoForge lifecycle events and separate Create compatibility hooks implemented here.
+
 The circular project logo uses visual references from [Fabric Carpet](https://github.com/gnembon/fabric-carpet) and [NeoForge branding](https://github.com/neoforged/.github).

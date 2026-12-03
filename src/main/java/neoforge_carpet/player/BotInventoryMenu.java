@@ -220,7 +220,7 @@ public final class BotInventoryMenu extends AbstractContainerMenu {
         if (action == null || !action.apply(bot, input.ticks(), input.degrees())) {
             return false;
         }
-        viewer.displayClientMessage(Component.literal(action.feedback(bot)), true);
+        viewer.displayClientMessage(action.feedback(CarpetLanguage.forPlayer(viewer), bot), true);
         return true;
     }
 

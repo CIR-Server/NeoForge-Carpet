@@ -97,6 +97,12 @@ public final class Setting<T> {
                 }, strict, 0, 0, 0, 0);
     }
 
+    public static Setting<String> text(String name, List<String> categories, String description,
+                                       String defaultValue, Function<String, String> parser, String... options) {
+        return new Setting<>(name, categories, description, defaultValue, List.of(options),
+                parser, false, 0, 0, 0, 0);
+    }
+
     public static Setting<String> permission(String name, List<String> categories, String description,
                                              String defaultValue) {
         List<String> allowed = List.of("true", "false", "ops", "0", "1", "2", "3", "4");

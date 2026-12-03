@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.mixin.ConnectionChannelAccessor;
 import neoforge_carpet.player.BotInventoryMenu;
 import neoforge_carpet.player.BotInventoryAction;
@@ -30,6 +31,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ClientInformation;
@@ -148,6 +150,7 @@ public final class PlayerGameTests {
         ViewerConnection connection = new ViewerConnection(viewer);
         viewer.connection = connection;
         viewer.setPos(pos.add(1, 0, 0));
+        CarpetLanguage.setPreference(viewer, CarpetLanguage.byCode("zh_cn"));
         String oldPermission = NeoForgeCarpet.playerCommandPermission();
         try {
             NeoForgeCarpet.setPlayerCommandPermission("false");
@@ -251,6 +254,8 @@ public final class PlayerGameTests {
             actions.clicked(0, 0, ClickType.PICKUP, viewer);
             test.assertTrue(!bot.refillEnabled() && action(actions, viewer, BotInventoryAction.REFILL, 0, 0)
                     && bot.refillEnabled(), "Action button did not run independently of slots");
+            test.assertTrue("自动补货已开启".equals(connection.actionMessage),
+                    "The action response did not use the viewer's language");
             verifyActionForm(test, viewer, bot, actions);
             var whitelist = server.getPlayerList().getWhiteList();
             whitelist.add(new UserWhiteListEntry(bot.getGameProfile()));
@@ -697,6 +702,7 @@ public final class PlayerGameTests {
 
     private static final class ViewerConnection extends ServerGamePacketListenerImpl {
         private ClientboundOpenScreenPacket lastMenu;
+        private String actionMessage;
         private int menuPackets;
         private int closePackets;
 
@@ -726,6 +732,8 @@ public final class PlayerGameTests {
             if (packet instanceof ClientboundOpenScreenPacket open) {
                 lastMenu = open;
                 menuPackets++;
+            } else if (packet instanceof ClientboundSystemChatPacket message && message.overlay()) {
+                actionMessage = message.content().getString();
             } else if (packet instanceof ClientboundContainerClosePacket) {
                 closePackets++;
             }

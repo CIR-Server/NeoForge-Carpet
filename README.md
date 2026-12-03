@@ -9,9 +9,9 @@
 >
 > **0.1.10alpha 是早期测试版。安装或升级前请先备份存档，并在存档副本上测试。**
 
-NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github.com/gnembon/fabric-carpet). It brings most of Carpet's core tools to Minecraft 1.21.1, including diagnostics, hopper counters, fake players and Scarpet. The tables below show what this build provides.
+NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github.com/gnembon/fabric-carpet). It brings most of Carpet's core tools to Minecraft 1.21.1, including diagnostics, hopper counters, fake players and Scarpet. The tables below describe this development branch. The installation link points to the published 0.1.10alpha release.
 
-NeoForge Carpet 是 Fabric Carpet 的非官方 NeoForge 移植版，为 Minecraft 1.21.1 提供大部分核心工具，包括诊断、漏斗计数、假人和 Scarpet。本版已实现和仍在移植的内容见下表。
+NeoForge Carpet 是 Fabric Carpet 的非官方 NeoForge 移植版，为 Minecraft 1.21.1 提供大部分核心工具，包括诊断、漏斗计数、假人和 Scarpet。本开发分支已实现和仍在移植的内容见下表。安装链接指向已公开的 0.1.10alpha 发行版。
 
 [Installation / 安装](#installation--安装) · [Highlights / 新增与增强](#highlights--新增与增强) · [Commands / 指令](#commands--指令) · [Rules / 规则](#rules--规则) · [Work in progress / 正在实现](#work-in-progress--正在实现)
 
@@ -31,7 +31,7 @@ After backing up your save, download `neoforge_carpet-0.1.10alpha.jar` from [the
 
 | Mod or tool / 模组或工具 | Required / 必需性 | Integration / 联动内容 |
 | --- | --- | --- |
-| Create | Optional / 可选 | Fake player interaction with moving contraptions, including train seats. Create 6.0.10 was tested. <br> 假人与动态结构交互，包括列车座椅。已测 6.0.10。 |
+| Create | Optional / 可选 | Fake player interaction with moving contraptions, including train seats. Lifetime recognizes belt intake, funnel intake, and fan destruction in Create 6.0.10. <br> 假人与动态结构交互，包括列车座椅。Lifetime 可区分 Create 6.0.10 的传送带吸收、漏斗收集和风扇加工销毁。 |
 | Create Aeronautics and Sable | Optional / 可选 | Fake player movement on physics structures. The test suite covered standing and moving on a Sable deck. <br> 假人在物理结构上的站立与移动。自动化测试覆盖了 Sable 甲板。 |
 | Inventory Profiles Next (IPN) | Optional / 可选 | Sorting support for the fake player's main inventory. The equipment and action pages stay outside the sorting area. <br> 支持整理假人主背包，装备与动作页独立于整理范围。 |
 | Curios API | Optional / 可选 | The equipment page shows and edits the fake player's Curios slots. Equipping follows Curios slot rules and grants its effects. <br> 装备页可直接穿戴、取下假人的 Curios 饰品，槽位限制与饰品效果由 Curios 处理。 |
@@ -48,9 +48,9 @@ After backing up your save, download `neoforge_carpet-0.1.10alpha.jar` from [the
 
 **本地化刷怪上限与原版样式。** `/log mobcaps` 用两行本地化文案显示彩色数量和上限。`/log carpetLegacyMobcaps` 保留 Carpet 原版的单行布局和配色。两个样式互斥，切换时保留所选维度。`/log tps` 可显示 TPS 和 MSPT，目标为 20 TPS 时按 25、30、40、50 MSPT 从绿色依次切换到黄色、金橙色、红色和品红色。单人游戏订阅后按住 Tab 即可查看页脚。
 
-**Redesigned fake player inventory with Curios.** Right-click a bot or run `/player <name> inventory`. With the mod on the client, the three pages are **Inventory**, **Equipment** and **Actions**. The 36 main slots support sorting. Shift-click moves items between main inventories. Armor, offhand and Curios slots use direct slot interactions. The separate Actions page uses English controls for attack, use, movement, orientation and sneaking.
+**Redesigned fake player inventory with Curios.** Right-click a bot or run `/player <name> inventory`. With the mod on the client, the three pages are **Inventory**, **Equipment** and **Actions**. The 36 main slots support sorting. Shift-click moves items between main inventories. Armor, offhand and Curios slots use direct slot interactions. The Actions page follows the viewer's `/language` choice for controls, validation messages and feedback.
 
-**重做假人背包并支持 Curios。** 右键假人或输入 `/player <名字> inventory`。客户端安装后提供**背包、装备、动作**三页。主背包的 36 格可排序，Shift 快速转移仅经过双方主背包。盔甲、副手和 Curios 使用可直接操作的装备槽。独立的动作页沿用英文控件，可设置攻击、使用、移动、朝向和潜行。
+**重做假人背包并支持 Curios。** 右键假人或输入 `/player <名字> inventory`。客户端安装后提供**背包、装备、动作**三页。主背包的 36 格可排序，Shift 快速转移仅经过双方主背包。盔甲、副手和 Curios 使用可直接操作的装备槽。独立的动作页按照查看者的 `/language` 选择显示按钮、输入提示和动作结果。
 
 **String farm restoration, enabled by default.** `tripwireDupeReintroduced` restores shears disarming and supports the common two-hook, two-string water design. Water supplied through waterlogged trapdoors can produce string continuously, stop and resume. Set the rule to `false` to restore NeoForge's behavior. [NeoForge tripwire patch](https://raw.githubusercontent.com/neoforged/NeoForge/1.21.1/patches/net/minecraft/world/level/block/TripWireHookBlock.java.patch)
 
@@ -59,6 +59,10 @@ After backing up your save, download `neoforge_carpet-0.1.10alpha.jar` from [the
 **Expanded piston and stacking rules.** `movableAmethyst` covers vanilla budding amethyst and matching modded budding blocks without a block entity. The three compression rules can raise ordinary slot limits to 64 for eggs, ender pearls and empty buckets. Filled buckets and AE2 digital storage keep their original limits.
 
 **扩展母岩推动与物品堆叠。** `movableAmethyst` 覆盖原版紫水晶母岩，以及名称匹配且没有方块实体的模组母岩。三个压缩规则可把普通容器槽中的鸡蛋、末影珍珠及空桶上限提高到 64。装满的桶和 AE2 数字存储沿用原上限。
+
+**Empty shulker boxes in physical inventories.** Set `/carpet stackableShulkerBoxes true` for 64 boxes per slot or supply a limit from 2 to 64. The rule defaults to `false`. Filled boxes, boxes with pending loot, and AE2 network storage keep their limits. The rule does not make ground item entities merge.
+
+**普通物品槽的空潜影盒堆叠。** 使用 `/carpet stackableShulkerBoxes true` 可叠 64 个，也可指定 2–64 的上限。默认 `false`。装有物品或待生成战利品的盒子，以及 AE2 网络存储沿用原上限。规则不会让地面实体自动合并。
 
 **Server-side localization.** `/language` supports English, Simplified Chinese and Traditional Chinese. `auto` follows the client's language. The server can send translated text to clients through the vanilla chat and Tab protocols.
 
@@ -87,7 +91,19 @@ Square brackets mark optional arguments. `/carpet <rule>` displays a rule and `/
 | `/log counter` | Tab 漏斗计数 | One color or a comma-separated list / 单色或逗号分隔色名 | Shows selected totals and hourly rates. The default color is `white`. <br> 显示指定颜色的计数和每小时速率，默认白色。 |
 | `/log packets` | Tab 数据包计数 | Toggle / 开关 | Shows server packet receive and send counts. <br> 显示服务端收发包计数。 |
 | `/log tnt`, `fallingBlocks`, `projectiles` | TNT、下落方块与投射物日志 | `brief`, `full` | Prints the selected event details in chat. <br> 在聊天栏输出所选事件的简要或完整记录。 |
+| `/lifetime` | 实体寿命追踪 | `tracking start`, `tracking stop`, `tracking restart`, `realtime` | Starts a manual session or shows a summary for the current dimension. <br> 手动启停会话，或查看当前维度的统计。 |
+| `/lifetime <entity_type>` | 指定实体追踪详情 | `life_time`, `spawning`, `removal`, optional `realtime` / 可选 | Reports lifetime in ticks and per-hour entry rates. <br> 按游戏刻显示寿命，按小时显示实体加入速率。 |
 | `/script` | Scarpet 脚本 | `load`, `unload`, `run`, `invoke` and more / 等 | Runs Scarpet apps and expressions. Shares the player command and event hooks. <br> 加载 Scarpet 应用或运行表达式，接入假人指令与事件接口。 |
+
+### Lifetime tracking / 实体寿命追踪
+
+Run `/lifetime tracking start`, then query `/lifetime minecraft:item removal` after the farm has run. `/lifetime tracking stop` stops collection and keeps the report until the next session. Operators control the session. `commandLifeTime` controls report access.
+
+用 `/lifetime tracking start` 开始记录。机器运行一段时间后，执行 `/lifetime minecraft:item removal` 查看掉落物的结束原因。执行 `/lifetime tracking stop` 可停止采集并保留报告，直至开启新会话。管理员负责启停，`commandLifeTime` 控制报告的查询权限。
+
+Lifetime observes newly added mobs, dropped items, XP orbs, boats and minecarts. A partial transfer or an item transformation that keeps the same entity leaves the observation open. Unloading ends the observation separately from a completed lifetime.
+
+Lifetime 观测会话中新加入的生物、掉落物、经验球、船和矿车。部分转移或原地改变物品种类后，原实体继续计时。区块卸载单列为结束观测，不计入完整寿命。
 
 ### Fake players / 假人
 
@@ -129,6 +145,7 @@ The values below come from this build's rule registry. The default is shown in p
 | `commandScript` | 脚本指令权限 | Permission / 权限 (`true`) | Controls access to the Scarpet command. <br> 控制使用 Scarpet 指令的权限。 |
 | `commandScriptACE` | 执行 Scarpet 代码的权限 | Permission / 权限 (`ops`) | Controls arbitrary Scarpet evaluation and app loading. <br> 控制执行任意 Scarpet 代码和加载应用的权限。 |
 | `commandSpawn` | 刷怪查询权限 | Permission / 权限 (`ops`) | Controls access to the read-only spawn queries. <br> 控制使用只读刷怪查询指令的权限。 |
+| `commandLifeTime` | 寿命报告权限 | Permission / 权限 (`ops`) | Controls access to `/lifetime` statistics. Operators control the session. <br> 控制查询实体寿命统计的权限，管理员负责启停追踪。 |
 | `commandLog` | 日志订阅权限 | Permission / 权限 (`true`) | Controls access to log subscriptions. <br> 控制订阅实时日志的权限。 |
 | `commandInfo` | 方块查询权限 | Permission / 权限 (`true`) | Controls access to the block information command. <br> 控制使用方块信息指令的权限。 |
 | `perfPermissionLevel` | 原版性能记录权限 | Integer / 整数 0–4 (`4`) | Sets the minimum permission level for the vanilla perf command. <br> 设置使用原版性能记录指令的最低权限等级。 |
@@ -155,6 +172,7 @@ The values below come from this build's rule registry. The default is shown in p
 | --- | --- | --- | --- |
 | `hopperCounters` | 漏斗计数 | `true` / `false` (`false`) | Counts and consumes items sent from hoppers into vanilla wool. <br> 消耗并计数漏斗送入原版羊毛的物品。 |
 | `tripwireDupeReintroduced` | 恢复刷线机 | `true` / `false` (`true`) | Restores shears disarming and supports two-hook, two-string water-driven farms. <br> 恢复剪刀剪线特性，支持双钩双线式水流刷线机。 |
+| `stackableShulkerBoxes` | 空潜影盒容器堆叠 | `false`, `true` for 64, or an integer 2–64 / 整数 (`false`) | Raises the physical slot limit of empty vanilla shulker boxes. <br> 提高普通物品槽中原版空潜影盒的堆叠上限。 |
 | `compressedEggs` | 鸡蛋 64 堆叠 | `true` / `false` (`false`) | Raises the egg limit in ordinary inventory slots to 64. <br> 鸡蛋在普通物品槽内可堆叠至 64。 |
 | `compressedPearl` | 末影珍珠 64 堆叠 | `true` / `false` (`false`) | Raises the ender pearl limit in ordinary inventory slots to 64. <br> 末影珍珠在普通物品槽内可堆叠至 64。 |
 | `compressedBucket` | 空桶 64 堆叠 | `true` / `false` (`false`) | Raises the empty bucket limit in ordinary inventory slots to 64. <br> 空桶在普通物品槽内可堆叠至 64。 |
@@ -223,7 +241,7 @@ This table tracks ongoing porting and compatibility work. Permission settings fo
 | `/spawn tracking`, `test`, `rates`, `mocking` | 刷怪追踪、测试、速率与模拟 | — | Advanced spawn tools remain pending. The read-only queries are available above. <br> 高级刷怪工具仍待移植，上表的只读查询已经可用。 |
 | `/log explosions` and `/log pathfinding` | 爆炸与寻路日志 | — | Event logging and client visualization remain pending. <br> 事件记录与客户端可视化仍待移植。 |
 | Scarpet world events and shapes | Scarpet 深层事件与形状渲染 | — | More chunk, explosion, lightning, dimension and entity hooks are pending, along with client shape packets. <br> 区块、爆炸、闪电、维度和实体事件，以及客户端形状数据包仍需移植。 |
-| `stackableShulkerBoxes` and `shulkerBoxStackSize` | 空潜影盒容器堆叠 | — | Planned for empty boxes in ordinary containers. AE2 digital storage will keep its own behavior. <br> 计划在普通容器中支持空潜影盒堆叠，AE2 数字存储沿用自身规则。 |
+| Extended Lifetime diagnostics | 进阶寿命追踪 | — | Spawn-cap accounting, entity selector filters, file recording and a dedicated HUD are still pending. <br> 刷怪上限统计、实体选择器过滤、文件记录与专用 HUD 仍待移植。 |
 | `optimizedTNT` and `tntRandomRange` | TNT 爆炸优化与随机范围 | — | Explosion optimization and its dependent range rule are pending. <br> 爆炸优化和依赖该优化的随机范围规则仍待移植。 |
 | `movableBlockEntities`, `creativeNoClip`, `fastRedstoneDust`, `lagFreeSpawning` | 移动方块实体、创造穿墙、快速红石粉与刷怪优化 | — | Compatibility-sensitive ports are still pending. <br> 这些对兼容性要求较高的规则仍待移植。 |
 | `updateSuppressionBlock` | 更新抑制与动态结构兼容 | Integer −1–10000 / 整数，default / 默认 `-1` | The barrier-based implementation is experimental. Create and Sable interaction protection is pending. Leave it at `-1` when either mod is installed. <br> 屏障方块的实现处于实验阶段，Create 与 Sable 的交互保护尚未完成。安装其中任一模组时请保持 `-1`。 |

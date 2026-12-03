@@ -1,6 +1,8 @@
 package neoforge_carpet.player;
 
 import java.util.Locale;
+import neoforge_carpet.i18n.CarpetLanguage;
+import net.minecraft.network.chat.Component;
 
 import static neoforge_carpet.player.EntityPlayerActionPack.Action;
 import static neoforge_carpet.player.EntityPlayerActionPack.ActionType;
@@ -63,10 +65,8 @@ public enum BotInventoryAction {
         return true;
     }
 
-    String feedback(CarpetPlayer bot) {
-        if (this == REFILL) {
-            return bot.refillEnabled() ? "refill on" : "refill off";
-        }
-        return name().toLowerCase(Locale.ROOT).replace('_', ' ');
+    Component feedback(CarpetLanguage language, CarpetPlayer bot) {
+        String key = this == REFILL ? (bot.refillEnabled() ? "refill_on" : "refill_off") : name().toLowerCase(Locale.ROOT);
+        return language.text("player.ui.action.done." + key);
     }
 }

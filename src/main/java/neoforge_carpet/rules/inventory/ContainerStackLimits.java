@@ -3,10 +3,17 @@ package neoforge_carpet.rules.inventory;
 import neoforge_carpet.network.ClientRuleCache;
 import neoforge_carpet.settings.CarpetSettings;
 import neoforge_carpet.settings.Setting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.neoforged.fml.util.thread.EffectiveSide;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -65,8 +72,55 @@ public final class ContainerStackLimits {
         return limit == original ? original : Math.min(limit, slot.getMaxStackSize(stack));
     }
 
+    public static int forShulkerBoxes(Object storage, ItemStack stack, int original) {
+        if (original >= COMPRESSED_LIMIT) {
+            return original;
+        }
+        int limit = emptyShulkerBoxLimit(stack);
+        return limit > 1 && limit > original && !isAeStorage(storage) ? limit : original;
+    }
+
     private static int forStorage(Object storage, ItemStack stack, int original) {
-        return original < COMPRESSED_LIMIT && enabledFor(stack) && !isAeStorage(storage) ? COMPRESSED_LIMIT : original;
+        if (original >= COMPRESSED_LIMIT) {
+            return original;
+        }
+        if (enabledFor(stack)) {
+            return isAeStorage(storage) ? original : COMPRESSED_LIMIT;
+        }
+        return forShulkerBoxes(storage, stack, original);
+    }
+
+    private static int emptyShulkerBoxLimit(ItemStack stack) {
+        // Modded storage items can keep contents in components specific to their mod.
+        if (!(stack.getItem() instanceof BlockItem item) || !(item.getBlock() instanceof ShulkerBoxBlock box)
+                || !ResourceLocation.DEFAULT_NAMESPACE.equals(BuiltInRegistries.BLOCK.getKey(box).getNamespace())) {
+            return 1;
+        }
+        var rule = CarpetSettings.stackableShulkerBoxes;
+        String value = rule.value();
+        if (EffectiveSide.get().isClient()) {
+            value = ClientRuleCache.text(rule.name, value);
+        }
+        value = value.strip();
+        if (value.equalsIgnoreCase("false") || stack.has(DataComponents.CONTAINER_LOOT)
+                || stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY)
+                        .nonEmptyItems().iterator().hasNext()) {
+            return 1;
+        }
+        var blockData = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        if (blockData != null && (blockData.contains("LootTable") || blockData.contains("Items")
+                && !(blockData.copyTag().get("Items") instanceof ListTag items && items.isEmpty()))) {
+            return 1;
+        }
+        if (value.equalsIgnoreCase("true")) {
+            return COMPRESSED_LIMIT;
+        }
+        try {
+            int limit = Integer.parseInt(value);
+            return limit >= 2 && limit <= COMPRESSED_LIMIT ? limit : 1;
+        } catch (NumberFormatException ignored) {
+            return 1;
+        }
     }
 
     private static boolean enabledFor(ItemStack stack) {
