@@ -265,6 +265,16 @@ final class LogCommands {
         if (kind == Kind.COUNTER) {
             return parseColors(option, language).stream().map(DyeColor::getName).collect(Collectors.joining(","));
         }
+        if (kind == Kind.PATHFINDING) {
+            try {
+                int milliseconds = Integer.parseInt(option);
+                if (milliseconds >= 0) {
+                    return Integer.toString(milliseconds);
+                }
+            } catch (NumberFormatException ignored) {
+                // Use the regular logger option error for invalid thresholds.
+            }
+        }
         if (kind.hasOptions()) {
             for (String candidate : kind.options()) {
                 if (candidate.equalsIgnoreCase(option)) {

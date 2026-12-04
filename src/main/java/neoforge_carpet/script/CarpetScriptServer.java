@@ -97,8 +97,6 @@ public class CarpetScriptServer extends ScriptServer
     {
         registerBuiltInApp(Module.carpetNative("camera", false));
         registerBuiltInApp(Module.carpetNative("overlay", false));
-        registerBuiltInApp(Module.carpetNative("event_test", false));
-        registerBuiltInApp(Module.carpetNative("stats_test", false));
         registerBuiltInApp(Module.carpetNative("math", true));
         registerBuiltInApp(Module.carpetNative("chunk_display", false));
         registerBuiltInApp(Module.carpetNative("ai_tracker", false));

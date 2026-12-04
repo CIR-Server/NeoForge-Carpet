@@ -9,11 +9,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.TripWireBlock;
 import net.minecraft.world.level.block.TripWireHookBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -54,17 +56,7 @@ public final class TripwireGameTests {
         test.assertBlockProperty(wire, TripWireBlock.DISARMED, true);
         BlockPos firstGate = wire.north();
         BlockPos secondGate = firstGate.east();
-        test.setBlock(firstGate.west(), Blocks.STONE);
-        test.setBlock(secondGate.east(), Blocks.STONE);
-        var holdingWater = Blocks.OAK_TRAPDOOR.defaultBlockState()
-                .setValue(TrapDoorBlock.FACING, Direction.NORTH)
-                .setValue(TrapDoorBlock.OPEN, true)
-                .setValue(TrapDoorBlock.WATERLOGGED, true);
-        for (BlockPos gate : new BlockPos[]{firstGate, secondGate}) {
-            test.setBlock(gate.below(), Blocks.STONE);
-            test.setBlock(gate.north(), Blocks.STONE);
-            test.setBlock(gate, holdingWater);
-        }
+        var holdingWater = placeWaterGates(test, firstGate, Direction.EAST, Direction.NORTH);
         var releasingWater = holdingWater.setValue(TrapDoorBlock.OPEN, false);
         AABB collectionArea = new AABB(test.absolutePos(wire)).inflate(5);
         int[] earlierCount = {0};
@@ -93,21 +85,78 @@ public final class TripwireGameTests {
                 }).thenSucceed();
     }
 
+    @GameTest(template = "hopper_counter", batch = "tripwire_live_toggle", timeoutTicks = 120)
+    public static void disablingRuleStopsRunningStringFarm(GameTestHelper test) {
+        var rule = CarpetSettings.tripwireDupeReintroduced;
+        test.assertTrue(rule.value(), "A fresh test server must start with the tripwire rule enabled");
+        ChunkPos chunk = new ChunkPos(test.absolutePos(BlockPos.ZERO));
+        BlockPos hook = test.relativePos(new BlockPos(chunk.getMiddleBlockX(), 100, chunk.getMinBlockZ() + 5));
+        BlockPos wire = placeWire(test, hook, Direction.SOUTH);
+        cut(test, wire, true);
+        test.assertBlockProperty(wire, TripWireBlock.DISARMED, true);
+        BlockPos firstGate = wire.west();
+        BlockPos secondGate = firstGate.south();
+        var releasingWater = placeWaterGates(test, firstGate, Direction.SOUTH, Direction.WEST)
+                .setValue(TrapDoorBlock.OPEN, false);
+        AABB collectionArea = new AABB(test.absolutePos(wire)).inflate(5);
+        test.startSequence().thenExecuteAfter(12, () -> {
+            test.setBlock(secondGate, releasingWater);
+            test.setBlock(firstGate, releasingWater);
+        }).thenExecuteAfter(30, () -> {
+            test.assertTrue(countString(test, collectionArea) > 2, "The north-south farm did not duplicate string");
+            test.assertBlockPresent(Blocks.TRIPWIRE, wire);
+            test.assertBlockPresent(Blocks.TRIPWIRE, wire.south());
+            var server = test.getLevel().getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                    "carpet tripwireDupeReintroduced false");
+        }).thenExecuteAfter(25, () -> {
+            try {
+                test.assertTrue(!rule.value(), "The command did not disable the tripwire rule");
+                test.assertBlockNotPresent(Blocks.TRIPWIRE, wire);
+                test.assertBlockNotPresent(Blocks.TRIPWIRE, wire.south());
+            } finally {
+                rule.applyForSession(true);
+            }
+        }).thenSucceed();
+    }
+
+    private static BlockState placeWaterGates(GameTestHelper test, BlockPos firstGate,
+                                              Direction alongWire, Direction awayFromWire) {
+        BlockPos secondGate = firstGate.relative(alongWire);
+        test.setBlock(firstGate.relative(alongWire.getOpposite()), Blocks.STONE);
+        test.setBlock(secondGate.relative(alongWire), Blocks.STONE);
+        BlockState holdingWater = Blocks.OAK_TRAPDOOR.defaultBlockState()
+                .setValue(TrapDoorBlock.FACING, awayFromWire)
+                .setValue(TrapDoorBlock.OPEN, true)
+                .setValue(TrapDoorBlock.WATERLOGGED, true);
+        for (BlockPos gate : new BlockPos[]{firstGate, secondGate}) {
+            test.setBlock(gate.below(), Blocks.STONE);
+            test.setBlock(gate.relative(awayFromWire), Blocks.STONE);
+            test.setBlock(gate, holdingWater);
+        }
+        return holdingWater;
+    }
+
     private static int countString(GameTestHelper test, AABB area) {
         return test.getLevel().getEntitiesOfClass(ItemEntity.class, area, item -> item.getItem().is(Items.STRING))
                 .stream().mapToInt(item -> item.getItem().getCount()).sum();
     }
 
     private static BlockPos placeWire(GameTestHelper test, int x) {
-        BlockPos hook = new BlockPos(x, 2, 2);
-        test.setBlock(hook.west(), Blocks.STONE);
-        test.setBlock(hook.east(4), Blocks.STONE);
-        test.setBlock(hook, Blocks.TRIPWIRE_HOOK.defaultBlockState().setValue(TripWireHookBlock.FACING, Direction.EAST));
-        test.setBlock(hook.east(3), Blocks.TRIPWIRE_HOOK.defaultBlockState().setValue(TripWireHookBlock.FACING, Direction.WEST));
-        test.setBlock(hook.east(), Blocks.TRIPWIRE);
-        test.setBlock(hook.east(2), Blocks.TRIPWIRE);
+        return placeWire(test, new BlockPos(x, 2, 2), Direction.EAST);
+    }
+
+    private static BlockPos placeWire(GameTestHelper test, BlockPos hook, Direction facing) {
+        Direction opposite = facing.getOpposite();
+        test.setBlock(hook.relative(opposite), Blocks.STONE);
+        test.setBlock(hook.relative(facing, 4), Blocks.STONE);
+        BlockState state = Blocks.TRIPWIRE_HOOK.defaultBlockState();
+        test.setBlock(hook, state.setValue(TripWireHookBlock.FACING, facing));
+        test.setBlock(hook.relative(facing, 3), state.setValue(TripWireHookBlock.FACING, opposite));
+        test.setBlock(hook.relative(facing), Blocks.TRIPWIRE);
+        test.setBlock(hook.relative(facing, 2), Blocks.TRIPWIRE);
         test.assertBlockProperty(hook, TripWireHookBlock.ATTACHED, true);
-        return hook.east();
+        return hook.relative(facing);
     }
 
     private static void cut(GameTestHelper test, BlockPos block, boolean shears) {

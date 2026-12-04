@@ -5,9 +5,9 @@
 [![MIT License](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
 > [!WARNING]
-> **0.2.2alpha is an early test release. Back up your world save before installing or upgrading. Test on a copy of your world first.**
+> **0.3.0alpha is an early test release. Back up your world save before installing or upgrading. Test on a copy of your world first.**
 >
-> **0.2.2alpha 是早期测试版。安装或升级前请先备份存档，并在存档副本上测试。**
+> **0.3.0alpha 是早期测试版。安装或升级前请先备份存档，并在存档副本上测试。**
 
 NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github.com/gnembon/fabric-carpet). It brings most of Carpet's core tools to Minecraft 1.21.1, including diagnostics, hopper counters, fake players and Scarpet.
 
@@ -23,9 +23,9 @@ NeoForge Carpet 是 Fabric Carpet 的非官方 NeoForge 移植版，为 Minecraf
 | NeoForge | **Required / 必需** | 21.1.267 or later in the 21.1.x line / 21.1.267 或更新的 21.1.x |
 | Java | **Required / 必需** | 21 |
 
-After backing up your save, replace the previous JAR in `mods/` with `neoforge_carpet-0.2.2alpha.jar` and restart the game or server. Versions 0.2.1alpha and 0.2.2alpha both use network protocol `0.2.1`. Update the client and server to use the corrected creative inventory behavior in multiplayer. Unmodded clients can use server commands, receive localized chat and Tab text, and open the fake player's main inventory. [0.2.2alpha release](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v0.2.2alpha)
+After backing up your save, replace the previous JAR in `mods/` with `neoforge_carpet-0.3.0alpha.jar` and restart the game or server. This release uses network protocol `0.2.1`, shared with 0.2.1alpha and 0.2.2alpha. Unmodded clients can use server commands, receive localized chat and Tab text, and open the fake player's main inventory. [0.3.0alpha release](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v0.3.0alpha)
 
-备份存档后，将 `mods/` 中的旧 JAR 替换为 `neoforge_carpet-0.2.2alpha.jar` 并重启游戏或服务器。0.2.1alpha 和 0.2.2alpha 均使用网络协议 `0.2.1`。要在联机时使用创造栏数量修复，请更新客户端和服务端。未安装本模组的客户端仍可使用指令、接收本地化聊天及 Tab 文案，并打开假人主背包。 [0.2.2alpha 发行页](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v0.2.2alpha)
+备份存档后，将 `mods/` 中的旧 JAR 替换为 `neoforge_carpet-0.3.0alpha.jar` 并重启游戏或服务器。本版与 0.2.1alpha、0.2.2alpha 使用相同的网络协议 `0.2.1`。未安装本模组的客户端仍可使用指令、接收本地化聊天及 Tab 文案，并打开假人主背包。 [0.3.0alpha 发行页](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v0.3.0alpha)
 
 ### Optional integrations / 可选联动
 
@@ -40,7 +40,7 @@ After backing up your save, replace the previous JAR in `mods/` with `neoforge_c
 | AE2 Lightning Tech (AE2LT) | Optional / 可选 | `movableAmethyst=true` lets pistons move matching budding crystals. With `explosionNoBlockDamage=true`, a dedicated mixin suppresses Overload TNT terrain destruction and keeps its lightning strikes. <br> 开启 `movableAmethyst` 后可推动符合条件的过载水晶母岩。开启 `explosionNoBlockDamage` 后，独立 Mixin 拦截过载 TNT 的地形破坏，保留闪电。 |
 | ExtendedAE and NeoEcoAE | Optional / 可选 | `movableAmethyst=true` lets pistons move matching registered budding blocks. <br> 开启 `movableAmethyst` 后，活塞可推动符合条件的注册母岩。 |
 | Apotheosis and Farmer's Delight | Optional / 可选 | Included in the tested server combination. <br> 神化与农夫乐事均已纳入服务端组合测试。 |
-| KubeJS 7+ | Optional / 可选 | The server exposes `CarpetBots`. KubeJS can read online bots and identify them with `player.isFake()`. <br> 服务端提供 `CarpetBots`。KubeJS 可读取在线假人，并用 `player.isFake()` 识别。 |
+| KubeJS 7+ and Rhino | Optional / 可选 | `ScarpetEvents.call` registers server-side JavaScript callable from Scarpet. `CarpetBots` controls fake players, which KubeJS recognizes with `player.isFake()`. <br> 可通过 `ScarpetEvents.call` 注册 Scarpet 可调用的服务端 JavaScript。`CarpetBots` 可控制假人，KubeJS 可用 `player.isFake()` 识别假人。 |
 | MCDReforged Bot | Optional / 可选 | The plugin recognizes Carpet-style `[local]` join messages. Its default bot name prefix is `bot_`. <br> Bot 插件可识别 Carpet 风格的 `[local]` 上线日志，默认假人名称前缀为 `bot_`。 |
 
 ## Highlights / 新增与增强
@@ -79,6 +79,10 @@ Square brackets mark optional arguments. `/carpet <rule>` shows a rule. Operator
 
 方括号表示可选参数。`/carpet <规则>` 查看规则，`/carpet <规则> <数值>` 在有权限时修改规则。
 
+Type part of a rule name, such as `/carpet shu`, and press Tab to complete it. The same search works for candidate values and startup defaults. Use `/carpet list <keyword>` to search names, categories and descriptions in your selected language.
+
+输入规则名的一部分后按 Tab 即可补全。例如 `/carpet shu` 会匹配 `shulkerSpawningInEndCities` 和 `stackableShulkerBoxes`。候选值和启动默认值也支持片段匹配。`/carpet list <关键词>` 可按名称、分类或当前语言的描述搜索。
+
 | Feature / 功能名 | 中文译名 | Values / 可用数值 | Description / 功能介绍 |
 | --- | --- | --- | --- |
 | `/carpet` | 规则菜单 | `list`, `list defaults`, `list <category or keyword>` | Opens the rules and diagnostics menu or filters the registered rules. <br> 打开规则和诊断菜单，或筛选已注册规则。 |
@@ -86,15 +90,26 @@ Square brackets mark optional arguments. `/carpet <rule>` shows a rule. Operator
 | `/carpet tps` | TPS / MSPT 查询 | — | Reports server tick rate and tick time. <br> 查询服务端刻速和每刻耗时。 |
 | `/carpet mobcaps` and `/spawn mobcaps` | 刷怪上限查询 | `[dimension]` | Shows loaded mob counts and global caps. Defaults to the current dimension. <br> 查询已加载生物数量和对应全局上限，默认当前维度。 |
 | `/spawn list` and `/spawn entities` | 刷怪候选与实体查询 | `list <pos>`, `entities [category [all]]` | Checks spawn candidates or lists loaded entities in the current dimension. Add a mob category for clickable coordinates and `all` to include persistent mobs. <br> 检查候选刷怪类型或查询当前维度已加载实体。指定生物类别后列出可点击传送的坐标，追加 `all` 纳入持久生物。 |
+| `/spawn tracking` | 自然刷怪追踪 | `start [<from> <to>]`, `stop`, `<category>` | Reports natural spawning rounds and recent positions. An optional box applies in the selected dimension. <br> 统计自然刷怪轮次并查看近期生成坐标，可在当前维度框选范围。 |
+| `/spawn test` | 加速刷怪测试 | `[ticks [counter]]` | Starts tracking, resets hopper counters and starts a vanilla tick sprint. The default is 72,000 ticks. <br> 开启追踪、重置漏斗计数并执行原版游戏刻冲刺，默认 72,000 刻。 |
+| `/spawn rates` | 自然刷怪轮数 | `<category> <rounds>`, `reset` | Sets the number of spawn rounds per eligible chunk for a category. Zero disables its rounds. <br> 设置指定类别在单个合格区块的刷怪尝试轮数，填 0 可停用该类别的轮次。 |
+| `/spawn mocking` | 模拟自然刷怪 | `true`, `false` | Uses native spawn checks and records simulated results while preventing mob insertion. <br> 保留原生刷怪检查，将通过的结果计入模拟统计并拦截实体入场。 |
+| `/spawn mobcaps set` | 设置刷怪上限 | `<hostile cap>`, 1–1400 | Sets the base hostile cap and scales the other categories proportionally. <br> 设置敌对生物的基础上限，并按相同比例调整其他类别。 |
 | `/info block` | 方块信息 | `<pos> [grep <regex>]` | Shows block information with an optional text filter. <br> 查询方块信息，可按正则表达式筛选。 |
 | `/distance` | 距离测量 | `from [pos]`, `to [pos]`, `from <pos> to <pos>` | Measures straight-line, horizontal and Manhattan distance. <br> 测量直线、水平和曼哈顿距离。 |
+| `/profile health` | 游戏刻耗时分析 | `[ticks]` | Reports average server tick time and timings by dimension and subsystem. <br> 报告服务端平均刻耗时，并按维度和子系统列出用时。 |
+| `/profile entities` | 实体耗时分析 | `[ticks]` | Ranks ticking entities and block entities by updates and time per server tick. <br> 按每刻更新次数和用时排行实体与方块实体。 |
+| `/perimeterinfo` | 刷怪范围检查 | `[<pos> [mob]]` | Scans loaded columns between 24 and 128 blocks from the center and reports ground, water and optional mob-specific candidates. <br> 检查距中心 24 至 128 格的已加载区域，报告地面、水中及指定生物的候选点。 |
+| `/track villager` | 村民 AI 追踪 | `breeding`, `iron_golem_spawning`, `clear` | Shows breeding and golem state through temporary labels and particles. <br> 用临时标签和粒子显示村民繁殖及铁傀儡生成相关状态。 |
 | `/language` | 个人语言 | `auto`, `en_us`, `zh_cn`, `zh_tw` | Chooses the user's saved language and refreshes the Tab text. <br> 保存个人语言选择并刷新 Tab 文案。 |
 | `/counter` or `/carpet counter` | 漏斗计数查询与重置 | `[color]`, `[color] realtime`, `[color] reset` | Shows counted items and hourly rates when `hopperCounters` is on. Counter values reset at server restart. <br> 开启漏斗计数后查询总量与每小时速率，可按颜色重置。重启服务端会清空计数。 |
 | `/log` | 实时日志订阅 | `<logger> [option] [player]`, `<logger> clear`, `clear [player]` | Toggles subscriptions, with operator access to other online players' subscriptions. <br> 切换实时订阅，管理员可管理其他在线玩家的订阅。 |
 | `/log tps` | Tab 刻速与耗时 | Toggle / 开关 | Shows the colored TPS and MSPT footer. <br> 在 Tab 页脚显示彩色 TPS 与 MSPT。 |
+| `/log serverLoad` | Tab 服务端负载 | Toggle / 开关 | Shows the server Java process CPU percentage and used/max heap in GiB alongside other Tab loggers. <br> 在 Tab 页脚显示服务端 Java 进程的 CPU 百分比和已用／最大堆内存（GiB），可与其他日志同时订阅。 |
 | `/log mobcaps` and `/log carpetLegacyMobcaps` | 本地化与原版刷怪上限 | `dynamic`, `overworld`, `nether`, `end` | Shows one style at a time and keeps the selected dimension when switching. <br> 两种样式只会同时订阅一种，切换时保留维度选项。 |
 | `/log counter` | Tab 漏斗计数 | One color or a comma-separated list / 单色或逗号分隔色名 | Shows selected totals and hourly rates. The default color is `white`. <br> 显示指定颜色的计数和每小时速率，默认白色。 |
 | `/log packets` | Tab 数据包计数 | Toggle / 开关 | Shows server packet receive and send counts. <br> 显示服务端收发包计数。 |
+| `/log pathfinding` | 寻路日志 | `[milliseconds]`, `clear` | Shows particles for searches that meet the subscriber's duration threshold. The default is 20 ms. <br> 用粒子显示达到订阅者耗时阈值的寻路，默认 20 毫秒。 |
 | `/log tnt`, `fallingBlocks`, `projectiles` | TNT、下落方块与投射物日志 | `brief`, `full` | Prints the selected event details in chat. <br> 在聊天栏输出所选事件的简要或完整记录。 |
 | `/log explosions` | 爆炸日志 | `brief`, `full` | Reports explosions in chat. Full mode shows the blast power, fire setting, block interaction and knockback from the vanilla explosion path. Explosions handled by mods such as AE2 Tiny TNT show the information their NeoForge event provides. The TNT label requires a fuse, a registry path containing `tnt`, and a detonation event. <br> 在聊天栏记录爆炸。完整模式显示原版爆炸流程的强度、起火设置、方块处理和击退。AE2 迷你 TNT 等由模组处理的爆炸显示其 NeoForge 事件提供的信息。TNT 分类要求实体注册名含 `tnt`、存在引信和实际触发爆炸事件。 |
 | `/draw` | 方块几何绘制 | `sphere`, `ball`, `diamond`, `pyramid`, `cone`, `cylinder`, `cuboid` | Operators can create block shapes, optionally using `replace <filter>`. Example `/draw ball ~ ~ ~ 3 minecraft:glass`. <br> 管理员可绘制方块图形，也可用 `replace <过滤器>` 限定替换目标。例如 `/draw ball ~ ~ ~ 3 minecraft:glass`。 |
@@ -105,7 +120,35 @@ Square brackets mark optional arguments. `/carpet <rule>` shows a rule. Operator
 | `/log lifetime` | 寿命追踪 Tab | — | Shows this dimension's counts and most frequent item removal reasons in Tab. <br> 在 Tab 中显示当前维度统计与常见掉落物移除原因。 |
 | `/lifetime sable` | Sable 物理结构统计 | — | Shows existing and loaded structures in this dimension and additions and removals during the tracking session. Chunk reloads do not count as a new structure. <br> 显示本维度的现存和已加载结构，以及本次追踪中实际加入与移除的数量。区块重载不计为新建。 |
 | `/lifetime minecraft:item <item_id>` | 按物品 ID 查询掉落物 | Same report options / 同上 | Counts item entities by the item ID they carried on entry and identifies recognized vanilla, Create, and Enchantment Industry producers. For example, use `/lifetime minecraft:item minecraft:iron_ingot removal`. <br> 按实体加入时携带的物品 ID 统计，并区分已识别的原版、机械动力和附魔工业来源。例如 `/lifetime minecraft:item minecraft:iron_ingot removal`。 |
-| `/script` | Scarpet 脚本 | `load`, `unload`, `run`, `invoke` and more / 等 | Runs Scarpet apps and expressions. Shares the player command and event hooks. <br> 加载 Scarpet 应用或运行表达式，接入假人指令与事件接口。 |
+| `/script` | Scarpet 脚本 | `load`, `unload`, `run`, `invoke` and more / 等 | Runs Scarpet apps and expressions. With KubeJS and Rhino, `kubejs_call` can invoke server-side JavaScript functions. <br> 加载 Scarpet 应用或运行表达式。安装 KubeJS 及 Rhino 时可用 `kubejs_call` 调用服务端 JavaScript 函数。 |
+
+### Server diagnostics / 服务端诊断
+
+Both profile reports default to 100 ticks and accept 20–24,000 ticks. `/profile` opens the health report. The `commandProfile`, `commandPerimeterInfo` and `commandTrackAI` rules control access. Perimeter scans run in slices across server ticks. They report skipped columns from unloaded chunks and provide sample coordinates if a mob is selected.
+
+两种性能分析默认采样 100 刻，可指定 20–24,000 刻。`/profile` 默认执行耗时分析。`commandProfile`、`commandPerimeterInfo` 和 `commandTrackAI` 分别控制指令权限。刷怪扫描分刻执行，报告未加载区块中跳过的列。指定生物类型时会提供符合条件的示例坐标。
+
+`/log serverLoad` shows CPU in green, yellow, gold, red, dark red and magenta with thresholds of 30%, 50%, 70%, 80% and 90%. Heap usage uses thresholds of 50%, 60%, 80% and 95% relative to the maximum heap. A single-player game reports its shared game Java process.
+
+`/log serverLoad` 的 CPU 数值由绿色在 30%、50%、70%、80% 和 90% 依次变为黄色、金橙色、红色、深红色和品红色。堆内存按已用比例以 50%、60%、80% 和 95% 分级。单人游戏显示游戏 Java 进程的总占用。
+
+With breeding tracking enabled, use an emerald to mark the villager's claimed bed, a bed item to inspect nearby bed availability, or rotten flesh to consume stored food. These interactions follow `commandTrackAI`. `/track villager clear` restores ordinary labels.
+
+开启繁殖追踪后，手持绿宝石可标出村民认领的床，手持床可检查附近床位，手持腐肉可消耗村民的存粮。这些交互也受 `commandTrackAI` 控制。`/track villager clear` 恢复普通名牌。
+
+### Natural spawning / 自然刷怪
+
+Use `/spawn tracking start` to record actual and simulated natural spawns. `/spawn tracking` shows the report, and `/spawn tracking monster` lists recent hostile spawn positions. `/spawn tracking stop` prints the final report. Spawn rates, cap overrides and mocking apply during the current server session.
+
+使用 `/spawn tracking start` 记录实际与模拟的自然刷怪。用 `/spawn tracking` 查看报告，或用 `/spawn tracking monster` 查询最近的敌对生物生成坐标。`/spawn tracking stop` 会输出最终报告。刷怪轮数、上限和模拟开关在本次开服期间生效。
+
+`/spawn test 1200 red` starts a 1,200-tick sprint and resets the red hopper counter. Leave out the color to reset every counter. Use the tracking commands to inspect the results after the sprint.
+
+`/spawn test 1200 red` 加速运行 1,200 刻，并重置红色漏斗计数器。省略颜色会重置所有计数器。冲刺结束后可继续使用追踪指令查看结果。
+
+`/log pathfinding 5` shows searches taking at least 5 ms when the subscriber is near the mob or destination. The line uses yellow, orange and red based on how much time the search took. Green or angry-villager particles mark whether the destination was reachable.
+
+订阅 `/log pathfinding 5` 后，玩家在生物或目标附近时可看到耗时至少 5 毫秒的寻路。目标连线按耗时显示黄色、橙色或红色，目标处用绿色或生气粒子标出能否到达。
 
 ### Lifetime tracking / 实体寿命追踪
 
@@ -152,6 +195,10 @@ Operators can target bots. Players with the rule's command permission can also t
 See the [bot scripting examples](docs/bot-scripting.md) for Scarpet and KubeJS scheduling and API calls.
 
 Scarpet 和 KubeJS 的时序示例及接口见[假人脚本文档](docs/bot-scripting.md)。
+
+Register a JavaScript callback with `ScarpetEvents.call` in `kubejs/server_scripts/` and invoke it with `/script run kubejs_call(...)` or from a `.sc` app. Native Scarpet works on servers without KubeJS. The single-player owner and server operators receive a login notice when JavaScript support is active. [JavaScript scripting guide](docs/scarpet-kubejs.md)
+
+在 `kubejs/server_scripts/` 用 `ScarpetEvents.call` 注册 JavaScript 函数，再通过 `/script run kubejs_call(...)` 或 `.sc` 调用。服务端未安装 KubeJS 时仍可编写和运行原生 Scarpet。启用联动后，单人存档主人和服务器 OP 登录时收到明文提示。 [JavaScript 编写指南](docs/scarpet-kubejs.md)
 
 ### SiliconeDolls-style commands and rules / SiliconeDolls 假人指令与规则
 
@@ -273,6 +320,8 @@ With the respective rule enabled, creative inventory transfers preserve compress
 | Feature / 功能名 | 中文译名 | Values / 可用数值 | Description / 功能介绍 |
 | --- | --- | --- | --- |
 | `explosionNoBlockDamage` | 爆炸保护方块 | `true` / `false` (`false`) | Suppresses terrain damage from supported explosions, including AE2 Tiny TNT. The separate AE2LT integration keeps Overload TNT lightning. <br> 防止支持的爆炸破坏地形，包括 AE2 迷你 TNT。AE2LT 独立联动让过载 TNT 保留闪电。 |
+| `optimizedTNT` | TNT 爆炸优化 | `true` / `false` (`false`) | Reuses block and fluid reads within each delayed TNT explosion that uses Minecraft's ray tracing. Preserves NeoForge explosion events. <br> 复用单次延时 TNT 爆炸射线的方块与流体读取，保留 NeoForge 爆炸事件。 |
+| `tntRandomRange` | 固定 TNT 爆炸射线强度 | `-1` or a nonnegative decimal / 或非负小数 (`-1`) | With `optimizedTNT` enabled, sets the sample used for each ray. `-1` keeps vanilla randomness, and `0` to `1` span the vanilla range. AE2LT Overload TNT is excluded from both rules. <br> 开启 `optimizedTNT` 后固定每条射线的随机采样值。`-1` 保留原版随机，`0` 至 `1` 对应原版采样区间。两项规则均跳过 AE2LT 过载 TNT。 |
 | `tntPrimerMomentumRemoved` | 移除 TNT 初始水平动量 | `true` / `false` (`false`) | Removes random horizontal momentum from newly primed TNT. <br> 移除刚点燃的 TNT 的随机水平动量。 |
 | `hardcodeTNTangle` | 固定 TNT 初始角度 | Decimal / 小数 -1.0–360.0 (`-1.0`) | Sets the horizontal priming angle. A value of −1 keeps random angles. <br> 设置 TNT 点燃后的水平运动角度，−1 沿用随机角度。 |
 | `tntDoNotUpdate` | 放置 TNT 时跳过立即点燃 | `true` / `false` (`false`) | Prevents TNT from priming immediately when placed beside a power source. <br> 在红石电源旁放置 TNT 时避免立即点燃。 |
@@ -295,28 +344,17 @@ This table tracks ongoing porting and compatibility work. Permission settings fo
 
 | Feature / 功能名 | 中文译名 | Values / 可用数值 | Description / 功能介绍 |
 | --- | --- | --- | --- |
-| `/profile` | 性能分析 | `commandProfile` | Tick and entity profiling. <br> 游戏刻与实体性能分析。 |
-| `/perimeterinfo` | 外围刷怪检查 | `commandPerimeterInfo` | Examines valid spawning spaces in a perimeter. <br> 检查外围区域内符合条件的刷怪空间。 |
-| `/track` | 生物 AI 追踪 | `commandTrackAI` | Observes selected mob AI behaviors. <br> 观察选定的生物 AI 行为。 |
-| `/spawn tracking`, `test`, `rates`, `mocking`, `mobcaps set` | 刷怪追踪与控制 | — | Tracking sessions, spawn tests, spawn-rate controls, mock spawning and mob-cap adjustment. <br> 刷怪追踪会话、刷怪测试、速率控制、模拟刷怪及上限调节。 |
-| `/log pathfinding` | 寻路日志 | — | Pathfinding timing and visualization. <br> 寻路耗时统计和可视化。 |
 | Scarpet events | Scarpet 世界与实体事件 | — | Chunk generation, loading and unloading, explosions and their outcomes, lightning, player dimension changes and entity collisions. <br> 区块生成、加载与卸载，爆炸及其结果、闪电、玩家切换维度和实体碰撞事件。 |
 | Scarpet client shapes | Scarpet 客户端形状渲染 | — | Client shape packets and rendering. Some `draw_shape` shapes have a particle fallback. <br> 客户端形状数据包与渲染。部分 `draw_shape` 形状可降级为粒子显示。 |
 | `movableBlockEntities` | 活塞移动方块实体 | — | Moving inventories and other block entities while preserving their state. <br> 活塞推动容器等方块实体并保留数据。 |
 | `creativeNoClip` | 创造穿墙 | — | No-clip movement in creative mode. <br> 创造模式穿过方块。 |
 | `fastRedstoneDust` | 快速红石粉 | — | Redstone dust update optimization. <br> 红石粉更新优化。 |
 | `lagFreeSpawning` | 刷怪优化 | — | Reduces unnecessary work in natural spawning. <br> 优化自然刷怪流程。 |
-| `optimizedTNT` and `tntRandomRange` | TNT 爆炸优化与随机范围 | — | Optimized explosion calculations and the associated range rule. <br> 爆炸计算优化和依赖该优化的随机范围规则。 |
 | `superSecretSetting` | 实验性调试选项 | — | Upstream experimental rule for Carpet networking and command behavior. <br> 上游用于调试 Carpet 网络与指令行为的实验规则。 |
 
-Minecraft 1.21.1's built-in `/tick` is used for tick control. This port omits the upstream `commandTick` rule.
+Use Minecraft 1.21.1's built-in `/tick` for tick control. The client visuals, sorting mods and larger modpack combinations still need in-game validation.
 
-游戏刻控制使用 Minecraft 1.21.1 原版的 `/tick`。本项目按既定范围略过上游的 `commandTick`。
-| Client rendering and larger modpacks | 客户端渲染与大型整合包复测 | — | Visual rules, inventory sorting across clients and wider modpack combinations need additional testing. <br> 客户端视觉规则、不同整理模组及更多整合包组合仍需实测。 |
-
-Use Minecraft's built-in `/tick` for tick controls.
-
-刻速控制可使用 Minecraft 原版 `/tick`。
+游戏刻控制沿用 Minecraft 1.21.1 的原版 `/tick`。客户端视觉效果、背包整理联动和更多大型整合包组合仍需实机验证。
 
 ## Build and validation / 构建与验证
 
@@ -324,9 +362,9 @@ Use Java 21 and Gradle 9.2.1. Run `gradle build` to build the mod JAR in `build/
 
 使用 Java 21 和 Gradle 9.2.1。执行 `gradle build`，模组 JAR 位于 `build/libs/`。执行 `gradle runGameTestServer` 可运行专用服务端测试，加载相应可选模组时会覆盖联动场景。
 
-0.2.2alpha passed all 47 GameTests on NeoForge 21.1.267 in standalone and optional-mod server runs. Coverage includes protocol negotiation, creative stack counts, Create depot insertion, fake player menus and train movement, Lifetime filters and CSV reports, /draw, AE2 explosion protection, PvP and string farms. The optional-mod run included Create 6.0.10, Sable 2.0.6 and CEI 2.5.4b.
+0.3.0alpha passed all 61 GameTests on NeoForge 21.1.267 in standalone and optional-mod server runs. Coverage includes native Scarpet without KubeJS, JavaScript calls and reload with KubeJS 7.2 and Rhino, server operator notices, diagnostics, natural spawning, TNT rules and string farms. The optional-mod run includes Create 6.0.10, Create Aeronautics, Sable 2.0.6, AE2 and AE2LT.
 
-0.2.2alpha 在独立 NeoForge 21.1.267 与可选模组联动环境中各通过 47 项 GameTest，覆盖协议协商、创造栏堆叠数量、Create 置物台接收、假人界面与列车移动、Lifetime 筛选与 CSV 报告、/draw、AE2 爆炸保护、PvP 和刷线机。联动测试包含 Create 6.0.10、Sable 2.0.6 和 CEI 2.5.4b。
+0.3.0alpha 在独立 NeoForge 21.1.267 与可选模组联动环境中各通过 61 项 GameTest。覆盖无 KubeJS 环境下的 Scarpet、KubeJS 7.2 与 Rhino 的 JavaScript 调用和重载、OP 登录提示、诊断指令、自然刷怪、TNT 规则及刷线机。联动测试包含 Create 6.0.10、Create Aeronautics、Sable 2.0.6、AE2 与 AE2LT。
 
 ## License and credits / 许可与致谢
 

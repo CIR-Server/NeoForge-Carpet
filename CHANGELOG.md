@@ -1,5 +1,29 @@
 # Changelog / 更新日志
 
+## 0.3.0alpha (2026-12-04)
+
+**Early alpha for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your world save before upgrading. This release uses network protocol `0.2.1`.
+
+**适用于 Minecraft 1.21.1 和 NeoForge 21.1.267+ 的早期测试版。** 升级前请备份存档。网络协议为 `0.2.1`。
+
+### English
+
+- Added optional Scarpet integration for KubeJS 7+ and Rhino. Server scripts can register JavaScript functions for `kubejs_call`. The single-player owner and server operators receive a login notice when the integration is active. The release keeps practical Scarpet apps and libraries.
+- Added `/carpet` rule search and completion. `/log serverLoad` shows server process CPU and JVM heap use in Tab, with CPU thresholds at 30%, 50%, 70%, 80% and 90%.
+- Ported `/profile health`, `/profile entities`, `/perimeterinfo` and `/track`.
+- Added spawn tracking, sprint tests, rate controls, mocking and cap overrides. `/log pathfinding` shows qualifying path searches.
+- Ported `optimizedTNT` and `tntRandomRange`. Both rules skip AE2LT Overload TNT.
+- Revalidated string farms in both orientations, including stopping, restarting and disabling an active farm.
+
+### 中文
+
+- 新增可选的 KubeJS 7+ 与 Rhino 联动。可在服务端用 JavaScript 注册供 `kubejs_call` 调用的函数。联动生效时，单人存档主人和服务端 OP 登录后会收到提示。发行包保留常用 Scarpet 应用和脚本库。
+- `/carpet` 支持规则搜索与补全。`/log serverLoad` 在 Tab 显示服务端 CPU 和 JVM 堆内存占用，CPU 阈值为 30%、50%、70%、80% 和 90%。
+- 移植 `/profile health`、`/profile entities`、`/perimeterinfo` 和 `/track`。
+- 加入刷怪追踪、加速测试、轮数调整、模拟刷怪、上限设置和 `/log pathfinding` 寻路日志。
+- 移植 `optimizedTNT` 和 `tntRandomRange`，两项规则均跳过 AE2LT 过载 TNT。
+- 复测东西向与南北向刷线机，覆盖停水、重新供水和运行中关闭规则。
+
 ## 0.2.2alpha (2026-12-04)
 
 **Early alpha for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your world save before upgrading. Network protocol `0.2.1` remains compatible with 0.2.1alpha.

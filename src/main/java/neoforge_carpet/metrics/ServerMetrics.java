@@ -1,5 +1,6 @@
 package neoforge_carpet.metrics;
 
+import com.sun.management.OperatingSystemMXBean;
 import neoforge_carpet.i18n.CarpetLanguage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -11,6 +12,7 @@ import net.minecraft.util.TimeUtil;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.NaturalSpawner;
 
+import java.lang.management.ManagementFactory;
 import java.util.List;
 import java.util.Locale;
 
@@ -51,6 +53,60 @@ public final class ServerMetrics {
             return ChatFormatting.YELLOW;
         }
         return ChatFormatting.GREEN;
+    }
+
+    record LoadSample(double cpu, long heapUsed, long heapMax) {
+        private static final double GIBIBYTE = 1L << 30;
+
+        static LoadSample read() {
+            var os = ManagementFactory.getOperatingSystemMXBean();
+            double cpu = os instanceof OperatingSystemMXBean process ? process.getProcessCpuLoad() : -1.0;
+            var heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+            return new LoadSample(cpu, heap.getUsed(), heap.getMax());
+        }
+
+        Component format(CarpetLanguage language) {
+            boolean cpuAvailable = Double.isFinite(cpu) && cpu >= 0.0;
+            String cpuText = cpuAvailable ? String.format(Locale.ROOT, "%.1f%%", cpu * 100.0) : "—";
+            double heapLoad = heapMax > 0 ? (double) heapUsed / heapMax : -1.0;
+            String heapText = heapMax > 0
+                    ? String.format(Locale.ROOT, "%.2f / %.2f GiB", heapUsed / GIBIBYTE, heapMax / GIBIBYTE)
+                    : String.format(Locale.ROOT, "%.2f GiB", heapUsed / GIBIBYTE);
+            return language.text("server_load.cpu")
+                    .append(Component.literal(cpuText).withStyle(cpuColor(cpuAvailable ? cpu : -1.0)))
+                    .append("  ·  ")
+                    .append(language.text("server_load.heap"))
+                    .append(Component.literal(heapText).withStyle(heapColor(heapLoad)));
+        }
+
+        private static ChatFormatting cpuColor(double load) {
+            if (load < 0.0) {
+                return ChatFormatting.GRAY;
+            }
+            if (load >= 0.90) {
+                return ChatFormatting.LIGHT_PURPLE;
+            }
+            if (load >= 0.80) {
+                return ChatFormatting.DARK_RED;
+            }
+            if (load >= 0.70) {
+                return ChatFormatting.RED;
+            }
+            if (load >= 0.50) {
+                return ChatFormatting.GOLD;
+            }
+            if (load >= 0.30) {
+                return ChatFormatting.YELLOW;
+            }
+            return ChatFormatting.GREEN;
+        }
+
+        private static ChatFormatting heapColor(double load) {
+            if (load < 0.0) {
+                return ChatFormatting.GRAY;
+            }
+            return load >= 0.95 ? ChatFormatting.LIGHT_PURPLE : tpsColor(load, 1.0);
+        }
     }
 
     public static List<Component> mobcaps(ServerLevel level, CarpetLanguage language) {

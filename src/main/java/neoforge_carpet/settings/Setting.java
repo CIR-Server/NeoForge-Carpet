@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.DoublePredicate;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -72,11 +73,17 @@ public final class Setting<T> {
 
     public static Setting<Double> decimal(String name, List<String> categories, String description,
                                           double defaultValue, double min, double max, String... options) {
+        return decimal(name, categories, description, defaultValue, min, max, value -> true, options);
+    }
+
+    public static Setting<Double> decimal(String name, List<String> categories, String description,
+                                          double defaultValue, double min, double max, DoublePredicate allowed,
+                                          String... options) {
         return new Setting<>(name, categories, description, defaultValue, List.of(options),
                 raw -> {
                     double value = Double.parseDouble(raw.strip());
-                    if (Double.isNaN(value) || value < min || value > max) {
-                        throw new IllegalArgumentException("value must be between " + min + " and " + max);
+                    if (!Double.isFinite(value) || value < min || value > max || !allowed.test(value)) {
+                        throw new IllegalArgumentException("invalid decimal rule value " + raw);
                     }
                     return value;
                 }, false, 0, 0, min, max);

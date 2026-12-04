@@ -4,6 +4,7 @@ package neoforge_carpet.rules.commands;
 import neoforge_carpet.command.InfoCommands;
 import neoforge_carpet.command.SpawnCommands;
 import neoforge_carpet.command.TestCarpetCommand;
+import neoforge_carpet.i18n.CarpetLanguage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -40,6 +41,13 @@ public final class CommandRules {
 
     public static void register(IEventBus bus) {
         NeoForge.EVENT_BUS.addListener(CommandRules::registerCommands);
+        setTrackingHook((player, level, pos) -> {
+            if (!SpawnTracking.isActive(level.getServer())) {
+                return false;
+            }
+            SpawnTracking.report(level.getServer(), CarpetLanguage.forPlayer(player)).forEach(player::sendSystemMessage);
+            return true;
+        });
     }
 
     private static void registerCommands(RegisterCommandsEvent event) {
@@ -52,8 +60,8 @@ public final class CommandRules {
     }
 
     public static void clear() {
-        // The tracking hook is code-level wiring, not server state: keep it installed
-        // across server restarts so the tracking side only registers it once.
+        SpawnTracking.clear();
+        SpawnControls.clear();
     }
 
     /** Installs the black-carpet tracking hook. Pass {@code null} to remove it. */

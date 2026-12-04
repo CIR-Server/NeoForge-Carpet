@@ -32,4 +32,10 @@ The explosions logger follows the `brief` and `full` formats and impact grouping
 
 The shape formulas and syntax of `/draw` are adapted from [Fabric Carpet 1.4.147's DrawCommand](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/commands/DrawCommand.java) under MIT.
 
+The syntax and report conventions for `/profile`, the spawn-candidate scan for `/perimeterinfo`, and the villager tracking modes of `/track` are adapted from [Fabric Carpet 1.4.147](https://github.com/gnembon/fabric-carpet/tree/1.4.147) and [Carpet: NeoForged 1.0.8](https://github.com/chililisoup/neoforge-carpet/tree/1.0.8) under MIT.
+
+The spawn command syntax, natural spawning controls and pathfinding visualization are adapted from [Fabric Carpet 1.4.147](https://github.com/gnembon/fabric-carpet/tree/1.4.147) and [Carpet: NeoForged 1.0.8](https://github.com/chililisoup/neoforge-carpet/tree/1.0.8) under MIT. They use the natural spawning and pathfinder calls on NeoForge.
+
+The TNT ray sampling cache and fixed range follow [Fabric Carpet 1.4.147's OptimizedExplosion](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/helpers/OptimizedExplosion.java) under MIT. The cache is scoped to one blast and feeds the native NeoForge explosion routine.
+
 The circular project logo uses visual references from [Fabric Carpet](https://github.com/gnembon/fabric-carpet) and [NeoForge branding](https://github.com/neoforged/.github).

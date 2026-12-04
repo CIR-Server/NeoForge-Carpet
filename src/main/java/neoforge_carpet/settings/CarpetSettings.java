@@ -146,6 +146,11 @@ public final class CarpetSettings {
     public static final Setting<Boolean> tntPrimerMomentumRemoved =
             Setting.bool("tntPrimerMomentumRemoved", List.of("creative", "tnt"),
                     "rules.tnt_primer_momentum_removed_description", false);
+    public static final Setting<Boolean> optimizedTNT =
+            Setting.bool("optimizedTNT", TNT, "rules.optimized_tnt_description", false);
+    public static final Setting<Double> tntRandomRange =
+            Setting.decimal("tntRandomRange", TNT, "rules.tnt_random_range_description",
+                    -1.0, -1.0, Float.MAX_VALUE, value -> value == -1.0 || value >= 0.0, "-1", "0", "0.5", "1");
     public static final Setting<Double> hardcodeTNTangle =
             Setting.decimal("hardcodeTNTangle", TNT, "rules.hardcode_tnt_angle_description", -1.0, -1.0, 360.0, "-1");
     public static final Setting<Boolean> tntDoNotUpdate =
@@ -209,8 +214,8 @@ public final class CarpetSettings {
                     "rules.carpet_command_permission_level_description", "ops");
     public static final Setting<String> defaultLoggers =
             Setting.text("defaultLoggers", List.of("creative", "survival"), "rules.default_loggers_description",
-                    "none", false, "none", "tps", "mobcaps", "carpetLegacyMobcaps",
-                    "tps,mobcaps", "tps,carpetLegacyMobcaps");
+                    "none", false, "none", "tps", "serverLoad", "mobcaps", "carpetLegacyMobcaps",
+                    "tps,serverLoad", "tps,mobcaps", "tps,carpetLegacyMobcaps");
     public static final Setting<Boolean> ctrlQCraftingFix =
             Setting.bool("ctrlQCraftingFix", List.of("bugfix", "survival"), "rules.ctrl_q_crafting_fix_description", false);
     public static final Setting<Boolean> xpNoCooldown =
@@ -354,6 +359,15 @@ public final class CarpetSettings {
             ModConfigSpec.IntValue value = builder.comment(comment)
                     .defineInRange(rule.name, defaultValue, rule.intMin(), rule.intMax());
             ((Setting<Integer>) rule).bind(guarded(value, defaultValue), applied -> {
+                value.set(applied);
+                value.save();
+            });
+        } else if (rule == tntRandomRange) {
+            Number defaultValue = tntRandomRange.defaultValue;
+            ModConfigSpec.ConfigValue<Number> value = builder.comment(comment).define(rule.name, defaultValue,
+                    option -> option instanceof Number number && rule.acceptsForConfig(number.toString()));
+            var read = guarded(value, defaultValue);
+            tntRandomRange.bind(() -> read.get().doubleValue(), applied -> {
                 value.set(applied);
                 value.save();
             });

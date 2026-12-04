@@ -1,7 +1,11 @@
 package neoforge_carpet.command;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import neoforge_carpet.NeoForgeCarpet;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.i18n.CarpetLanguage;
@@ -15,7 +19,6 @@ import neoforge_carpet.settings.CarpetSettings;
 import neoforge_carpet.settings.Setting;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -26,10 +29,12 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
 import static net.minecraft.commands.Commands.argument;
@@ -39,7 +44,6 @@ public final class CarpetCommands {
     private static final Set<String> REFRESHES_COMMANDS = Set.of(
             "commandSpawn", "commandLog", "commandProfile", "commandInfo", "commandPerimeterInfo",
             "commandDraw", "commandTrackAI", "commandLifeTime", "commandBot");
-    private static final List<String> TOGGLE_VALUES = List.of("true", "false");
 
     private CarpetCommands() {
     }
@@ -53,27 +57,23 @@ public final class CarpetCommands {
                         .then(literal("defaults")
                                 .executes(context -> listDefaults(context.getSource())))
                         .then(argument("tag", StringArgumentType.greedyString())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(Stream.concat(
-                                        CarpetSettings.categories().stream(),
-                                        CarpetSettings.rules().stream().map(rule -> rule.name)), builder))
+                                .suggests(CarpetCommands::suggestRuleSearch)
                                 .executes(context -> listRules(context.getSource(),
                                         StringArgumentType.getString(context, "tag")))))
                 .then(literal("setDefault")
                         .requires(CarpetCommands::canEditRules)
                         .then(argument("rule", StringArgumentType.word())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                                .suggests((context, builder) -> suggestMatches(
                                         CarpetSettings.rules().stream().map(rule -> rule.name), builder))
                                 .then(argument("value", StringArgumentType.greedyString())
-                                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(
-                                                suggestionFor(context.getSource(), StringArgumentType.getString(context, "rule")),
-                                                builder))
+                                        .suggests(CarpetCommands::suggestRuleValues)
                                         .executes(context -> setDefault(context.getSource(),
                                                 CarpetSettings.find(StringArgumentType.getString(context, "rule")),
                                                 StringArgumentType.getString(context, "value"))))))
                 .then(literal("removeDefault")
                         .requires(CarpetCommands::canEditRules)
                         .then(argument("rule", StringArgumentType.word())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                                .suggests((context, builder) -> suggestMatches(
                                         CarpetSettings.savedDefaults().stream().map(rule -> rule.name), builder))
                                 .executes(context -> removeDefault(context.getSource(),
                                         CarpetSettings.find(StringArgumentType.getString(context, "rule"))))))
@@ -83,15 +83,29 @@ public final class CarpetCommands {
                 .then(literal("mobcaps")
                         .executes(context -> mobcaps(context.getSource(), context.getSource().getLevel()))
                         .then(argument("dimension", DimensionArgument.dimension())
+                                .suggests((context, builder) -> suggestMatches(
+                                        context.getSource().getServer().levelKeys().stream()
+                                                .map(key -> key.location().toString()), builder))
                                 .executes(context -> mobcaps(context.getSource(),
                                         DimensionArgument.getDimension(context, "dimension")))))
-                .then(counter());
+                .then(counter())
+                .then(argument("rule", StringArgumentType.word())
+                        .suggests(CarpetCommands::suggestRoot)
+                        .executes(CarpetCommands::inspectOrFindRule)
+                        .then(argument("value", StringArgumentType.greedyString())
+                                .requires(CarpetCommands::canEditRules)
+                                .suggests(CarpetCommands::suggestRuleValues)
+                                .executes(context -> changeRule(context.getSource(), findRule(context),
+                                        StringArgumentType.getString(context, "value")))));
         for (Setting<?> rule : CarpetSettings.rules()) {
             carpet.then(ruleCommand(rule));
         }
         dispatcher.register(carpet);
         dispatcher.register(counter().requires(source -> CarpetSettings.hopperCounters.value()));
         LogCommands.register(dispatcher);
+        ProfileCommands.register(dispatcher);
+        PerimeterCommands.register(dispatcher, event.getBuildContext());
+        TrackCommands.register(dispatcher, event.getBuildContext());
         LifetimeCommands.register(dispatcher);
         LanguageCommands.register(dispatcher);
         PlayerCommands.register(dispatcher);
@@ -141,9 +155,7 @@ public final class CarpetCommands {
         String search = query.strip().toLowerCase(Locale.ROOT);
         int matches = 0;
         for (Setting<?> rule : CarpetSettings.rules()) {
-            if (search.isEmpty() || rule.name.toLowerCase(Locale.ROOT).contains(search)
-                    || rule.categories.contains(search)
-                    || language.string(rule.description).toLowerCase(Locale.ROOT).contains(search)) {
+            if (matchesRule(rule, language, search)) {
                 matches += reply(source, ruleSummary(rule, rule.asString()));
             }
         }
@@ -167,22 +179,35 @@ public final class CarpetCommands {
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> ruleCommand(Setting<?> rule) {
-        var command = literal(rule.name)
-                .executes(context -> showRule(context.getSource(), rule, false));
+        var command = literal(rule.name).executes(context -> showRule(context.getSource(), rule, false));
         if (rule.defaultValue instanceof Boolean) {
-            return command.then(argument("enabled", com.mojang.brigadier.arguments.BoolArgumentType.bool())
+            return command.then(argument("enabled", BoolArgumentType.bool())
                     .requires(CarpetCommands::canEditRules)
+                    .suggests((context, builder) -> suggestMatches(rule.suggestions().stream(), builder))
                     .executes(context -> changeRule(context.getSource(), rule,
-                            Boolean.toString(com.mojang.brigadier.arguments.BoolArgumentType.getBool(context, "enabled")))));
+                            Boolean.toString(BoolArgumentType.getBool(context, "enabled")))));
         }
         return command.then(argument("value", StringArgumentType.greedyString())
                 .requires(CarpetCommands::canEditRules)
-                .suggests((context, builder) -> SharedSuggestionProvider.suggest(rule.suggestions(), builder))
-                .executes(context -> changeRule(context.getSource(), rule,
-                        StringArgumentType.getString(context, "value"))));
+                .suggests((context, builder) -> suggestMatches(rule.suggestions().stream(), builder))
+                .executes(context -> changeRule(context.getSource(), rule, StringArgumentType.getString(context, "value"))));
+    }
+
+    private static int inspectOrFindRule(CommandContext<CommandSourceStack> context) {
+        Setting<?> rule = findRule(context);
+        return rule == null ? listRules(context.getSource(), StringArgumentType.getString(context, "rule"))
+                : showRule(context.getSource(), rule, false);
+    }
+
+    private static Setting<?> findRule(CommandContext<CommandSourceStack> context) {
+        return CarpetSettings.find(StringArgumentType.getString(context, "rule"));
     }
 
     private static int changeRule(CommandSourceStack source, Setting<?> rule, String value) {
+        if (rule == null) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.unknown_rule"));
+            return 0;
+        }
         if (!tryApplyRule(source, rule, value, false)) {
             return 0;
         }
@@ -225,6 +250,10 @@ public final class CarpetCommands {
         try {
             if (rule == CarpetSettings.disablePVP) {
                 PvpRules.changeDisableSetting(source.getServer(), CarpetSettings.disablePVP.parse(value), saveDefault);
+            } else if (rule == CarpetSettings.tntRandomRange && !CarpetSettings.optimizedTNT.value()
+                    && CarpetSettings.tntRandomRange.parse(value) >= 0.0) {
+                source.sendFailure(CarpetLanguage.forSource(source).text("rules.tnt_random_range_needs_optimization"));
+                return false;
             } else {
                 rule.setFromString(value, saveDefault);
             }
@@ -250,9 +279,43 @@ public final class CarpetCommands {
         }
     }
 
-    private static List<String> suggestionFor(CommandSourceStack source, String ruleName) {
-        Setting<?> rule = CarpetSettings.find(ruleName);
-        return rule == null ? List.of() : rule.suggestions();
+    private static CompletableFuture<Suggestions> suggestRoot(CommandContext<CommandSourceStack> context,
+                                                               SuggestionsBuilder builder) {
+        Stream<String> subcommands = Stream.of("list", "tps", "mobcaps", "counter");
+        if (canEditRules(context.getSource())) {
+            subcommands = Stream.concat(subcommands, Stream.of("setDefault", "removeDefault"));
+        }
+        return suggestMatches(Stream.concat(subcommands, CarpetSettings.rules().stream().map(rule -> rule.name)), builder);
+    }
+
+    private static CompletableFuture<Suggestions> suggestRuleSearch(CommandContext<CommandSourceStack> context,
+                                                                     SuggestionsBuilder builder) {
+        String query = builder.getRemainingLowerCase().strip();
+        CarpetLanguage language = CarpetLanguage.forSource(context.getSource());
+        if ("defaults".contains(query)) {
+            builder.suggest("defaults");
+        }
+        CarpetSettings.categories().stream().filter(category -> category.contains(query)).forEach(builder::suggest);
+        CarpetSettings.rules().stream().filter(rule -> matchesRule(rule, language, query))
+                .map(rule -> rule.name).forEach(builder::suggest);
+        return builder.buildFuture();
+    }
+
+    private static boolean matchesRule(Setting<?> rule, CarpetLanguage language, String search) {
+        return rule.name.toLowerCase(Locale.ROOT).contains(search) || rule.categories.contains(search)
+                || language.string(rule.description).toLowerCase(Locale.ROOT).contains(search);
+    }
+
+    private static CompletableFuture<Suggestions> suggestRuleValues(CommandContext<CommandSourceStack> context,
+                                                                     SuggestionsBuilder builder) {
+        Setting<?> rule = findRule(context);
+        return rule == null ? builder.buildFuture() : suggestMatches(rule.suggestions().stream(), builder);
+    }
+
+    private static CompletableFuture<Suggestions> suggestMatches(Stream<String> candidates, SuggestionsBuilder builder) {
+        String query = builder.getRemainingLowerCase();
+        candidates.filter(name -> name.toLowerCase(Locale.ROOT).contains(query)).forEach(builder::suggest);
+        return builder.buildFuture();
     }
 
     private static MutableComponent ruleSummary(Setting<?> rule, String value) {
@@ -314,7 +377,11 @@ public final class CarpetCommands {
                                         .text("counter.reset_color", color.getName()));
                             })));
         }
-        return command;
+        return command.then(argument("colorSearch", StringArgumentType.word()).suggests((context, builder) -> {
+            Stream<String> actions = context.getSource().hasPermission(2)
+                    ? Stream.of("realtime", "reset") : Stream.of("realtime");
+            return suggestMatches(Stream.concat(actions, Arrays.stream(DyeColor.values()).map(DyeColor::getName)), builder);
+        }));
     }
 
     private static int mobcaps(CommandSourceStack source, ServerLevel level) {

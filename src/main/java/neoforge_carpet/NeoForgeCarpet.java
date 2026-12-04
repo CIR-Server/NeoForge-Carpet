@@ -5,6 +5,9 @@ import neoforge_carpet.command.CarpetCommands;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.MetricsHud;
+import neoforge_carpet.metrics.PerimeterScans;
+import neoforge_carpet.metrics.ServerProfiles;
+import neoforge_carpet.metrics.VillagerTracking;
 import neoforge_carpet.metrics.lifetime.LifetimeTracker;
 import neoforge_carpet.player.BotInventoryUi;
 import neoforge_carpet.player.BotRoster;
@@ -59,6 +62,7 @@ public final class NeoForgeCarpet {
         CarpetSettings.commandLifeTime.onChange(LifetimeTracker::permissionChanged);
         NeoForge.EVENT_BUS.addListener(CarpetCommands::register);
         NeoForge.EVENT_BUS.addListener(MetricsHud::tick);
+        NeoForge.EVENT_BUS.addListener(PerimeterScans::tick);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LifetimeTracker::entityJoined);
         NeoForge.EVENT_BUS.addListener(LifetimeTracker::entityLeft);
         // Codex's explosion seam: clear only the affected blocks, keep damage and knockback.
@@ -83,6 +87,9 @@ public final class NeoForgeCarpet {
         });
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
             MetricsHud.clear();
+            ServerProfiles.clear(event.getServer());
+            PerimeterScans.clear(event.getServer());
+            VillagerTracking.reset(event.getServer());
             LifetimeTracker.clear(event.getServer());
             HopperCounter.clearAll();
             RuleHooks.clear();

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import neoforge_carpet.metrics.MetricsHud;
 import neoforge_carpet.metrics.MetricsHud.Kind;
+import neoforge_carpet.rules.tnt.TntExplosionSources;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -12,8 +13,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.item.PrimedTnt;
-import net.minecraft.world.entity.vehicle.MinecartTNT;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
@@ -52,7 +51,7 @@ public final class ExplosionLogHelper {
         }
         Explosion explosion = event.getExplosion();
         Entity source = explosion.getDirectSourceEntity();
-        boolean tnt = isDelayedTnt(source);
+        boolean tnt = TntExplosionSources.isDelayedTnt(source);
         if (logTnt && tnt && source instanceof TNTLogHelper.TrackedTnt primed) {
             primed.neoforgeCarpet$logDetonation();
         }
@@ -69,12 +68,6 @@ public final class ExplosionLogHelper {
         var modLog = new ExplosionLogHelper(false);
         modLog.tnt = tnt;
         modLog.publish(level, explosion, access.neoforgeCarpet$createsFire(), false, event);
-    }
-
-    private static boolean isDelayedTnt(Entity source) {
-        // Detonate is the proof of an explosion. These sources also have a known fuse.
-        return (source instanceof PrimedTnt || (source instanceof MinecartTNT cart && cart.isPrimed()))
-                && BuiltInRegistries.ENTITY_TYPE.getKey(source.getType()).getPath().contains("tnt");
     }
 
     private void publish(ServerLevel level, Explosion explosion, boolean fire, boolean affectsBlocks,

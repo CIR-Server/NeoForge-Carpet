@@ -52,12 +52,11 @@ public final class MetricsHud {
     }
 
     /**
-     * Every logger this mod registers. Names, defaults and option lists match Carpet's
-     * {@code LoggerRegistry.registerLoggers}; {@code carpetLegacyMobcaps} is the local
-     * second mobcap style (original Carpet formatting instead of the two-line layout).
+     * Upstream loggers and the additional NeoForge Carpet diagnostics.
      */
     public enum Kind {
         TPS("tps", "", new String[0]),
+        SERVER_LOAD("serverLoad", "", new String[0]),
         PACKETS("packets", "", new String[0]),
         LIFETIME("lifetime", "", new String[0]),
         MOBCAPS("mobcaps", "dynamic", new String[]{"dynamic", "overworld", "nether", "end"}),
@@ -68,7 +67,8 @@ public final class MetricsHud {
         TNT("tnt", "brief", new String[]{"brief", "full"}),
         EXPLOSIONS("explosions", "brief", new String[]{"brief", "full"}),
         FALLING_BLOCKS("fallingBlocks", "brief", new String[]{"brief", "full"}),
-        PROJECTILES("projectiles", "brief", new String[]{"brief", "full"});
+        PROJECTILES("projectiles", "brief", new String[]{"brief", "full"}),
+        PATHFINDING("pathfinding", "20", new String[]{"2", "5", "10", "20"});
 
         private final String commandName;
         private final String defaultOption;
@@ -98,7 +98,7 @@ public final class MetricsHud {
 
         /** True for loggers delivered through the Tab footer instead of chat. */
         public boolean isHud() {
-            return this == TPS || this == PACKETS || this == MOBCAPS
+            return this == TPS || this == SERVER_LOAD || this == PACKETS || this == MOBCAPS
                     || this == CARPET_LEGACY_MOBCAPS || this == COUNTER || this == LIFETIME;
         }
     }
@@ -326,6 +326,9 @@ public final class MetricsHud {
         if (subscription.has(Kind.TPS)) {
             appendLine(footer, samples.tps());
         }
+        if (subscription.has(Kind.SERVER_LOAD)) {
+            appendLine(footer, samples.serverLoad(language));
+        }
         String option = subscription.option(Kind.MOBCAPS);
         if (option != null) {
             appendLine(footer, samples.mobcaps(levelFor(player, option), false, language));
@@ -445,8 +448,10 @@ public final class MetricsHud {
         private final Map<ResourceKey<Level>, Component> legacyMobcaps = new HashMap<>();
         private final Map<CarpetLanguage, Map<ResourceKey<Level>, Component>> lifetimes = new HashMap<>();
         private final Map<CarpetLanguage, Map<DyeColor, Component>> counters = new HashMap<>();
+        private final Map<CarpetLanguage, Component> loadLines = new HashMap<>();
         private Component tps;
         private Component packets;
+        private ServerMetrics.LoadSample load;
 
         private Samples(MinecraftServer server) {
             this.server = server;
@@ -457,6 +462,13 @@ public final class MetricsHud {
                 tps = ServerMetrics.tps(server);
             }
             return tps;
+        }
+
+        private Component serverLoad(CarpetLanguage language) {
+            if (load == null) {
+                load = ServerMetrics.LoadSample.read();
+            }
+            return loadLines.computeIfAbsent(language, load::format);
         }
 
         private Component packets() {
