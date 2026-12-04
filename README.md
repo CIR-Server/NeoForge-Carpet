@@ -1,4 +1,4 @@
-# NeoForge Carpet
+# NeoForge Carpet for 1.21.1
 
 [![Minecraft 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-green)](https://www.minecraft.net/)
 [![NeoForge 21.1.267+](https://img.shields.io/badge/NeoForge-21.1.267%2B-orange)](https://neoforged.net/)
@@ -8,6 +8,10 @@
 > **NeoForge Carpet is in alpha testing. Back up your world before installing or upgrading, and test on a copy of the save.**
 >
 > **NeoForge Carpet 仍处于 Alpha 测试阶段。安装或升级前请先备份存档，并在副本上测试。**
+
+>**Cannot be installed with Rolling Gate, Carpet Neoforged, Bedsheet.**
+>
+>**无法与Rolling Gate, Carpet Neoforged, Bedsheet, 和Curtain同时安装。**
 
 NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github.com/gnembon/fabric-carpet). It brings most of Carpet's core tools to Minecraft 1.21.1, including diagnostics, hopper counters, fake players and Scarpet.
 
