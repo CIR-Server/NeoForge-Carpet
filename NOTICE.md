@@ -38,4 +38,10 @@ The spawn command syntax, natural spawning controls and pathfinding visualizatio
 
 The TNT ray sampling cache and fixed range follow [Fabric Carpet 1.4.147's OptimizedExplosion](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/helpers/OptimizedExplosion.java) under MIT. The cache is scoped to one blast and feeds the native NeoForge explosion routine.
 
+The `creativeNoClip` rule adapts the flight, placement, piston, shulker lid, portal, and terrain visibility hooks from [Fabric Carpet 1.4.147](https://github.com/gnembon/fabric-carpet/tree/1.4.147) and [Carpet: NeoForged 1.0.8](https://github.com/chililisoup/neoforge-carpet/tree/1.0.8) under MIT.
+
+The [Carpet TIS Addition rule documentation](https://carpet.tis.world/docs/rules#creativeopencontainerforcibly) is the behavioral reference for `creativeOpenContainerForcibly`. This mod implements the rule using the container interaction and menu APIs in Minecraft 1.21.1 on NeoForge.
+
+The `movableBlockEntities` piston exclusions and carried-block data follow [Fabric Carpet 1.4.147](https://github.com/gnembon/fabric-carpet/tree/1.4.147) and [Carpet: NeoForged 1.0.8](https://github.com/chililisoup/neoforge-carpet/tree/1.0.8) under MIT. The `fastRedstoneDust` breadth-first walk adapts theosib's [RedstoneWireTurbo](https://github.com/chililisoup/neoforge-carpet/blob/1.0.8/src/main/java/carpet/helpers/RedstoneWireTurbo.java), including the shape update changes credited to Space Walker, under the same license.
+
 The circular project logo uses visual references from [Fabric Carpet](https://github.com/gnembon/fabric-carpet) and [NeoForge branding](https://github.com/neoforged/.github).

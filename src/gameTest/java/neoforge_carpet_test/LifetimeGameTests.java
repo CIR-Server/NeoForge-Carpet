@@ -19,6 +19,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
@@ -29,6 +30,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -36,17 +39,23 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.WitherSkullBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 @GameTestHolder(PortGameTests.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -531,6 +540,9 @@ public final class LifetimeGameTests {
             test.assertTrue(added.contains("existing " + (before.existing() + 1))
                     && added.contains("loaded " + (before.loaded() + 1))
                     && added.contains("added 1 · removed 0"), added);
+            if (ModList.get().isLoaded("create")) {
+                verifySablePhysicalOutput(test, console, subLevelType, structure, pos);
+            }
             remove.invoke(container, structure, reasons.getField("REMOVED").get(null));
             structure = null;
             String removed = console.run("lifetime sable");
@@ -565,6 +577,193 @@ public final class LifetimeGameTests {
             }
         }
         test.fail("Blasting did not finish");
+    }
+
+    @GameTest(template = "hopper_counter", batch = "lifetime_mob_spawning")
+    public static void reportsMobSpawnReasons(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        var console = new TestConsole(test);
+        console.run("lifetime tracking restart");
+        try {
+            BlockPos spawn = test.absolutePos(new BlockPos(3, 2, 2));
+            test.assertTrue(EntityType.ZOMBIE.spawn(level, spawn, MobSpawnType.NATURAL) != null,
+                    "The natural spawn candidate was not added");
+            test.assertTrue(EntityType.ZOMBIE.spawn(level, spawn.east(), MobSpawnType.REINFORCEMENT) != null,
+                    "The reinforcement candidate was not added");
+
+            BlockPos spawnerPos = new BlockPos(5, 2, 2);
+            test.setBlock(spawnerPos, Blocks.SPAWNER);
+            SpawnerBlockEntity spawner = (SpawnerBlockEntity) level.getBlockEntity(test.absolutePos(spawnerPos));
+            var customMob = EntityType.ZOMBIE.create(level);
+            customMob.setPos(Vec3.atBottomCenterOf(spawn.east(3)));
+            // A spawner with custom entity NBT fires the event without calling Mob.finalizeSpawn.
+            EventHooks.finalizeMobSpawnSpawner(customMob, level, level.getCurrentDifficultyAt(customMob.blockPosition()),
+                    MobSpawnType.SPAWNER, null, spawner.getSpawner(), false);
+            test.assertTrue(customMob.getSpawnType() == null && level.addFreshEntity(customMob),
+                    "The spawner fixture could not exercise the event-only path");
+            String zombies = console.run("lifetime minecraft:zombie spawning");
+            test.assertTrue(zombies.contains("natural spawning ×1") && zombies.contains("zombie reinforcement ×1")
+                    && zombies.contains("spawner ×1") && !zombies.contains("unspecified entry"),
+                    "Unexpected zombie sources " + zombies);
+
+            var raid = new Raid(45678, level, spawn);
+            var raider = EntityType.PILLAGER.create(level);
+            raid.joinRaid(1, raider, spawn, false);
+            test.assertTrue(EntityType.PILLAGER.spawn(level, spawn.east(), MobSpawnType.EVENT) != null,
+                    "Could not spawn the non-raid event pillager");
+            String pillagers = console.run("lifetime minecraft:pillager spawning");
+            test.assertTrue(pillagers.contains("raid ×1") && pillagers.contains("game event ×1"),
+                    "A general event was attributed to a raid " + pillagers);
+            raid.stop();
+
+            BlockPos infested = new BlockPos(7, 2, 2);
+            test.setBlock(infested, Blocks.INFESTED_STONE);
+            level.destroyBlock(test.absolutePos(infested), true);
+            var unknown = EntityType.SILVERFISH.create(level);
+            unknown.setPos(Vec3.atBottomCenterOf(spawn));
+            test.assertTrue(level.addFreshEntity(unknown), "Could not add the direct-spawn control silverfish");
+            String silverfish = console.run("lifetime minecraft:silverfish spawning");
+            test.assertTrue(silverfish.contains("infested block broken ×1") && silverfish.contains("unspecified entry ×1")
+                    && console.hasColor("infested block broken", 0xC6A179), "Unexpected silverfish sources " + silverfish);
+
+            BlockPos ironBase = new BlockPos(10, 2, 2);
+            test.setBlock(ironBase, Blocks.IRON_BLOCK);
+            for (int offset = -1; offset <= 1; offset++) {
+                test.setBlock(ironBase.above().offset(offset, 0, 0), Blocks.IRON_BLOCK);
+            }
+            test.setBlock(ironBase.above(2), Blocks.CARVED_PUMPKIN);
+            assertSource(test, console, "minecraft:iron_golem spawning", "summoning ×1");
+
+            BlockPos witherBase = new BlockPos(15, 2, 2);
+            test.setBlock(witherBase, Blocks.SOUL_SAND);
+            for (int offset = -1; offset <= 1; offset++) {
+                test.setBlock(witherBase.above().offset(offset, 0, 0), Blocks.SOUL_SAND);
+                test.setBlock(witherBase.above(2).offset(offset, 0, 0), Blocks.WITHER_SKELETON_SKULL);
+            }
+            WitherSkullBlock.checkSpawn(level, test.absolutePos(witherBase.above(2).east()));
+            assertSource(test, console, "minecraft:wither spawning", "summoning ×1");
+            level.getEntities(EntityType.WITHER, new AABB(test.absolutePos(witherBase)).inflate(4), entity -> true)
+                    .forEach(Entity::discard);
+        } finally {
+            console.run("lifetime tracking stop");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "lifetime_cataclysm_respawn")
+    public static void reportsCataclysmBossRespawn(GameTestHelper test) throws ReflectiveOperationException {
+        if (!ModList.get().isLoaded("cataclysm")) {
+            test.succeed();
+            return;
+        }
+        ServerLevel level = test.getLevel();
+        var console = new TestConsole(test);
+        BlockPos relative = new BlockPos(3, 2, 2);
+        BlockPos pos = test.absolutePos(relative);
+        var respawnerBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("cataclysm", "boss_respawner"));
+        var boss = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.fromNamespaceAndPath("cataclysm", "ignis"));
+        test.setBlock(relative, respawnerBlock);
+        var respawner = level.getBlockEntity(pos);
+        test.assertTrue(respawner != null, "The Cataclysm boss respawner was not placed");
+        respawner.getClass().getMethod("setEntityId", EntityType.class).invoke(respawner, boss);
+        var summon = respawner.getClass().getDeclaredMethod("spawnMyBoss", ServerLevel.class, BlockPos.class);
+        summon.setAccessible(true);
+
+        console.run("lifetime tracking restart");
+        try {
+            test.assertTrue((boolean) summon.invoke(respawner, level, pos.above()),
+                    "The Cataclysm boss respawner did not add a boss");
+            String report = console.run("lifetime cataclysm:ignis spawning");
+            test.assertTrue(report.contains("summoning ×1") && !report.contains("spawner ×"),
+                    "The respawned boss was classified as a regular spawner mob " + report);
+            level.getEntities(boss, new AABB(pos).inflate(5), entity -> true).forEach(Entity::discard);
+        } finally {
+            console.run("lifetime tracking stop");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "lifetime_create_contraption")
+    public static void reportsMovingFunnelIntakeAndOutput(GameTestHelper test) throws ReflectiveOperationException {
+        if (!ModList.get().isLoaded("create")) {
+            test.succeed();
+            return;
+        }
+        var console = new TestConsole(test);
+        ServerLevel level = test.getLevel();
+        BlockPos pos = test.absolutePos(new BlockPos(3, 3, 2));
+        Vec3 point = Vec3.atCenterOf(pos);
+
+        var contraptionType = Class.forName("com.simibubi.create.content.contraptions.Contraption");
+        var frame = Class.forName("com.simibubi.create.content.contraptions.bearing.BearingContraption")
+                .getConstructor(boolean.class, Direction.class).newInstance(false, Direction.UP);
+        var storage = contraptionType.getMethod("getStorage").invoke(frame);
+        storage.getClass().getMethod("initialize").invoke(storage);
+        var inventory = new ItemStackHandler(1);
+        storage.getClass().getMethod("attachExternal", IItemHandlerModifiable.class).invoke(storage, inventory);
+
+        var context = Class.forName("com.simibubi.create.content.contraptions.behaviour.MovementContext");
+        var constructContext = context.getConstructor(Level.class, StructureTemplate.StructureBlockInfo.class, contraptionType);
+        var funnel = Class.forName("com.simibubi.create.content.logistics.funnel.FunnelMovementBehaviour");
+        var visit = funnel.getMethod("visitNewPosition", context, BlockPos.class);
+        var behavior = funnel.getMethod("andesite").invoke(null);
+        var block = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "andesite_funnel"));
+        var extracting = (BooleanProperty) block.getStateDefinition().getProperty("extracting");
+        var state = block.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.DOWN);
+        var collector = constructContext.newInstance(level,
+                new StructureTemplate.StructureBlockInfo(BlockPos.ZERO, state.setValue(extracting, false), new CompoundTag()), frame);
+        var emitter = constructContext.newInstance(level,
+                new StructureTemplate.StructureBlockInfo(BlockPos.ZERO, state.setValue(extracting, true), new CompoundTag()), frame);
+        context.getField("position").set(collector, point);
+        context.getField("position").set(emitter, point);
+
+        console.run("lifetime tracking restart");
+        try {
+            inventory.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 63));
+            ItemEntity drop = drop(test, point, new ItemStack(Items.IRON_INGOT, 3));
+            visit.invoke(behavior, collector, pos);
+            test.assertTrue(!drop.isRemoved() && drop.getItem().getCount() == 2,
+                    "The contraption did not leave a partially transferred drop in the world");
+            assertSource(test, console, "minecraft:item minecraft:iron_ingot removal", "ended 0 · unfinished 1");
+
+            inventory.setStackInSlot(0, ItemStack.EMPTY);
+            visit.invoke(behavior, collector, pos);
+            test.assertTrue(drop.isRemoved() && inventory.getStackInSlot(0).getCount() == 2,
+                    "The moving funnel did not collect the remainder");
+            assertSource(test, console, "minecraft:item minecraft:iron_ingot removal", "Create contraption intake ×1");
+
+            visit.invoke(behavior, emitter, pos);
+            assertSource(test, console, "minecraft:item minecraft:iron_ingot spawning", "Create contraption output ×1");
+        } finally {
+            console.run("lifetime tracking stop");
+        }
+        test.succeed();
+    }
+
+    private static void verifySablePhysicalOutput(GameTestHelper test, TestConsole console, Class<?> subLevelType,
+                                                  Object structure, BlockPos original) throws ReflectiveOperationException {
+        Level level = test.getLevel();
+        var plot = subLevelType.getMethod("getPlot").invoke(structure);
+        var center = (BlockPos) plot.getClass().getMethod("getCenterBlock").invoke(plot);
+        BlockPos dropPos = new BlockPos(center.getX(), original.getY() + 1, center.getZ());
+        test.assertTrue(SableSubLevels.contains(level, dropPos), "The output fixture must emit from a Sable plot");
+        var frameType = Class.forName("com.simibubi.create.content.contraptions.Contraption");
+        Object frame = Class.forName("com.simibubi.create.content.contraptions.bearing.BearingContraption")
+                .getConstructor(boolean.class, Direction.class).newInstance(false, Direction.UP);
+        Object storage = frameType.getMethod("getStorage").invoke(frame);
+        storage.getClass().getMethod("initialize").invoke(storage);
+        var contextType = Class.forName("com.simibubi.create.content.contraptions.behaviour.MovementContext");
+        Object context = contextType.getConstructor(Level.class, StructureTemplate.StructureBlockInfo.class, frameType)
+                .newInstance(level, new StructureTemplate.StructureBlockInfo(BlockPos.ZERO,
+                        Blocks.OAK_PLANKS.defaultBlockState(), new CompoundTag()), frame);
+        contextType.getField("position").set(context, Vec3.atCenterOf(dropPos));
+        contextType.getField("motion").set(context, Vec3.ZERO);
+        var behavior = Class.forName("com.simibubi.create.content.logistics.funnel.FunnelMovementBehaviour")
+                .getMethod("andesite").invoke(null);
+        var movementBehavior = Class.forName("com.simibubi.create.api.behaviour.movement.MovementBehaviour");
+        movementBehavior.getMethod("collectOrDropItem", contextType, ItemStack.class)
+                .invoke(behavior, context, new ItemStack(Items.WHEAT));
+        assertSource(test, console, "minecraft:item minecraft:wheat spawning", "Create physics structure output ×1");
     }
 
     private static ItemEntity drop(GameTestHelper test, Vec3 position, ItemStack stack) {

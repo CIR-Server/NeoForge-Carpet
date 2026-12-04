@@ -10,6 +10,7 @@ import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.MetricsHud;
 import neoforge_carpet.mixin.ConnectionChannelAccessor;
 import neoforge_carpet.player.CarpetPlayer;
+import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
@@ -38,29 +39,37 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.LockCode;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -70,20 +79,26 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.network.connection.ConnectionType;
+import net.neoforged.neoforge.network.registration.ChannelAttributes;
+import net.neoforged.neoforge.network.registration.NetworkPayloadSetup;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 @Mod(PortGameTests.MOD_ID)
 @GameTestHolder(PortGameTests.MOD_ID)
@@ -99,6 +114,163 @@ public final class PortGameTests {
 
     public PortGameTests(IEventBus bus) {
         bus.addListener(PortGameTests::registerTestCapability);
+    }
+
+    @GameTest(template = "hopper_counter", batch = "creative_rules")
+    public static void creativeFlightNoClipRespectsModeAndRule(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        var channel = new EmbeddedChannel();
+        ServerPlayer player = mockCreativeRulePlayer(test, "CreativeClipTest", channel);
+        BlockPos wall = new BlockPos(2, 2, 2);
+        test.setBlock(wall, Blocks.STONE);
+        test.setBlock(wall.above(), Blocks.STONE);
+        Vec3 start = Vec3.atBottomCenterOf(test.absolutePos(wall.west()));
+        Vec3 step = new Vec3(1, 0, 0);
+        var rule = CarpetSettings.creativeNoClip;
+        boolean previous = rule.value();
+        try {
+            player.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
+            player.getAbilities().flying = true;
+            player.setPos(start);
+            rule.applyForSession(false);
+            player.doTick();
+            player.move(MoverType.SELF, step);
+            test.assertTrue(!player.noPhysics && player.getX() < start.x + step.x && player.canUsePortal(false),
+                    "Disabled creativeNoClip changed normal creative flight");
+
+            run(level.getServer(), level.getServer().createCommandSourceStack(), "carpet creativeNoClip true");
+            player.setPos(start);
+            player.setOnGround(true);
+            player.doTick();
+            player.move(MoverType.SELF, step);
+            test.assertTrue(player.noPhysics && !player.onGround() && player.getX() == start.x + step.x,
+                    "Creative flight could not enter the wall");
+            test.assertTrue(!player.canUsePortal(false), "A phasing player could still enter a portal");
+
+            player.setPos(start);
+            player.getAbilities().flying = false;
+            player.doTick();
+            player.move(MoverType.SELF, step);
+            test.assertTrue(!player.noPhysics && player.getX() < start.x + step.x,
+                    "Collision did not return after creative flight stopped");
+
+            player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+            player.setPos(start);
+            player.doTick();
+            test.assertTrue(!player.noPhysics && player.canUsePortal(false), "Survival inherited creative no-clip");
+
+            player.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
+            player.getAbilities().flying = true;
+            player.setPos(start);
+            player.doTick();
+            test.assertTrue(player.noPhysics, "Resuming creative flight did not restore no-clip");
+            rule.applyForSession(false);
+            player.doTick();
+            test.assertTrue(!player.noPhysics, "Disabling the rule left creative no-clip active");
+
+            player.gameMode.changeGameModeForPlayer(GameType.SPECTATOR);
+            player.setPos(start);
+            player.doTick();
+            test.assertTrue(player.noPhysics, "Disabling the rule removed vanilla spectator no-clip");
+        } finally {
+            rule.applyForSession(previous);
+            channel.finishAndReleaseAll();
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "creative_rules")
+    public static void creativeOpeningIgnoresObstructionAndHonorsLocks(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        var channel = new EmbeddedChannel();
+        ServerPlayer player = mockCreativeRulePlayer(test, "ContainerTester", channel);
+        BlockPos chest = new BlockPos(2, 2, 2);
+        BlockPos trapped = chest.east(2);
+        BlockPos ender = trapped.east(2);
+        BlockPos shulker = ender.east(2);
+        BlockPos left = shulker.east(2);
+        BlockPos right = left.east();
+        test.setBlock(chest, Blocks.CHEST);
+        test.setBlock(trapped, Blocks.TRAPPED_CHEST);
+        test.setBlock(ender, Blocks.ENDER_CHEST);
+        test.setBlock(shulker, Blocks.SHULKER_BOX.defaultBlockState().setValue(ShulkerBoxBlock.FACING, Direction.UP));
+        BlockState doubleChest = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH);
+        test.setBlock(left, doubleChest.setValue(ChestBlock.TYPE, ChestType.LEFT));
+        test.setBlock(right, doubleChest.setValue(ChestBlock.TYPE, ChestType.RIGHT));
+        for (BlockPos covered : List.of(chest, trapped, ender, shulker, right)) {
+            test.setBlock(covered.above(), Blocks.STONE);
+        }
+
+        var rule = CarpetSettings.creativeOpenContainerForcibly;
+        boolean previous = rule.value();
+        try {
+            player.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
+            rule.applyForSession(false);
+            for (BlockPos target : List.of(chest, trapped, ender, shulker, left, right)) {
+                assertContainerInteraction(test, player, target, null);
+            }
+
+            run(level.getServer(), level.getServer().createCommandSourceStack(), "carpet creativeOpenContainerForcibly true");
+            player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+            for (BlockPos target : List.of(chest, trapped, ender, shulker, left, right)) {
+                assertContainerInteraction(test, player, target, null);
+            }
+
+            player.gameMode.changeGameModeForPlayer(GameType.CREATIVE);
+            for (BlockPos target : List.of(chest, trapped, ender)) {
+                assertContainerInteraction(test, player, target, MenuType.GENERIC_9x3);
+            }
+            assertContainerInteraction(test, player, shulker, MenuType.SHULKER_BOX);
+            assertContainerInteraction(test, player, left, MenuType.GENERIC_9x6);
+            assertContainerInteraction(test, player, right, MenuType.GENERIC_9x6);
+
+            var lockedChest = level.getBlockEntity(test.absolutePos(right));
+            CompoundTag lockedData = lockedChest.saveWithoutMetadata(level.registryAccess());
+            new LockCode("Carpet Test Key").addToTag(lockedData);
+            lockedChest.loadWithComponents(lockedData, level.registryAccess());
+            assertContainerInteraction(test, player, left, null);
+            assertContainerInteraction(test, player, right, null);
+
+            player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+            assertContainerInteraction(test, player, chest, null);
+            test.assertTrue(level.getBlockState(test.absolutePos(chest)).getMenuProvider(level, test.absolutePos(chest)) == null,
+                    "A forced opening changed the ordinary obstruction check");
+        } finally {
+            player.closeContainer();
+            rule.applyForSession(previous);
+            channel.finishAndReleaseAll();
+        }
+        test.succeed();
+    }
+
+    private static void assertContainerInteraction(GameTestHelper test, ServerPlayer player, BlockPos target, MenuType<?> expected) {
+        ServerLevel level = test.getLevel();
+        BlockPos pos = test.absolutePos(target);
+        player.setPos(Vec3.atBottomCenterOf(pos.north()));
+        Vec3 click = Vec3.atCenterOf(pos).add(0, 0, -0.5);
+        player.gameMode.useItemOn(player, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND,
+                new BlockHitResult(click, Direction.NORTH, pos, false));
+        boolean opened = player.containerMenu != player.inventoryMenu;
+        test.assertTrue(expected == null ? !opened : opened && player.containerMenu.getType() == expected,
+                "Unexpected container interaction at " + target + " for " + player.gameMode.getGameModeForPlayer());
+        if (opened) {
+            player.closeContainer();
+        }
+    }
+
+    private static ServerPlayer mockCreativeRulePlayer(GameTestHelper test, String name, EmbeddedChannel channel) {
+        ServerLevel level = test.getLevel();
+        MinecraftServer server = level.getServer();
+        GameProfile profile = new GameProfile(UUID.randomUUID(), name);
+        ClientInformation client = clientLanguage("en_us");
+        ServerPlayer player = new ServerPlayer(server, level, profile, client);
+        Connection connection = new RecordingConnection();
+        ((ConnectionChannelAccessor) connection).neoforgeCarpet$setChannel(channel);
+        ChannelAttributes.setConnectionType(connection, ConnectionType.OTHER);
+        ChannelAttributes.setPayloadSetup(connection, NetworkPayloadSetup.empty());
+        player.connection = new ServerGamePacketListenerImpl(server, connection, player,
+                new CommonListenerCookie(profile, 0, client, false, ConnectionType.OTHER));
+        return player;
     }
 
     @GameTest(template = "hopper_counter", batch = "draw_command")
@@ -192,6 +364,88 @@ public final class PortGameTests {
             test.assertTrue(server.getPlayerList().getPlayerByName("BotScarpetCheck") == null,
                     "Scarpet did not disconnect the bot");
         }).thenSucceed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "scarpet_dimension")
+    public static void scarpetReportsPlayerDimensionChanges(GameTestHelper test) throws IOException {
+        var level = test.getLevel();
+        var server = level.getServer();
+        var nether = server.getLevel(Level.NETHER);
+        var end = server.getLevel(Level.END);
+        var output = new RecordingSource();
+        var source = server.createCommandSourceStack().withLevel(level).withSource(output);
+        String name = "ScarpetTraveller";
+        var player = new ServerPlayer(server, level, new GameProfile(UUID.randomUUID(), name), clientLanguage("en_us"));
+        var connection = new RecordingConnection();
+        var channel = new EmbeddedChannel();
+        ((ConnectionChannelAccessor) (Connection) connection).neoforgeCarpet$setChannel(channel);
+        NetworkRegistry.configureMockConnection(connection);
+        var players = server.getPlayerList();
+        players.placeNewPlayer(connection, player,
+                new CommonListenerCookie(player.getGameProfile(), 0, player.clientInformation(), false, ConnectionType.NEOFORGE));
+
+        String app = "carpet_dimension_test";
+        var script = server.getWorldPath(LevelResource.ROOT).resolve("scripts").resolve(app + ".sc");
+        try {
+            Files.createDirectories(script.getParent());
+            Files.writeString(script, """
+                    __config() -> {'scope' -> 'global'};
+                    global_events = 0;
+                    global_last = null;
+                    __on_player_changes_dimension(p, from_pos, from_dimension, to_pos, to_dimension) -> (
+                        global_events += 1;
+                        global_last = [query(p, 'name'), from_pos, from_dimension, to_pos, to_dimension];
+                    );
+                    """);
+            run(server, source, "script load " + app);
+
+            Vec3 from = Vec3.atCenterOf(test.absolutePos(new BlockPos(2, 2, 2)));
+            Vec3 inNether = new Vec3(6.5, 96, 7.25);
+            Vec3 inEnd = new Vec3(11.25, 72, 12.5);
+            player.changeDimension(new DimensionTransition(level, from, Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING));
+            var toNether = new DimensionTransition(nether, inNether, Vec3.ZERO, 0, 0, DimensionTransition.DO_NOTHING);
+            Consumer<EntityTravelToDimensionEvent> cancel = event -> {
+                if (event.getEntity() == player) {
+                    event.setCanceled(true);
+                }
+            };
+            NeoForge.EVENT_BUS.addListener(cancel);
+            try {
+                test.assertTrue(player.changeDimension(toNether) == null, "NeoForge did not cancel the test transition");
+            } finally {
+                NeoForge.EVENT_BUS.unregister(cancel);
+            }
+            assertScarpetDimension(test, source, output, app, "global_events == 0");
+
+            player.changeDimension(toNether);
+            assertScarpetDimension(test, source, output, app, "global_events == 1 && global_last == ['" + name + "',"
+                    + scarpetPosition(from) + ",'overworld'," + scarpetPosition(inNether) + ",'the_nether']");
+
+            player.teleportTo(end, inEnd.x, inEnd.y, inEnd.z, 0, 0);
+            assertScarpetDimension(test, source, output, app, "global_events == 2 && global_last == ['" + name + "',"
+                    + scarpetPosition(inNether) + ",'the_nether'," + scarpetPosition(inEnd) + ",'the_end']");
+
+            player.showEndCredits();
+            assertScarpetDimension(test, source, output, app, "global_events == 3 && global_last == ['" + name + "',"
+                    + scarpetPosition(inEnd) + ",'the_end',null,'overworld']");
+        } finally {
+            run(server, source, "script unload " + app);
+            Files.deleteIfExists(script);
+            players.remove(player);
+            channel.finishAndReleaseAll();
+        }
+        test.succeed();
+    }
+
+    private static String scarpetPosition(Vec3 position) {
+        return String.format(Locale.ROOT, "[%.3f,%.3f,%.3f]", position.x, position.y, position.z);
+    }
+
+    private static void assertScarpetDimension(GameTestHelper test, CommandSourceStack source, RecordingSource output,
+                                               String app, String expression) {
+        output.messages.clear();
+        run(test.getLevel().getServer(), source, "script in " + app + " run " + expression);
+        test.assertTrue(output.contains("true"), "Scarpet transition check failed for " + expression + " with " + output.messages);
     }
 
     @GameTest(template = "hopper_counter", timeoutTicks = 100)

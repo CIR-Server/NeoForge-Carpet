@@ -2,6 +2,7 @@
 package neoforge_carpet.mixin.rules.world;
 
 import neoforge_carpet.network.ClientRuleCache;
+import neoforge_carpet.rules.world.CreativeNoClip;
 import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -40,6 +41,15 @@ public abstract class LivingEntity_creativeFlyMixin extends Entity
             }
         }
         return original;
+    }
+
+    @Inject(method = "canUsePortal(Z)Z", at = @At("HEAD"), cancellable = true)
+    private void neoforgeCarpet$skipPortalWhileFlying(boolean allowPassengers, CallbackInfoReturnable<Boolean> cir)
+    {
+        if (CreativeNoClip.active(this))
+        {
+            cir.setReturnValue(false);
+        }
     }
 
     @Inject(method = "getFrictionInfluencedSpeed(F)F", at = @At("HEAD"), cancellable = true)

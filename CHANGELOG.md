@@ -1,5 +1,16 @@
 # Changelog / 更新日志
 
+## 0.3.4alpha (2026-12-05)
+
+**Alpha test build for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your world before upgrading.
+
+**适用于 Minecraft 1.21.1 和 NeoForge 21.1.267+ 的 Alpha 测试版。** 升级前请备份存档。网络协议沿用 `0.2.1`。
+
+- `movableBlockEntities` carries inventories in eligible block entities, including Create item vaults, Twilight Forest wooden chests, AE2 Sky Stone Chests and supported Supplementaries containers. Fixed duplicate inventory capture when Supplementaries also handles piston movement. <br> `movableBlockEntities` 支持保留原版和已适配模组容器的库存，包括 Create 物品保险库、暮色森林木箱、AE2 陨石箱及部分 Supplementaries 容器。修复了与 Supplementaries 活塞功能同时开启时重复捕获库存的问题。
+- Added the independent `movableShulkerBox` rule and `moreLightning` for more frequent natural lightning near real players during thunderstorms. Both default to off. <br> 新增独立的潜影盒移动规则 `movableShulkerBox`，以及雷暴期间提高真人附近自然闪电尝试频率的 `moreLightning`。两项默认关闭。
+- Ported `fastRedstoneDust` and restored `commandTick` for setting the vanilla `/tick` permission level. <br> 移植 `fastRedstoneDust`，并恢复用于设置原版 `/tick` 权限等级的 `commandTick`。
+- Added `creativeNoClip` and `creativeOpenContainerForcibly`. Expanded Lifetime's mob spawn reasons and Create contraption transfer tracking. <br> 新增 `creativeNoClip` 和 `creativeOpenContainerForcibly`，扩充了 Lifetime 的生物生成原因及 Create 动态结构物品转移追踪。
+
 ## 0.3.2alpha (2026-12-04)
 
 **Alpha test build for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your world and test on a copy before upgrading. Network protocol `0.2.1` is still supported.

@@ -125,6 +125,9 @@ public final class CarpetSettings {
             Setting.permission("commandDraw", COMMAND, "rules.command_draw_description", "ops");
     public static final Setting<String> commandTrackAI =
             Setting.permission("commandTrackAI", COMMAND, "rules.command_track_ai_description", "ops");
+    public static final Setting<String> commandTick =
+            Setting.text("commandTick", COMMAND, "rules.command_tick_description", "2", true,
+                    "true", "ops", "1", "2", "3", "4");
     public static final Setting<Integer> perfPermissionLevel =
             Setting.integer("perfPermissionLevel", CREATIVE, "rules.perf_permission_level_description", 4, 0, 4, "2", "4");
     public static final Setting<Boolean> scriptsDebugging =
@@ -157,6 +160,13 @@ public final class CarpetSettings {
             Setting.bool("tntDoNotUpdate", List.of("creative", "tnt"), "rules.tnt_do_not_update_description", false);
     public static final Setting<Boolean> movableAmethyst =
             Setting.bool("movableAmethyst", FEATURE, "rules.movable_amethyst_description", false);
+    public static final Setting<Boolean> fastRedstoneDust =
+            Setting.bool("fastRedstoneDust", OPTIMIZATION, "rules.fast_redstone_dust_description", false);
+    public static final Setting<Boolean> movableBlockEntities =
+            Setting.bool("movableBlockEntities", List.of("experimental", "feature"),
+                    "rules.movable_block_entities_description", false);
+    public static final Setting<Boolean> movableShulkerBox =
+            Setting.bool("movableShulkerBox", FEATURE, "rules.movable_shulker_box_description", false);
     public static final Setting<Boolean> silverFishDropGravel =
             Setting.bool("silverFishDropGravel", FEATURE, "rules.silverfish_drop_gravel_description", false);
     public static final Setting<Boolean> missingTools =
@@ -230,6 +240,8 @@ public final class CarpetSettings {
             Setting.bool("renewableSponges", FEATURE, "rules.renewable_sponges_description", false);
     public static final Setting<Boolean> desertShrubs =
             Setting.bool("desertShrubs", FEATURE, "rules.desert_shrubs_description", false);
+    public static final Setting<Boolean> moreLightning =
+            Setting.bool("moreLightning", SURVIVAL, "rules.more_lightning_description", false);
     public static final Setting<Boolean> summonNaturalLightning =
             Setting.bool("summonNaturalLightning", CREATIVE, "rules.summon_natural_lightning_description", false);
     public static final Setting<Boolean> liquidDamageDisabled =
@@ -268,6 +280,10 @@ public final class CarpetSettings {
     public static final Setting<Double> creativeFlyDrag =
             Setting.decimal("creativeFlyDrag", List.of("creative", "client"),
                     "rules.creative_fly_drag_description", 0.09, 0.0, 1.0);
+    public static final Setting<Boolean> creativeNoClip =
+            Setting.bool("creativeNoClip", List.of("creative", "client"), "rules.creative_no_clip_description", false);
+    public static final Setting<Boolean> creativeOpenContainerForcibly =
+            Setting.bool("creativeOpenContainerForcibly", CREATIVE, "rules.creative_open_container_forcibly_description", false);
     public static final Setting<String> structureBlockIgnored =
             Setting.text("structureBlockIgnored", CREATIVE, "rules.structure_block_ignored_description",
                     "minecraft:structure_void", false, "minecraft:structure_void", "minecraft:air");

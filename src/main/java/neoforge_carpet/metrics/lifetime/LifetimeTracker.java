@@ -2,6 +2,7 @@ package neoforge_carpet.metrics.lifetime;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.compat.SableSubLevels;
 import neoforge_carpet.settings.CarpetSettings;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -9,7 +10,9 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.lang.StackWalker.StackFrame;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -20,12 +23,15 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.entity.vehicle.AbstractMinecart;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 
 /** Observes entities added during a manual server-side tracking session. */
 public final class LifetimeTracker {
@@ -43,7 +49,7 @@ public final class LifetimeTracker {
         KILLED(0xF25C75), DISCARDED(0xAAAAAA), UNLOADED(0x7F8C9D), DIMENSION_CHANGE(0xB18CFF),
         ITEM_EXPIRED(0xD7AA70), ITEM_MERGED(0x69CADE), PLAYER_PICKUP(0x8AF1B0), HOPPER(0x9AABBD),
         CREATE_BELT(0x54BFEA), CREATE_FUNNEL(0xEAB65A), CREATE_CHUTE(0x9EB6D5), CREATE_FAN(0xFF9F62),
-        CREATE_CRUSHER(0xE584AB), CREATE_CRUSHER_NO_RECIPE(0xD99CFF), EXPLOSION(0xFF5555),
+        CREATE_CRUSHER(0xE584AB), CREATE_CRUSHER_NO_RECIPE(0xD99CFF), CREATE_CONTRAPTION(0x77DAA4), EXPLOSION(0xFF5555),
         LAVA(0xDC4D28), FIRE(0xFFAA00), CACTUS(0x55FF55), VOID(0xAA00AA), COMMAND_CLEANUP(0x9893FF);
 
         final int color;
@@ -98,22 +104,60 @@ public final class LifetimeTracker {
                 && serverLevel.getServer() == current.server && current.server.isSameThread() ? current : null;
     }
 
+    public static void mobFinalizing(FinalizeSpawnEvent event) {
+        Run current = active(event.getLevel().getLevel());
+        if (current != null && !event.isSpawnCancelled()) {
+            current.spawnHints.put(event.getEntity(), new SpawnHint(event.getSpawnType(), null));
+        }
+    }
+
+    public static void markMobSpawn(Entity entity, SpawnSource source) {
+        Run current = active(entity.level());
+        if (current != null && entity instanceof Mob mob) {
+            current.spawnHints.put(mob, new SpawnHint(null, source));
+        }
+    }
+
+    public static void itemProjectedFromStructure(Entity entity) {
+        Run current = active(entity.level());
+        if (current == null || !(entity instanceof ItemEntity) || entity.isAddedToLevel()) {
+            return;
+        }
+        SpawnSource source = SpawnSource.forDrop(false);
+        if (source != null && source.name().startsWith("CREATE_")) {
+            current.spawnHints.put(entity, new SpawnHint(null, SpawnSource.CREATE_PHYSICAL_STRUCTURE));
+        }
+    }
+
     public static void entityJoined(EntityJoinLevelEvent event) {
         Run current = active(event.getLevel());
-        if (current == null || event.loadedFromDisk()) {
+        if (current == null) {
             return;
         }
         Entity entity = event.getEntity();
-        if (!(entity instanceof Mob || entity instanceof ItemEntity || entity instanceof ExperienceOrb
-                || entity instanceof Boat || entity instanceof AbstractMinecart)) {
+        SpawnHint hint = current.spawnHints.remove(entity);
+        if (event.isCanceled() || event.loadedFromDisk()) {
             return;
         }
-        if (entity instanceof Mob mob && CarpetSettings.lifeTimeTrackerConsidersMobcap.value()
-                && (mob.getType().getCategory() == MobCategory.MISC
-                || mob.isPersistenceRequired() || mob.requiresCustomPersistence())) {
-            return;
+        if (entity instanceof Mob mob) {
+            if (CarpetSettings.lifeTimeTrackerConsidersMobcap.value()
+                    && (mob.getType().getCategory() == MobCategory.MISC
+                    || mob.isPersistenceRequired() || mob.requiresCustomPersistence())) {
+                return;
+            }
+
+            MobSpawnType type = hint == null ? mob.getSpawnType() : hint.type();
+            SpawnSource source = hint == null ? null : hint.source();
+            if (type == MobSpawnType.EVENT && mob instanceof Raider raider && raider.getCurrentRaid() != null) {
+                source = SpawnSource.RAID;
+            } else if (type == MobSpawnType.REINFORCEMENT && mob instanceof Zombie) {
+                source = SpawnSource.ZOMBIE_REINFORCEMENT;
+            }
+            observe(current, event.getLevel(), mob, source == null ? type : null, source);
+        } else if (entity instanceof ItemEntity || entity instanceof ExperienceOrb
+                || entity instanceof Boat || entity instanceof AbstractMinecart) {
+            observe(current, event.getLevel(), entity, null, hint == null ? null : hint.source());
         }
-        observe(current, event.getLevel(), entity, null);
     }
 
     public static void itemProcessedByFan(ItemEntity entity) {
@@ -124,11 +168,12 @@ public final class LifetimeTracker {
         }
         finishObservation(current, level, entity, Removal.CREATE_FAN);
         if (!entity.isRemoved() && !entity.getItem().isEmpty()) {
-            observe(current, level, entity, SpawnSource.CREATE_FAN);
+            observe(current, level, entity, null, SpawnSource.CREATE_FAN);
         }
     }
 
-    private static void observe(Run current, Level level, Entity entity, SpawnSource knownSource) {
+    private static void observe(Run current, Level level, Entity entity, MobSpawnType spawnType,
+                                SpawnSource knownSource) {
         if (!current.filters.allows(entity) || current.observations.containsKey(entity.getId())) {
             return;
         }
@@ -139,7 +184,6 @@ public final class LifetimeTracker {
         ResourceKey<Level> dimension = level.dimension();
         Stats stats = current.byDimension.computeIfAbsent(dimension, unused -> new HashMap<>())
                 .computeIfAbsent(entity.getType(), unused -> new Stats());
-        MobSpawnType spawnType = entity instanceof Mob mob ? mob.getSpawnType() : null;
         SpawnSource source = knownSource;
         if (source == null && (entity instanceof ItemEntity || entity instanceof ExperienceOrb)) {
             source = SpawnSource.forDrop(entity instanceof ExperienceOrb);
@@ -187,6 +231,19 @@ public final class LifetimeTracker {
 
     public static void markRemoval(Entity entity, Removal reason) {
         markObservation(entity, reason);
+    }
+
+    public static void markCreateIntake(Entity entity, BlockPos collector, Removal stationaryReason) {
+        Observation observation = markObservation(entity, stationaryReason);
+        if (observation != null) {
+            try {
+                if (SableSubLevels.contains(entity.level(), collector)) {
+                    observation.reason = Removal.CREATE_CONTRAPTION;
+                }
+            } catch (IllegalStateException ignored) {
+                // Keep the known machine reason if Sable's plot lookup is unavailable.
+            }
+        }
     }
 
     /**
@@ -297,6 +354,8 @@ public final class LifetimeTracker {
         };
     }
 
+    private record SpawnHint(MobSpawnType type, SpawnSource source) {}
+
     static final class Run {
         final long id = ++nextSessionId;
         final MinecraftServer server;
@@ -307,6 +366,8 @@ public final class LifetimeTracker {
         final Map<ResourceKey<Level>, Map<Item, Stats>> itemsByDimension = new HashMap<>();
         final Map<ResourceKey<Level>, StructureChanges> structures = new HashMap<>();
         final Int2ObjectOpenHashMap<Observation> observations = new Int2ObjectOpenHashMap<>();
+        // A spawn can be cancelled before the join event; the hint must not retain the entity.
+        final Map<Entity, SpawnHint> spawnHints = new WeakHashMap<>();
         final long startTick;
         final long startNanos = System.nanoTime();
         long stoppedTicks;
@@ -353,6 +414,7 @@ public final class LifetimeTracker {
             running = false;
             observations.clear();
             observations.trim();
+            spawnHints.clear();
         }
 
         long elapsedTicks() {

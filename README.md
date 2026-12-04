@@ -31,12 +31,14 @@ Back up your world and replace the previous NeoForge Carpet JAR in `mods/`. Rest
 
 | Mod or tool / 模组或工具 | Required / 必需性 | Integration / 联动内容 |
 | --- | --- | --- |
-| Create | Optional / 可选 | Fake players can stand on moving trains and run schedules from valid conductor seats. Lifetime recognizes machine outputs and removals. Funnels support empty shulker box transfers with `stackableShulkerBoxes`. Tested with Create 6.0.10. <br> 假人可站在运行中的列车上，也可在符合条件的驾驶座上执行时刻表。Lifetime 可区分机器输出和移除原因。开启 `stackableShulkerBoxes` 后支持漏斗转移成堆的空潜影盒。已测试 Create 6.0.10。 |
+| Create | Optional / 可选 | Fake players can stand on moving trains and run schedules from valid conductor seats. Lifetime recognizes machine outputs and removals. Funnels support empty shulker box transfers with `stackableShulkerBoxes`. `movableBlockEntities=true` lets pistons move item vault parts with their inventories, using Create's connectivity rules to reform the vault. Tested with Create 6.0.10. <br> 假人可站在运行中的列车上，也可在符合条件的驾驶座上执行时刻表。Lifetime 可区分机器输出和移除原因。开启 `stackableShulkerBoxes` 后支持漏斗转移成堆的空潜影盒。开启 `movableBlockEntities` 后，活塞可连同库存移动物品保险库的组件，保险库按 Create 的规则重新连接。已测试 Create 6.0.10。 |
 | Create Aeronautics and Sable | Optional / 可选 | Supports fake players on physics structures. `/lifetime sable` reports existing, loaded, added and removed structures. <br> 支持假人在物理结构上活动。`/lifetime sable` 可查询现存、已加载、本次新增和移除的结构。 |
 | Create: Enchantment Industry (CEI) | Optional / 可选 | Lifetime identifies experience orbs released from open fluid pipes. <br> Lifetime 可识别敞口流体管道释放的经验球。 |
 | Inventory Profiles Next (IPN) | Optional / 可选 | Sorting support for the fake player's main inventory. The equipment and action pages stay outside the sorting area. <br> 支持整理假人主背包，装备与动作页独立于整理范围。 |
 | Curios API | Optional / 可选 | The equipment page shows and edits the fake player's Curios slots. Equipping follows Curios slot rules and grants its effects. <br> 装备页可直接穿戴、取下假人的 Curios 饰品，槽位限制与饰品效果由 Curios 处理。 |
-| Applied Energistics 2 (AE2) | Optional / 可选 | `movableAmethyst=true` lets pistons move matching budding quartz blocks. `explosionNoBlockDamage=true` disables the Tiny TNT terrain damage. ME storage keeps its item limits. <br> 开启 `movableAmethyst` 后活塞能推动符合条件的赛特斯母岩。开启 `explosionNoBlockDamage` 后，迷你 TNT 不会破坏地形。ME 存储沿用自身的物品上限。 |
+| Applied Energistics 2 (AE2) | Optional / 可选 | `movableAmethyst=true` lets pistons move matching budding quartz blocks. `explosionNoBlockDamage=true` disables the Tiny TNT terrain damage. `movableBlockEntities=true` also moves the two Sky Stone Chests. ME storage keeps its item limits. <br> 开启 `movableAmethyst` 后活塞能推动符合条件的赛特斯母岩。开启 `explosionNoBlockDamage` 后，迷你 TNT 不会破坏地形。开启 `movableBlockEntities` 后，两种陨石箱也可推动。ME 存储沿用自身的物品上限。 |
+| Twilight Forest | Optional / 可选 | `movableBlockEntities=true` supports its wooden chests and trapped chests. <br> 开启 `movableBlockEntities` 后可推动暮色森林的木箱与陷阱箱。 |
+| Supplementaries | Optional / 可选 | `movableBlockEntities=true` supports eligible storage and display blocks such as the lunch basket, item shelf and pedestal. Compatible with Supplementaries' own piston movement setting. <br> 开启 `movableBlockEntities` 后可推动符合条件的午餐篮、物品架、展示台等方块，并兼容 Supplementaries 自带的活塞移动设置。 |
 | AE2 Lightning Tech (AE2LT) | Optional / 可选 | `movableAmethyst=true` lets pistons move matching budding crystals. With `explosionNoBlockDamage=true`, a dedicated mixin suppresses Overload TNT terrain destruction and keeps its lightning strikes. <br> 开启 `movableAmethyst` 后可推动符合条件的过载水晶母岩。开启 `explosionNoBlockDamage` 后，独立 Mixin 拦截过载 TNT 的地形破坏，保留闪电。 |
 | ExtendedAE and NeoEcoAE | Optional / 可选 | `movableAmethyst=true` lets pistons move matching registered budding blocks. <br> 开启 `movableAmethyst` 后，活塞可推动符合条件的注册母岩。 |
 | Apotheosis and Farmer's Delight | Optional / 可选 | Included in the tested server combination. <br> 神化与农夫乐事均已纳入服务端组合测试。 |
@@ -160,6 +162,10 @@ Lifetime observes newly added mobs, dropped items, XP orbs, boats and minecarts.
 
 Lifetime 观测会话中新加入的生物、掉落物、经验球、船和矿车。部分转移时原实体继续计时。Create 鼓风机加工会结束原料计时并开始记录产物，原地转化掉落物时也照常记录。区块卸载单列为结束观测，不计入完整寿命。
 
+Mob reports distinguish natural spawns, raid waves, zombie reinforcements, broken infested blocks, summoning, and spawners. Summoning covers built golems, built Withers, and the Cataclysm Boss Respawner. Create reports distinguish contraption drops and Sable physics structure output. A moving funnel that collects an entire dropped stack records a contraption intake.
+
+生物报告区分自然生成、袭击、僵尸增援、破坏虫蚀方块、召唤和刷怪笼。搭建的傀儡和凋灵以及灾变的 Boss 重生笼计入召唤。Create 报告区分动态结构掉落和 Sable 物理结构输出。移动漏斗收走整堆掉落物时，计为动态结构吸取。
+
 Crushing wheels end a dropped item's lifetime at intake. If processing clears the item because no crushing or milling recipe is available, the report replaces the intake reason with destruction without a recipe.
 
 粉碎轮收取掉落物时结束其实体寿命。如果加工时找不到粉碎或研磨配方并清空物品，报告将该条结束原因改为无配方销毁。
@@ -195,6 +201,10 @@ Operators can target bots. Players with the rule's command permission can also t
 See the [bot scripting examples](docs/bot-scripting.md) for Scarpet and KubeJS scheduling and API calls.
 
 Scarpet 和 KubeJS 的时序示例及接口见[假人脚本文档](docs/bot-scripting.md)。
+
+Scarpet apps can handle a dimension change with `__on_player_changes_dimension(player, from_pos, from_dimension, to_pos, to_dimension)`. The first End exit reports `null` as the destination position while the credits screen is active.
+
+Scarpet 应用可通过 `__on_player_changes_dimension(player, from_pos, from_dimension, to_pos, to_dimension)` 监听换维度。首次离开末地触发字幕时，事件的目的地坐标为 `null`。
 
 Register a JavaScript callback with `ScarpetEvents.call` in `kubejs/server_scripts/` and invoke it with `/script run kubejs_call(...)` or from a `.sc` app. Native Scarpet works on servers without KubeJS. The single-player owner and server operators receive a login notice when JavaScript support is active. [JavaScript scripting guide](docs/scarpet-kubejs.md)
 
@@ -245,6 +255,7 @@ The values below come from this build's rule registry. The default is shown in p
 | `lifeTimeTrackerConsidersMobcap` | 寿命追踪按刷怪上限筛选 | `true` / `false` (`false`) | Tracks mobs that count toward the vanilla mob cap when enabled. <br> 开启后只观测计入原版刷怪上限的生物。 |
 | `commandLog` | 日志订阅权限 | Permission / 权限 (`true`) | Controls access to log subscriptions. <br> 控制订阅实时日志的权限。 |
 | `commandInfo` | 方块查询权限 | Permission / 权限 (`true`) | Controls access to the block information command. <br> 控制使用方块信息指令的权限。 |
+| `commandTick` | 原版 tick 指令权限 | `true` / `ops` / `1` / `2` / `3` / `4` (`2`) | Sets the minimum permission level for vanilla `/tick`. `true` allows all players and `ops` requires level 2. <br> 设置原版 `/tick` 的最低权限。`true` 允许所有玩家使用，`ops` 需要 2 级权限。 |
 | `perfPermissionLevel` | 原版性能记录权限 | Integer / 整数 0–4 (`4`) | Sets the minimum permission level for the vanilla perf command. <br> 设置使用原版性能记录指令的最低权限等级。 |
 | `scriptsAutoload` | 自动加载脚本 | `true` / `false` (`true`) | Loads persistent Scarpet apps from the world scripts folder. <br> 从世界的 scripts 文件夹自动加载常驻 Scarpet 应用。 |
 | `scriptsDebugging` | 脚本调试输出 | `true` / `false` (`false`) | Prints Scarpet debugging messages in the server log. <br> 把 Scarpet 调试信息输出到服务端日志。 |
@@ -276,6 +287,9 @@ The values below come from this build's rule registry. The default is shown in p
 | `limitedPVPDamage` | PvP 最终伤害上限 | `false`, `300`, `200`, `150`, `100`, `80`, `60`, `40` (`false`) | Caps health damage dealt by one player to another after reductions and absorption. Values are health points. <br> 在减伤与吸收生命值结算后限制玩家之间的单次伤害，单位为生命值。 |
 | `PVPcontrol` | PvP 管制 | `false`, `ops`, `true` (`false`) | Warns after three attacks against real survival players within five seconds. Another attack within five seconds of the warning disconnects the attacker. `ops` exempts operators. <br> 对生存模式真人玩家五秒内攻击三次后发出警告。警告后五秒内再攻击会被踢出。`ops` 豁免管理员。 |
 | `disablePVP` | 禁止 PvP | `true` / `false` (`false`) | Disables vanilla PvP immediately. Dedicated servers save `pvp=false` and restore the previous setting when the rule is turned off. <br> 立即关闭原版 PvP。专用服写入 `pvp=false`，关闭规则时恢复原来的设置。 |
+| `movableBlockEntities` | 活塞移动方块实体 | `true` / `false` (`false`) | Moves eligible vanilla and supported modded block entities with their saved data in regular world chunks. Includes Create item vaults and chest or barrel variants built on their vanilla classes. <br> 在普通区块内移动符合条件的原版及已适配的模组方块实体并保留存档数据，包括 Create 物品保险库和复用原版实现的箱桶变种。 |
+| `movableShulkerBox` | 活塞移动潜影盒 | `true` / `false` (`false`) | Independently allows pistons to push and sticky pistons to pull shulker boxes with their contents. <br> 独立启用潜影盒移动，活塞推动和黏性活塞拉回时会一起保留内容物。 |
+| `fastRedstoneDust` | 快速红石粉 | `true` / `false` (`false`) | Uses Carpet’s breadth-first dust updates outside Sable structures. The update order can affect circuits that depend on exact vanilla timing. <br> 在 Sable 物理结构外使用 Carpet 的广度优先红石粉更新。依赖原版更新顺序的电路可能表现不同。 |
 | `movableAmethyst` | 活塞推动水晶母岩 | `true` / `false` (`false`) | Lets pistons move budding amethyst and matching modded budding blocks. <br> 允许活塞推动紫水晶母岩及符合命名条件的模组水晶母岩。 |
 | `carpets` | 彩色地毯快捷功能 | `true` / `false` (`false`) | Allows non-operators to use colored carpet shortcuts. <br> 允许非管理员使用彩色地毯快捷功能。 |
 | `persistentParrots` | 鹦鹉停留肩上 | `true` / `false` (`false`) | Keeps shoulder parrots in place until the player takes damage. <br> 让肩上的鹦鹉留到玩家受伤时才飞走。 |
@@ -300,6 +314,7 @@ The values below come from this build's rule registry. The default is shown in p
 | `piglinsSpawningInBastions` | 堡垒遗迹重新生成猪灵 | `true` / `false` (`false`) | Allows piglins, brutes and some hoglins to respawn in bastion remnants. <br> 允许堡垒遗迹重新生成猪灵、猪灵蛮兵和少量疣猪兽。 |
 | `renewableSponges` | 可再生海绵 | `true` / `false` (`false`) | Turns guardians struck by lightning into elder guardians. <br> 让被闪电击中的守卫者变为远古守卫者。 |
 | `desertShrubs` | 干旱树苗变枯灌木 | `true` / `false` (`false`) | Turns saplings into dead bushes in hot, dry conditions. <br> 让炎热干燥处的树苗变为枯灌木。 |
+| `moreLightning` | 雷暴闪电增频 | `true` / `false` (`false`) | During thunderstorms, each ticking chunk within two chunks of a real, non-spectating player rolls for natural lightning at ten times the usual rate. Vanilla targeting still applies. <br> 雷暴期间，每名非旁观真人玩家周围 5×5 区块范围内，参与刻更新的区块以十倍频率尝试生成自然闪电。落点由原版机制决定。 |
 | `summonNaturalLightning` | 召唤自然效果的闪电 | `true` / `false` (`false`) | Gives command-summoned lightning the side effects of natural lightning. <br> 让指令召唤的闪电具有自然闪电的附带效果。 |
 | `liquidDamageDisabled` | 阻止液体冲毁方块 | `true` / `false` (`false`) | Prevents flowing liquids from breaking blocks. <br> 阻止流动液体冲毁方块。 |
 | `pushLimit` | 活塞推动数量上限 | Integer / 整数 1–1000 (`12`) | Sets the number of blocks a piston can push. <br> 设置活塞一次可推动的方块数。 |
@@ -335,6 +350,8 @@ With the respective rule enabled, creative inventory transfers preserve compress
 | `fogOff` | 下界与末地去雾 | `true` / `false` (`false`) | Removes Nether and End fog on modded clients. <br> 为安装本模组的客户端移除下界和末地雾效。 |
 | `creativeFlySpeed` | 创造飞行速度 | Decimal / 小数 0.0–1024.0 (`1.0`) | Sets the creative flight speed multiplier on modded clients. <br> 设置安装本模组的客户端的创造飞行速度倍率。 |
 | `creativeFlyDrag` | 创造飞行阻力 | Decimal / 小数 0.0–1.0 (`0.09`) | Sets creative flight air drag on modded clients. <br> 设置安装本模组的客户端的创造飞行空气阻力。 |
+| `creativeNoClip` | 创造飞行穿墙 | `true` / `false` (`false`) | Lets creative players fly through blocks with NeoForge Carpet installed on both ends. <br> 双端安装本模组时，创造模式玩家可以在飞行中穿过方块。 |
+| `creativeOpenContainerForcibly` | 创造玩家强行打开容器 | `true` / `false` (`false`) | Lets creative players open obstructed chests, trapped chests, ender chests and shulker boxes. Server-side. <br> 仅服务端安装即可让创造玩家打开受遮挡的箱子、陷阱箱、末影箱和潜影盒。 |
 
 ## Work in progress / 正在实现
 
@@ -344,11 +361,8 @@ This table tracks ongoing porting and compatibility work. Permission settings fo
 
 | Feature / 功能名 | 中文译名 | Values / 可用数值 | Description / 功能介绍 |
 | --- | --- | --- | --- |
-| Scarpet events | Scarpet 世界与实体事件 | — | Chunk generation, loading and unloading, explosions and their outcomes, lightning, player dimension changes and entity collisions. <br> 区块生成、加载与卸载，爆炸及其结果、闪电、玩家切换维度和实体碰撞事件。 |
+| Scarpet events | Scarpet 世界与实体事件 | — | Chunk generation, loading and unloading, explosions and their outcomes, lightning, player damage, vehicle input and entity collisions. <br> 区块生成、加载与卸载，爆炸及其结果、闪电、玩家伤害、载具控制及实体碰撞事件。 |
 | Scarpet client shapes | Scarpet 客户端形状渲染 | — | Client shape packets and rendering. Some `draw_shape` shapes have a particle fallback. <br> 客户端形状数据包与渲染。部分 `draw_shape` 形状可降级为粒子显示。 |
-| `movableBlockEntities` | 活塞移动方块实体 | — | Moving inventories and other block entities while preserving their state. <br> 活塞推动容器等方块实体并保留数据。 |
-| `creativeNoClip` | 创造穿墙 | — | No-clip movement in creative mode. <br> 创造模式穿过方块。 |
-| `fastRedstoneDust` | 快速红石粉 | — | Redstone dust update optimization. <br> 红石粉更新优化。 |
 | `lagFreeSpawning` | 刷怪优化 | — | Reduces unnecessary work in natural spawning. <br> 优化自然刷怪流程。 |
 | `superSecretSetting` | 实验性调试选项 | — | Upstream experimental rule for Carpet networking and command behavior. <br> 上游用于调试 Carpet 网络与指令行为的实验规则。 |
 

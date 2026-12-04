@@ -18,6 +18,7 @@ Paths below are relative to upstream `src/main/java/carpet/`.
 | commandDraw | `commands/DrawCommand.java` |
 | commandTrackAI | `commands/MobAICommand.java` |
 | perfPermissionLevel | `mixins/PerfCommand_permissionMixin.java` |
+| commandTick | Registers a permission predicate on the native Minecraft 1.21.1 `TickCommand` root |
 | scriptsDebugging / scriptsOptimization | `script/external/Vanilla.java`, `script/Expression.java` |
 | scriptsAppStore | `script/utils/AppStoreManager.java`, `CarpetSettings.ScarpetAppStore` validator |
 | carpets | `utils/WoolTool.java` |
@@ -61,9 +62,20 @@ Paths below are relative to upstream `src/main/java/carpet/`.
 | placementRotationFix | `mixins/DirectionMixin.java` |
 | fogOff | `mixins/LevelRenderer_fogOffMixin.java` |
 | creativeFlySpeed / creativeFlyDrag | `mixins/LivingEntity_creativeFlyMixin.java` |
+| creativeNoClip | `mixins/*_creativeNoClipMixin.java`, `LivingEntity_creativeFlyMixin.java`, `PistonMovingBlockEntity_playerHandlingMixin.java` |
 | structureBlockIgnored | `mixins/StructureBlockEntity_limitsMixin.java` |
 | lightningKillsDropsFix | `mixins/ItemEntityMixin.java` |
 | sculkSensorRange | `mixins/SculkSensorBlockEntityVibrationConfig_sculkSensorRangeMixin.java` |
+
+## Piston and redstone rules
+
+| Rule | Upstream implementation |
+| --- | --- |
+| movableBlockEntities | `mixins/PistonBaseBlock_movableBEMixin.java` and `mixins/PistonMovingBlockEntity_movableBEMixin.java`. The NeoForge port restores saved data through native chunk registration. |
+| Create and Supplementaries piston movement | Uses Create's `ConnectivityHandler.splitMulti` on detached vault parts. Skips Supplementaries' second capture of the block entity when this port already saved it. |
+| movableShulkerBox | Independent piston push-reaction rule using the same saved block entity transfer. |
+| moreLightning | Raises the natural lightning roll frequency in the native `ServerLevel.tickChunk` path, near real players only. |
+| fastRedstoneDust | `helpers/RedstoneWireTurbo.java` and `mixins/RedstoneWireBlock_fastMixin.java`. The walk has a world-scoped lifetime and dispatches NeoForge neighbor notifications. |
 
 ## Commands, logging, Scarpet
 
@@ -113,4 +125,4 @@ Paths below are relative to upstream `src/main/java/carpet/`.
 `/profile`, `/perimeterinfo`, `/draw`, `/track`, spawn tracking/controls, `explosions` and
 `pathfinding` loggers, client shape packets, deeper Scarpet world/entity events,
 `explosionNoBlockDamage` (merged from Codex's completed work), `stackableShulkerBoxes`,
-`compressedEggs`, `compressedPearl`, `compressedBucket`, and `commandTick` (omitted by the owner).
+`compressedEggs`, `compressedPearl`, and `compressedBucket`.

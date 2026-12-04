@@ -43,7 +43,7 @@ import static net.minecraft.commands.Commands.literal;
 public final class CarpetCommands {
     private static final Set<String> REFRESHES_COMMANDS = Set.of(
             "commandSpawn", "commandLog", "commandProfile", "commandInfo", "commandPerimeterInfo",
-            "commandDraw", "commandTrackAI", "commandLifeTime", "commandBot");
+            "commandDraw", "commandTrackAI", "commandLifeTime", "commandBot", "commandTick");
 
     private CarpetCommands() {
     }

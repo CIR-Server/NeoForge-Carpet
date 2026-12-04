@@ -32,6 +32,7 @@ public final class ClientRuleSync {
             CarpetSettings.structureBlockLimit,
             CarpetSettings.creativeFlySpeed,
             CarpetSettings.creativeFlyDrag,
+            CarpetSettings.creativeNoClip,
             CarpetSettings.smoothClientAnimations,
             CarpetSettings.stackableShulkerBoxes,
             CarpetSettings.compressedEggs,

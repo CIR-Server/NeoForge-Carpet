@@ -63,7 +63,8 @@ public final class NeoForgeCarpet {
         NeoForge.EVENT_BUS.addListener(CarpetCommands::register);
         NeoForge.EVENT_BUS.addListener(MetricsHud::tick);
         NeoForge.EVENT_BUS.addListener(PerimeterScans::tick);
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LifetimeTracker::entityJoined);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, LifetimeTracker::mobFinalizing);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, LifetimeTracker::entityJoined);
         NeoForge.EVENT_BUS.addListener(LifetimeTracker::entityLeft);
         // Codex's explosion seam: clear only the affected blocks, keep damage and knockback.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ExplosionEvent.Detonate event) -> {

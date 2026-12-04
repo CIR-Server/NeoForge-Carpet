@@ -3,8 +3,8 @@ package neoforge_carpet.metrics.lifetime;
 import java.lang.StackWalker.StackFrame;
 import java.util.Iterator;
 
-/** Attributes a newly added drop to the producer that reached ServerLevel. */
-enum SpawnSource {
+/** Sources recorded in addition to the native mob spawn types. */
+public enum SpawnSource {
     PLAYER_DROP(0xF8D878), PLAYER_DEATH(0xDCA268), MOB_DEATH(0xF9A07D), MOB_PRODUCTION(0xAAF09D),
     MOB_THROW(0xD0D989), SHEARING(0xE8F1D1), BLOCK_DROP(0xD1E6F0), BLOCK_BREAK(0xD1E6F0), CONTAINER_SPILL(0xC6A58B),
     EXPLOSION(0xFF5555), DISPENSER(0xA3D3D1), DROPPER(0xA4C79E), FISHING(0x73CFFF),
@@ -17,7 +17,9 @@ enum SpawnSource {
     CREATE_CRAFTER(0xDCD17F), CREATE_ARM(0xC8DD90), CREATE_BASIN(0x7ADCDA), CREATE_EJECTOR(0x8FBDD5),
     CREATE_DEPOT(0xB4A0D9), CREATE_TUNNEL(0x70BDB5), CREATE_CHAIN(0x89CBAB), CREATE_DRAIN(0x7FB8EA),
     CREATE_PACKAGE(0xDDAD8F), CREATE_TRAIN(0xBBAC88), CREATE_XP_NUGGET(0xC3F073), CREATE_CONTRAPTION(0xA1BADD),
-    CREATE_OTHER(0xB5CED0), CEI_PIPE_XP(0x79EEA8), CEI_FLUID_XP(0x66D58A), CEI_OTHER(0x9BCCB7);
+    CREATE_OTHER(0xB5CED0), CEI_PIPE_XP(0x79EEA8), CEI_FLUID_XP(0x66D58A), CEI_OTHER(0x9BCCB7),
+    RAID(0xF5868D), ZOMBIE_REINFORCEMENT(0xE7AE69), INFESTED_BLOCK_BREAK(0xC6A179), SUMMONED(0xB59BFF),
+    CREATE_PHYSICAL_STRUCTURE(0x81D5AC);
 
     final int color;
 
@@ -87,6 +89,12 @@ enum SpawnSource {
     }
 
     private static SpawnSource source(String owner, String method, boolean experience) {
+        if (!experience) {
+            SpawnSource output = movingOutput(owner, method);
+            if (output != null) {
+                return output;
+            }
+        }
         if (owner.startsWith(CREATE)) {
             return createSource(owner);
         }
@@ -145,6 +153,22 @@ enum SpawnSource {
             case "net.minecraft.world.entity.boss.enderdragon.EnderDragon" -> experience ? DRAGON_XP : null;
             case "net.minecraft.world.entity.projectile.ThrownExperienceBottle" -> experience ? BOTTLE_XP : null;
             case "net.minecraft.world.entity.ExperienceOrb" -> method.equals("award") ? EXPERIENCE_AWARD : null;
+            default -> null;
+        };
+    }
+
+    private static SpawnSource movingOutput(String owner, String method) {
+        return switch (owner) {
+            case "com.simibubi.create.api.behaviour.movement.MovementBehaviour" ->
+                    method.equals("collectOrDropItem") ? CREATE_CONTRAPTION : null;
+            case "com.simibubi.create.api.contraption.dispenser.DefaultMountedDispenseBehavior" ->
+                    method.equals("spawnItem") ? CREATE_CONTRAPTION : null;
+            case CREATE + "logistics.funnel.FunnelMovementBehaviour" ->
+                    method.equals("extract") ? CREATE_CONTRAPTION : null;
+            case CREATE + "kinetics.saw.SawMovementBehaviour" ->
+                    method.equals("dropItemFromCutTree") ? CREATE_CONTRAPTION : null;
+            case CREATE + "processing.basin.BasinMovementBehaviour" ->
+                    method.equals("lambda$dump$1") ? CREATE_CONTRAPTION : null;
             default -> null;
         };
     }
