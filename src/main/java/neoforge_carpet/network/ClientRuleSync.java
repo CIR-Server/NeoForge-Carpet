@@ -1,6 +1,7 @@
 package neoforge_carpet.network;
 
 import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.rules.inventory.VanillaStackSync;
 import neoforge_carpet.settings.CarpetSettings;
 import neoforge_carpet.settings.Setting;
 import net.minecraft.server.MinecraftServer;
@@ -56,7 +57,9 @@ public final class ClientRuleSync {
             }
         });
         for (Setting<?> rule : CLIENT_RULES) {
-            rule.onChange(value -> broadcast());
+            boolean stackRule = rule == CarpetSettings.stackableShulkerBoxes || rule == CarpetSettings.compressedEggs
+                    || rule == CarpetSettings.compressedPearl || rule == CarpetSettings.compressedBucket;
+            rule.onChange(value -> broadcast(stackRule));
         }
     }
 
@@ -75,12 +78,21 @@ public final class ClientRuleSync {
     }
 
     public static void broadcast() {
+        broadcast(false);
+    }
+
+    private static void broadcast(boolean refreshStackPreviews) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) {
             return;
         }
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            send(player);
-        }
+        server.execute(() -> {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                send(player);
+                if (refreshStackPreviews && VanillaStackSync.needsPreview(player)) {
+                    player.containerMenu.broadcastFullState();
+                }
+            }
+        });
     }
 }

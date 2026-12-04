@@ -2,6 +2,7 @@ package neoforge_carpet.mixin.compat;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import neoforge_carpet.mixin.rules.inventory.CombinedInventoryAccess;
 import neoforge_carpet.rules.inventory.ContainerStackLimits;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -34,7 +35,18 @@ abstract class CreateShulkerExtractionMixin {
 
     @Unique
     private static int neoforgeCarpet$extractionLimit(IItemHandler inventory, ItemStack stack, int original) {
-        return ContainerStackLimits.isEmptyVanillaShulkerBox(stack)
-                ? ContainerStackLimits.forHandler(inventory, stack, original) : original;
+        if (inventory instanceof CreateVersionedInventoryAccess wrapper) {
+            inventory = wrapper.neoforgeCarpet$wrappedInventory();
+        }
+        if (inventory instanceof CombinedInventoryAccess wrapper) {
+            int limit = ContainerStackLimits.forPhysicalStorage(inventory, stack, original);
+            if (limit > original) {
+                for (IItemHandler part : wrapper.neoforgeCarpet$inventories()) {
+                    limit = Math.min(limit, ContainerStackLimits.forHandler(part, stack, original));
+                }
+            }
+            return limit;
+        }
+        return ContainerStackLimits.forHandler(inventory, stack, original);
     }
 }

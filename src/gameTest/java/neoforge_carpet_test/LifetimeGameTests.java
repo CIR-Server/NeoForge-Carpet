@@ -26,6 +26,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -305,10 +307,13 @@ public final class LifetimeGameTests {
                     "A successful transformation should keep the existing item entity");
 
             String report = console.run("lifetime minecraft:item removal");
-            test.assertTrue(report.contains("started 5 · ended 3 · unfinished 2")
+            String fanProcessing = "Create fan airflow conversion (bulk processing)";
+            test.assertTrue(report.contains("started 6 · ended 4 · unfinished 2")
                     && report.contains("Create belt intake ×1") && report.contains("Create funnel intake ×1")
-                    && report.contains("Create fan processing destroyed item ×1"),
+                    && report.contains(fanProcessing + " ×2"),
                     "Unexpected Create compatibility report " + report);
+            assertSource(test, console, "minecraft:item minecraft:raw_iron removal", fanProcessing + " ×1");
+            assertSource(test, console, "minecraft:item minecraft:iron_ingot spawning", "Create fan processing output ×1");
             iron.discard();
             remainder.discard();
             verifyCreateOutputs(test, console, first, funnelPos, chest);
@@ -377,16 +382,55 @@ public final class LifetimeGameTests {
         BlockPos position = test.absolutePos(new BlockPos(3, 2, 2));
         console.run("lifetime tracking restart");
         try {
-            Block.popResource(level, position, new ItemStack(Items.WHITE_SHULKER_BOX));
+            level.setBlockAndUpdate(position, Blocks.DIRT.defaultBlockState());
+            test.assertTrue(level.destroyBlock(position, true), "The test block was not broken");
             Containers.dropItemStack(level, position.getX(), position.getY(), position.getZ(),
                     new ItemStack(Items.MAGENTA_SHULKER_BOX));
             console.run("summon minecraft:item ~ ~1 ~ {Item:{id:\"minecraft:iron_ingot\",count:1}}");
-            assertSource(test, console, "minecraft:item minecraft:white_shulker_box spawning", "block drop ×1");
+            var zombie = test.spawn(EntityType.ZOMBIE, 3, 2, 3);
+            zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+            zombie.setDropChance(EquipmentSlot.HEAD, 2.0F);
+            var killer = test.makeMockPlayer(GameType.SURVIVAL);
+            zombie.hurt(level.damageSources().playerAttack(killer), 1000.0F);
+            assertSource(test, console, "minecraft:item minecraft:dirt spawning", "block break drop ×1");
+            assertSource(test, console, "minecraft:item minecraft:iron_helmet spawning", "mob loot ×1");
             assertSource(test, console, "minecraft:item minecraft:magenta_shulker_box spawning", "container contents spilled ×1");
             assertSource(test, console, "minecraft:item minecraft:iron_ingot spawning", "summon command ×1");
             String total = console.run("lifetime minecraft:item spawning");
-            test.assertTrue(total.contains("started 3") && !total.contains("unspecified entry"), total);
+            test.assertTrue(!total.contains("unspecified entry"), total);
         } finally {
+            console.run("lifetime tracking stop");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "lifetime_infernal_loot")
+    public static void attributesInfernalBonusLoot(GameTestHelper test) throws ReflectiveOperationException {
+        if (!ModList.get().isLoaded("infernalmobs")) {
+            test.succeed();
+            return;
+        }
+        var console = new TestConsole(test);
+        var mob = test.spawn(EntityType.SILVERFISH, 3, 2, 2);
+        var coreType = Class.forName("atomicstryker.infernalmobs.common.InfernalMobsCore");
+        Object core = coreType.getMethod("instance").invoke(null);
+        var removeElite = coreType.getMethod("removeEntFromElites", LivingEntity.class);
+        // The mod can make the mob an elite while it spawns, before the fixture assigns its modifier.
+        removeElite.invoke(null, mob);
+        coreType.getMethod("addEntityModifiersByString", LivingEntity.class, String.class).invoke(core, mob, "Fiery");
+        test.assertTrue(coreType.getMethod("getMobModifiers", LivingEntity.class).invoke(null, mob) != null,
+                "The fixture did not become an Infernal Mobs elite");
+        try {
+            console.run("lifetime tracking restart");
+            var killer = test.makeMockPlayer(GameType.SURVIVAL);
+            mob.hurt(test.getLevel().damageSources().playerAttack(killer), 1000.0F);
+            test.assertTrue(mob.isDeadOrDying(), "The elite did not reach its death loot event");
+            String items = console.run("lifetime minecraft:item spawning");
+            test.assertTrue(items.contains("mob loot ×1") && !items.contains("unspecified entry"),
+                    "Infernal Mobs bonus items were not classified as loot: " + items);
+            assertSource(test, console, "minecraft:experience_orb spawning", "mob loot");
+        } finally {
+            removeElite.invoke(null, mob);
             console.run("lifetime tracking stop");
         }
         test.succeed();

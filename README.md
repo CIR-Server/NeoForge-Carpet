@@ -5,9 +5,9 @@
 [![MIT License](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
 > [!WARNING]
-> **0.3.0alpha is an early test release. Back up your world save before installing or upgrading. Test on a copy of your world first.**
+> **NeoForge Carpet is in alpha testing. Back up your world before installing or upgrading, and test on a copy of the save.**
 >
-> **0.3.0alpha 是早期测试版。安装或升级前请先备份存档，并在存档副本上测试。**
+> **NeoForge Carpet 仍处于 Alpha 测试阶段。安装或升级前请先备份存档，并在副本上测试。**
 
 NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github.com/gnembon/fabric-carpet). It brings most of Carpet's core tools to Minecraft 1.21.1, including diagnostics, hopper counters, fake players and Scarpet.
 
@@ -23,9 +23,9 @@ NeoForge Carpet 是 Fabric Carpet 的非官方 NeoForge 移植版，为 Minecraf
 | NeoForge | **Required / 必需** | 21.1.267 or later in the 21.1.x line / 21.1.267 或更新的 21.1.x |
 | Java | **Required / 必需** | 21 |
 
-After backing up your save, replace the previous JAR in `mods/` with `neoforge_carpet-0.3.0alpha.jar` and restart the game or server. This release uses network protocol `0.2.1`, shared with 0.2.1alpha and 0.2.2alpha. Unmodded clients can use server commands, receive localized chat and Tab text, and open the fake player's main inventory. [0.3.0alpha release](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v0.3.0alpha)
+Back up your world and replace the previous NeoForge Carpet JAR in `mods/`. Restart the game or server to load the update. Clients without the mod can use server commands, receive localized chat and Tab text, and open the fake player's main inventory. [GitHub releases](https://github.com/CIR-Server/NeoForge-Carpet/releases)
 
-备份存档后，将 `mods/` 中的旧 JAR 替换为 `neoforge_carpet-0.3.0alpha.jar` 并重启游戏或服务器。本版与 0.2.1alpha、0.2.2alpha 使用相同的网络协议 `0.2.1`。未安装本模组的客户端仍可使用指令、接收本地化聊天及 Tab 文案，并打开假人主背包。 [0.3.0alpha 发行页](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v0.3.0alpha)
+备份存档后，替换 `mods/` 中的 NeoForge Carpet JAR，再重启游戏或服务器。未安装本模组的客户端仍可使用服务端指令、接收本地化聊天和 Tab 文案，并打开假人主背包。 [GitHub 发行页](https://github.com/CIR-Server/NeoForge-Carpet/releases)
 
 ### Optional integrations / 可选联动
 
@@ -65,9 +65,9 @@ After backing up your save, replace the previous JAR in `mods/` with `neoforge_c
 
 **普通物品槽的空潜影盒堆叠。** 使用 `/carpet stackableShulkerBoxes true` 可叠 64 个，也可指定 2–64 的上限。默认 `false`。装有物品或待生成战利品的盒子，以及 AE2 网络存储沿用原上限。投掷和转移保留整堆数量，地面上的不同掉落物各自独立。
 
-**PvP rules.** `limitedPVPDamage` caps health loss after armor, effects and absorption. `PVPcontrol` warns the attacker in their client language and disconnects them if they keep attacking within the warning window. `disablePVP` turns off PvP and updates `server.properties` on dedicated servers. Turning it off restores the prior PvP setting.
+**PvP rules.** `limitedPVPDamage` caps each final PvP damage instance after armor, effects and absorption. AE2LT railgun impact and execution damage count separately. `PVPcontrol` warns the attacker in their client language and disconnects them if they keep attacking within the warning window. `disablePVP` turns off PvP and updates `server.properties` on dedicated servers. Turning it off restores the prior PvP setting.
 
-**PvP 规则。** `limitedPVPDamage` 限制减伤与吸收结算后扣除的生命值。`PVPcontrol` 使用攻击者的客户端语言发出警告，警告窗口内继续攻击会被踢出。`disablePVP` 关闭 PvP 并在专用服写入 `server.properties`，关闭规则时恢复原有 PvP 设置。
+**PvP 规则。** `limitedPVPDamage` 对减伤和吸收结算后的每一段 PvP 伤害分别封顶。AE2LT 电磁炮的普通命中和处决伤害分开结算。`PVPcontrol` 使用攻击者的客户端语言发出警告，警告窗口内继续攻击会被踢出。`disablePVP` 关闭 PvP 并在专用服写入 `server.properties`，关闭规则时恢复原有 PvP 设置。
 
 **Server-side localization.** `/language` supports English, Simplified Chinese and Traditional Chinese. `auto` follows the client's language. The server can send translated text to clients through the vanilla chat and Tab protocols.
 
@@ -156,9 +156,9 @@ Run `/lifetime tracking start`, then query `/lifetime minecraft:item removal` af
 
 用 `/lifetime tracking start` 开始记录。机器运行一段时间后，执行 `/lifetime minecraft:item removal` 查看掉落物的结束原因。执行 `/lifetime tracking stop` 可停止采集并保留报告，直至开启新会话。管理员负责启停，`commandLifeTime` 控制报告的查询权限。
 
-Lifetime observes newly added mobs, dropped items, XP orbs, boats and minecarts. A partial transfer or an item transformation that keeps the same entity leaves the observation open. Unloading ends the observation separately from a completed lifetime.
+Lifetime observes newly added mobs, dropped items, XP orbs, boats and minecarts. Partial transfers keep the observation open. Create fan processing records the end of the input and the start of the output, including recipes that reuse the item entity. Unloading ends the observation separately from a completed lifetime.
 
-Lifetime 观测会话中新加入的生物、掉落物、经验球、船和矿车。部分转移或原地改变物品种类后，原实体继续计时。区块卸载单列为结束观测，不计入完整寿命。
+Lifetime 观测会话中新加入的生物、掉落物、经验球、船和矿车。部分转移时原实体继续计时。Create 鼓风机加工会结束原料计时并开始记录产物，原地转化掉落物时也照常记录。区块卸载单列为结束观测，不计入完整寿命。
 
 Crushing wheels end a dropped item's lifetime at intake. If processing clears the item because no crushing or milling recipe is available, the report replaces the intake reason with destruction without a recipe.
 
@@ -362,9 +362,9 @@ Use Java 21 and Gradle 9.2.1. Run `gradle build` to build the mod JAR in `build/
 
 使用 Java 21 和 Gradle 9.2.1。执行 `gradle build`，模组 JAR 位于 `build/libs/`。执行 `gradle runGameTestServer` 可运行专用服务端测试，加载相应可选模组时会覆盖联动场景。
 
-0.3.0alpha passed all 61 GameTests on NeoForge 21.1.267 in standalone and optional-mod server runs. Coverage includes native Scarpet without KubeJS, JavaScript calls and reload with KubeJS 7.2 and Rhino, server operator notices, diagnostics, natural spawning, TNT rules and string farms. The optional-mod run includes Create 6.0.10, Create Aeronautics, Sable 2.0.6, AE2 and AE2LT.
+The test suite covers item stacks, fake-player inventory and train movement, Lifetime sources, PvP, Scarpet, diagnostics, natural spawning, TNT rules and string farms. Integration runs include Create, Create Aeronautics, Sable, Curios, AE2, AE2LT and KubeJS.
 
-0.3.0alpha 在独立 NeoForge 21.1.267 与可选模组联动环境中各通过 61 项 GameTest。覆盖无 KubeJS 环境下的 Scarpet、KubeJS 7.2 与 Rhino 的 JavaScript 调用和重载、OP 登录提示、诊断指令、自然刷怪、TNT 规则及刷线机。联动测试包含 Create 6.0.10、Create Aeronautics、Sable 2.0.6、AE2 与 AE2LT。
+测试覆盖物品堆叠、假人背包和列车移动、Lifetime 来源、PvP、Scarpet、诊断、自然刷怪、TNT 规则和刷线机。联动测试包含 Create、Create Aeronautics、Sable、Curios、AE2、AE2LT 和 KubeJS。
 
 ## License and credits / 许可与致谢
 

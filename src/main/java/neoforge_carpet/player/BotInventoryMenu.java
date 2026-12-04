@@ -48,7 +48,8 @@ public final class BotInventoryMenu extends AbstractContainerMenu {
 
     private static boolean open(ServerPlayer viewer, CarpetPlayer bot, BotInventoryPage page, int curioPage,
                                 boolean changingPage) {
-        if (!canOpen(viewer, bot) || (page != BAG && !BotInventoryUi.supportedBy(viewer))) {
+        boolean supported = BotInventoryUi.supportedBy(viewer);
+        if (!canOpen(viewer, bot) || (page != BAG && !supported)) {
             return false;
         }
         CurioPage curios = page == EQUIPMENT ? CurioPage.read(bot, curioPage) : CurioPage.EMPTY;
@@ -63,7 +64,7 @@ public final class BotInventoryMenu extends AbstractContainerMenu {
         }
         // The wire title carries the page metadata and provides the title for a vanilla client.
         Component title = language.text(page.titleKey(), arguments.toArray());
-        return viewer.openMenu(new MenuProvider() {
+        boolean opened = viewer.openMenu(new MenuProvider() {
             @Override
             public Component getDisplayName() {
                 return title;
@@ -80,6 +81,10 @@ public final class BotInventoryMenu extends AbstractContainerMenu {
                 return !changingPage;
             }
         }).isPresent();
+        if (opened && !supported) {
+            BotInventoryUi.showInstallHint(viewer, language);
+        }
+        return opened;
     }
 
     private static boolean canOpen(ServerPlayer viewer, CarpetPlayer bot) {

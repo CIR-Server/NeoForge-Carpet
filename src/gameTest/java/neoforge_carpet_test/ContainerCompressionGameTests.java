@@ -26,10 +26,14 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.items.wrapper.SidedInvWrapper;
+
+import java.util.List;
+import java.util.function.Predicate;
 
 @GameTestHolder(PortGameTests.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -57,6 +61,60 @@ public final class ContainerCompressionGameTests {
             verifyDepot(test, Items.EGG, CarpetSettings.compressedEggs);
             verifyDepot(test, Items.ENDER_PEARL, CarpetSettings.compressedPearl);
             verifyDepot(test, Items.BUCKET, CarpetSettings.compressedBucket);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "compressed_create_vault")
+    public static void createExtractionUsesTheVaultStackLimit(GameTestHelper test) throws ReflectiveOperationException {
+        if (!ModList.get().isLoaded("create")) {
+            test.succeed();
+            return;
+        }
+        var level = test.getLevel();
+        BlockPos position = test.absolutePos(new BlockPos(3, 2, 2));
+        var vault = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "item_vault"));
+        level.setBlockAndUpdate(position, vault.defaultBlockState());
+        var blockEntity = level.getBlockEntity(position);
+        blockEntity.getClass().getMethod("initialize").invoke(blockEntity);
+        IItemHandler inventory = level.getCapability(Capabilities.ItemHandler.BLOCK, position, Direction.EAST);
+        test.assertTrue(inventory != null && inventory.getSlots() >= 2, "Missing the Create vault's item capability");
+
+        var helper = Class.forName("com.simibubi.create.foundation.item.ItemHelper");
+        var mode = Class.forName(helper.getName() + "$ExtractionCountMode");
+        var extract = helper.getMethod("extract", IItemHandler.class, Predicate.class, mode, int.class, boolean.class);
+        Object exactly = mode.getField("EXACTLY").get(null);
+        Object upTo = mode.getField("UPTO").get(null);
+        String boxes = CarpetSettings.stackableShulkerBoxes.value();
+        boolean eggs = CarpetSettings.compressedEggs.value();
+        boolean buckets = CarpetSettings.compressedBucket.value();
+        boolean pearls = CarpetSettings.compressedPearl.value();
+        try {
+            CarpetSettings.stackableShulkerBoxes.applyForSession("true");
+            CarpetSettings.compressedEggs.applyForSession(true);
+            CarpetSettings.compressedBucket.applyForSession(true);
+            CarpetSettings.compressedPearl.applyForSession(true);
+            for (Item item : List.of(Items.MAGENTA_SHULKER_BOX, Items.EGG, Items.BUCKET, Items.ENDER_PEARL)) {
+                test.assertTrue(inventory.insertItem(0, new ItemStack(item, 32), false).isEmpty()
+                                && inventory.insertItem(1, new ItemStack(item, 32), false).isEmpty(),
+                        "The vault did not accept two 32-item stacks");
+                Predicate<ItemStack> selected = stack -> stack.is(item);
+                var preview = (ItemStack) extract.invoke(null, inventory, selected, exactly, 64, true);
+                test.assertTrue(preview.getCount() == 64 && inventory.getStackInSlot(0).getCount() == 32
+                                && inventory.getStackInSlot(1).getCount() == 32,
+                        "A funnel simulation could not see the full vault stack or changed storage");
+                var first = (ItemStack) extract.invoke(null, inventory, selected, exactly, 32, false);
+                var rest = (ItemStack) extract.invoke(null, inventory, selected, upTo, 64, false);
+                test.assertTrue(first.getCount() == 32 && rest.getCount() == 32
+                                && inventory.getStackInSlot(0).isEmpty() && inventory.getStackInSlot(1).isEmpty(),
+                        "Exact funnel and up-to chute extraction lost items or left them in the vault");
+            }
+        } finally {
+            CarpetSettings.stackableShulkerBoxes.applyForSession(boxes);
+            CarpetSettings.compressedEggs.applyForSession(eggs);
+            CarpetSettings.compressedBucket.applyForSession(buckets);
+            CarpetSettings.compressedPearl.applyForSession(pearls);
+            level.setBlockAndUpdate(position, Blocks.AIR.defaultBlockState());
         }
         test.succeed();
     }

@@ -5,11 +5,13 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.mixin.ConnectionChannelAccessor;
 import neoforge_carpet.settings.CarpetSettings;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -23,6 +25,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.dedicated.DedicatedServerProperties;
 import net.minecraft.server.dedicated.DedicatedServerSettings;
 import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -33,6 +36,9 @@ import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -95,6 +101,107 @@ public final class PvpGameTests {
             server.setPvpAllowed(previousPvp);
         }
         test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "pvp_damage")
+    public static void capsAe2ltRailgunDamage(GameTestHelper test) throws ReflectiveOperationException {
+        if (!ModList.get().isLoaded("ae2lt")) {
+            test.succeed();
+            return;
+        }
+        var server = test.getLevel().getServer();
+        boolean previousPvp = server.isPvpAllowed();
+        var playerDamage = (ModConfigSpec.BooleanValue) railgunConfig("railgunDamagePlayers");
+        var execution = (ModConfigSpec.BooleanValue) railgunConfig("overloadExecutionEnabled");
+        var bufferCapacity = (ModConfigSpec.LongValue) railgunConfig("railgunBufferCapacity");
+        boolean previousPlayerDamage = playerDamage.get();
+        boolean previousExecution = execution.get();
+        long previousCapacity = bufferCapacity.get();
+        try {
+            server.setPvpAllowed(true);
+            playerDamage.set(true);
+            execution.set(true);
+            bufferCapacity.set(Math.max(previousCapacity, 20_000_000L));
+            var attacker = player(test, "RailgunAttacker", "en_us");
+            disableCriticalDamageBonus(attacker);
+            var victim = player(test, "RailgunVictim", "en_us");
+            victim.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+
+            run(test, "carpet limitedPVPDamage 40");
+            verifyRailgunShot(test, attacker, victim, 360, "overload", "NORMAL", 80);
+            verifyRailgunShot(test, attacker, victim, 25, "overload", "NORMAL", 50);
+            verifyRailgunShot(test, attacker, victim, 25, "multidimensional", "FORCED", 65);
+            verifyRailgunShot(test, attacker, victim, 18, "overload", "NORMAL", 36);
+
+            server.setPvpAllowed(false);
+            verifyRailgunShot(test, attacker, victim, 360, "overload", "NORMAL", 0);
+            server.setPvpAllowed(true);
+            run(test, "carpet limitedPVPDamage false");
+            verifyRailgunShot(test, attacker, victim, 50, "overload", "NORMAL", 100);
+        } finally {
+            run(test, "carpet limitedPVPDamage false");
+            playerDamage.set(previousPlayerDamage);
+            execution.set(previousExecution);
+            bufferCapacity.set(previousCapacity);
+            server.setPvpAllowed(previousPvp);
+        }
+        test.succeed();
+    }
+
+    private static ModConfigSpec.ConfigValue<?> railgunConfig(String name) throws ReflectiveOperationException {
+        var config = Class.forName("com.moakiee.ae2lt.config.AE2LTCommonConfig");
+        var valuesField = config.getDeclaredField("VALUES");
+        valuesField.setAccessible(true);
+        Object values = valuesField.get(null);
+        var field = values.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return (ModConfigSpec.ConfigValue<?>) field.get(values);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void verifyRailgunShot(GameTestHelper test, ServerPlayer attacker, ServerPlayer victim,
+                                             double damage, String module, String mode, float expectedLoss)
+            throws ReflectiveOperationException {
+        String railgun = "com.moakiee.ae2lt.item.railgun.";
+        String logic = "com.moakiee.ae2lt.logic.railgun.";
+        var stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("ae2lt", "electromagnetic_railgun")));
+        var moduleItem = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("ae2lt",
+                "railgun_module_" + module + "_execution"));
+        var entries = Class.forName(railgun + "RailgunModuleEntries").getConstructor(List.class)
+                .newInstance(List.of(new ItemStack(moduleItem)));
+        var modes = Class.forName(railgun + "RailgunExecutionMode");
+        var settings = Class.forName(railgun + "RailgunSettings").getConstructor(
+                boolean.class, boolean.class, boolean.class, modes, boolean.class, boolean.class)
+                .newInstance(false, true, false, modes.getField(mode).get(null), false, false);
+        stack.set((DataComponentType<Object>) BuiltInRegistries.DATA_COMPONENT_TYPE.get(
+                ResourceLocation.fromNamespaceAndPath("ae2lt", "railgun_module_entries")), entries);
+        stack.set((DataComponentType<Object>) BuiltInRegistries.DATA_COMPONENT_TYPE.get(
+                ResourceLocation.fromNamespaceAndPath("ae2lt", "railgun_settings")), settings);
+        Class.forName(logic + "RailgunEnergyBuffer").getMethod("write", ItemStack.class, long.class)
+                .invoke(null, stack, Long.MAX_VALUE);
+        var hit = Class.forName(logic + "RailgunChainResolver$Hit")
+                .getConstructor(LivingEntity.class, double.class, boolean.class, boolean.class)
+                .newInstance(victim, damage, false, false);
+        var contextType = Class.forName(logic + "DamageContext");
+        var context = contextType.getConstructor(double.class, double.class, double.class, int.class, int.class,
+                double.class, boolean.class, boolean.class, boolean.class)
+                .newInstance(damage, 1.0, 0.0, 0, 0, 0.0, true, false, true);
+        var tier = Class.forName(railgun + "RailgunChargeTier");
+        var scopeType = Class.forName(logic + "RailgunFireService$ExecutionScope");
+        var scopeConstructor = scopeType.getDeclaredConstructor(Vec3.class, double.class, int.class);
+        scopeConstructor.setAccessible(true);
+        var scope = scopeConstructor.newInstance(victim.position(), 0.0, victim.getId());
+        var hitMethod = Class.forName(logic + "RailgunFireService").getDeclaredMethod("applyAll",
+                ServerLevel.class, ServerPlayer.class, List.class, contextType, ItemStack.class, tier, scopeType);
+        hitMethod.setAccessible(true);
+
+        resetHealth(victim, 0);
+        victim.setHealth(victim.getMaxHealth());
+        float before = victim.getHealth();
+        hitMethod.invoke(null, test.getLevel(), attacker, List.of(hit), context, stack, tier.getField("EHV3").get(null), scope);
+        float loss = before - victim.getHealth();
+        test.assertTrue(loss == expectedLoss, "AE2LT " + module + " " + mode + " railgun hit " + damage
+                + " lost " + loss + " HP, expected " + expectedLoss);
     }
 
     @GameTest(template = "hopper_counter", batch = "pvp_control")

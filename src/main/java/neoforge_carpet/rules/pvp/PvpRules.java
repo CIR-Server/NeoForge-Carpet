@@ -17,6 +17,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.GameType;
@@ -40,6 +41,17 @@ public final class PvpRules {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PvpRules::onProjectileDamage);
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> ATTACKS.remove(event.getEntity().getUUID()));
         CarpetSettings.pvpControl.onChange(value -> clearAttacks());
+    }
+
+    public static float finalDamageLimit(LivingEntity target, Entity source) {
+        if (!(target instanceof ServerPlayer victim) || !(source instanceof ServerPlayer attacker) || victim == attacker) {
+            return Float.POSITIVE_INFINITY;
+        }
+        String setting = CarpetSettings.limitedPVPDamage.value();
+        if (setting.equals("false")) {
+            return Float.POSITIVE_INFINITY;
+        }
+        return Integer.parseInt(setting);
     }
 
     public static void applyStartup(MinecraftServer server) {

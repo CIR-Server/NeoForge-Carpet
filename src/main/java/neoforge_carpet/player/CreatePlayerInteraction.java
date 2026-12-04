@@ -7,17 +7,21 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.fml.ModList;
 
 import java.lang.reflect.Method;
 import java.util.Map;
+import java.util.OptionalDouble;
 
-final class CreatePlayerInteraction {
+public final class CreatePlayerInteraction {
     private static final String CONTRAPTIONS = "com.simibubi.create.content.contraptions.";
 
     private CreatePlayerInteraction() {
@@ -59,6 +63,32 @@ final class CreatePlayerInteraction {
             throw new IllegalStateException("Create contraption raycast failed", ex);
         }
         return target;
+    }
+
+    public static OptionalDouble deckFloor(Entity carriage, Vec3 feet, double range) {
+        Access create = OptionalCreate.ACCESS;
+        if (create == null || !create.entityType.isInstance(carriage)) {
+            return OptionalDouble.empty();
+        }
+        try {
+            Object contraption = create.getContraption.invoke(carriage);
+            if (contraption == null) {
+                return OptionalDouble.empty();
+            }
+            BlockGetter world = (BlockGetter) create.getWorld.invoke(contraption);
+            Vec3 start = (Vec3) create.toLocalVector.invoke(carriage, feet.add(0, range, 0), 1f);
+            Vec3 end = (Vec3) create.toLocalVector.invoke(carriage, feet.add(0, -range, 0), 1f);
+            BlockHitResult hit = world.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, CollisionContext.empty()));
+            if (hit.getType() != HitResult.Type.BLOCK || hit.getDirection() != Direction.UP
+                    || create.hidden(contraption, hit.getBlockPos())) {
+                return OptionalDouble.empty();
+            }
+            Vec3 floor = (Vec3) create.toGlobalVector.invoke(carriage, hit.getLocation(), 1f);
+            return OptionalDouble.of(floor.y);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("Create deck collision raycast failed", ex);
+        }
     }
 
     // Mirrors Create's client contraption shape search without loading any client classes.

@@ -16,9 +16,15 @@ public interface CreateContraptionMotionAccess {
     @Accessor("collidingEntities")
     Map<Entity, MutableInt> neoforgeCarpet$deckContacts();
 
+    @Invoker("registerColliding")
+    void neoforgeCarpet$registerColliding(Entity entity);
+
     @Invoker("canCollideWith")
     boolean neoforgeCarpet$canCollideWith(Entity entity);
 
-    @Invoker("getContactPointMotion")
-    Vec3 neoforgeCarpet$contactPointMotion(Vec3 position);
+    @Invoker("toLocalVector")
+    Vec3 neoforgeCarpet$toLocal(Vec3 position, float partialTick);
+
+    @Invoker("toGlobalVector")
+    Vec3 neoforgeCarpet$toGlobal(Vec3 position, float partialTick);
 }

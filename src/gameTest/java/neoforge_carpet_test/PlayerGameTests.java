@@ -28,6 +28,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.Connection;
@@ -39,6 +40,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundUpdateAdvancementsPacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
@@ -59,6 +61,7 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.network.ServerPlayerConnection;
 import net.minecraft.server.players.UserWhiteListEntry;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
@@ -101,8 +104,11 @@ import net.neoforged.neoforge.network.registration.ChannelAttributes;
 import net.neoforged.neoforge.network.registration.NetworkChannel;
 import net.neoforged.neoforge.network.registration.NetworkPayloadSetup;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
+import org.apache.commons.lang3.mutable.MutableInt;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -205,6 +211,16 @@ public final class PlayerGameTests {
             test.assertTrue(viewer.getMainHandItem().is(Items.PAPER), "Opening the inventory consumed a held item");
             viewer.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             assertStockMenu(test, connection.lastMenu);
+            var hintPackets = connection.packets.stream().filter(ClientboundUpdateAdvancementsPacket.class::isInstance)
+                    .map(ClientboundUpdateAdvancementsPacket.class::cast).toList();
+            test.assertTrue(hintPackets.size() == 2, "The vanilla inventory must show and clear its installation hint");
+            var hint = hintPackets.getFirst().getAdded().getFirst();
+            var display = hint.value().display().orElseThrow();
+            test.assertTrue(display.getTitle().getString().equals("安装NeoForge Carpet可以查看假人装备，饰品和动作")
+                            && display.shouldShowToast() && !display.shouldAnnounceChat()
+                            && hintPackets.getFirst().getProgress().get(hint.id()).isDone()
+                            && hintPackets.getLast().getRemoved().contains(hint.id()),
+                    "The localized installation toast was missing or left an advancement entry");
             BotInventoryMenu bag = (BotInventoryMenu) viewer.containerMenu;
             ClientboundContainerSetContentPacket initial = connection.packets.stream()
                     .filter(ClientboundContainerSetContentPacket.class::isInstance)
@@ -241,6 +257,8 @@ public final class PlayerGameTests {
             test.assertTrue(bag.clickMenuButton(viewer, BotInventoryPage.EQUIPMENT.ordinal()), "Equipment page did not open");
             test.assertTrue(connection.menuPackets == 2 && connection.closePackets == 0,
                     "Switching to Equipment closed the client screen first");
+            test.assertTrue(connection.packets.stream().filter(ClientboundUpdateAdvancementsPacket.class::isInstance).count() == 2,
+                    "The modded equipment page sent an installation hint");
             BotInventoryMenu gear = (BotInventoryMenu) viewer.containerMenu;
             test.assertTrue(gear.getSlot(0).getItem().is(Items.IRON_HELMET)
                     && gear.getSlot(4).getItem().is(Items.SHIELD)
@@ -927,7 +945,11 @@ public final class PlayerGameTests {
             BlockPos floor = new BlockPos(x, 0, 0);
             blocks.put(floor, new StructureTemplate.StructureBlockInfo(floor, Blocks.STONE.defaultBlockState(), null));
         }
-        structure.getField("bounds").set(carriage, new AABB(-7, 0, -7, 8, 1, 8));
+        for (int x = 1; x <= 5; x++) {
+            BlockPos wall = new BlockPos(x, 1, -1);
+            blocks.put(wall, new StructureTemplate.StructureBlockInfo(wall, Blocks.STONE.defaultBlockState(), null));
+        }
+        structure.getField("bounds").set(carriage, new AABB(-7, 0, -7, 8, 2, 8));
         Class<?> entityClass = Class.forName(root + "CarriageContraptionEntity");
         Entity entity = (Entity) entityClass.getMethod("create", Level.class, structure).invoke(null, level, carriage);
         entity.setPos(anchor);
@@ -1003,29 +1025,26 @@ public final class PlayerGameTests {
         ViewerConnection observer = new ViewerConnection(viewer);
         viewer.connection = observer;
         trackPlayer(bot, observer);
+        var alignment = CreateAlignment.create(carriage.getClass());
+        float yaw = carriage.getClass().getField("yaw").getFloat(carriage);
+        alignment.move(carriage, carriage.position(), yaw, 0);
         try {
-            carriage.xo = carriage.getX();
-            carriage.yo = carriage.getY();
-            carriage.zo = carriage.getZ();
-            carriage.setPos(carriage.position().add(.125, 0, 0));
             bot.setPos(standing);
-            bot.xo = standing.x;
-            bot.zo = standing.z;
+            bot.setOldPosAndRot();
             bot.setDeltaMovement(0, -.08, 0);
             collision.invoke(null, carriage);
+            alignment.move(carriage, carriage.position().add(.125, 0, 0), yaw, 0);
             test.assertTrue(Math.abs(bot.getX() - standing.x - .125) < 1.0E-4,
                     "A standing bot was not carried by the train");
             Class<?> packetClass = Class.forName(root + "sync.LimbSwingUpdatePacket");
             test.assertTrue(createLimbSwing(observer, packetClass) < 1.0E-4F,
                     "Riding a moving deck triggered a walking animation while the bot stood still");
             observer.packets.clear();
-            carriage.xo = carriage.getX();
-            carriage.setPos(carriage.position().add(.125, 0, 0));
-            bot.xo = bot.getX();
-            bot.zo = bot.getZ();
+            bot.setOldPosAndRot();
             bot.setPos(bot.position().add(.075, -.005, 0));
             bot.setDeltaMovement(0, -.08, 0);
             collision.invoke(null, carriage);
+            alignment.move(carriage, carriage.position().add(.125, 0, 0), yaw, 0);
             test.assertTrue(Math.abs(createLimbSwing(observer, packetClass) - .3F) < 1.0E-4F,
                     "Walking along a moving deck did not retain the bot's relative walk animation");
         } finally {
@@ -1036,40 +1055,96 @@ public final class PlayerGameTests {
     private static void verifyCreateTurningDeck(GameTestHelper test, CarpetPlayer bot, Entity carriage)
             throws ReflectiveOperationException {
         Class<?> carriageClass = carriage.getClass();
-        var savePreviousPosition = carriageClass.getMethod("setServerSidePrevPosition");
-        var previousYaw = carriageClass.getField("prevYaw");
-        var yaw = carriageClass.getField("yaw");
         var toGlobal = carriageClass.getMethod("toGlobalVector", Vec3.class, float.class);
+        var alignment = CreateAlignment.create(carriageClass);
         Class<?> contraptionClass = Class.forName("com.simibubi.create.content.contraptions.AbstractContraptionEntity");
         var collider = Class.forName("com.simibubi.create.content.contraptions.ContraptionCollider")
                 .getDeclaredMethod("collideEntities", contraptionClass);
         collider.setAccessible(true);
+        var contacts = (Map<?, ?>) contraptionClass.getField("collidingEntities").get(carriage);
 
-        carriage.setPos(carriage.position().add(0, 12, 0));
-        savePreviousPosition.invoke(carriage);
-        Vec3 deckPoint = new Vec3(5.5, .995, .1);
+        Vec3 deckPoint = new Vec3(4.5, .995, .42);
+        Vec3 anchor = carriage.position().add(0, 12, 0);
+        alignment.move(carriage, anchor, 0, 0);
+        Vec3 start = (Vec3) toGlobal.invoke(carriage, deckPoint, 1f);
+        int nextChunkStart = (Mth.floor(start.x) | 15) + 1;
+        anchor = anchor.add(nextChunkStart - .4 - start.x, 0, 0);
+        alignment.move(carriage, anchor, 0, 0);
+        alignment.move(carriage, anchor, 0, 0);
         bot.setPos((Vec3) toGlobal.invoke(carriage, deckPoint, 1f));
         bot.setDeltaMovement(0, -.08, 0);
         collider.invoke(null, carriage);
 
         ChunkPos startingChunk = bot.chunkPosition();
-        for (int tick = 1; tick <= 8; tick++) {
-            savePreviousPosition.invoke(carriage);
-            float angle = yaw.getFloat(carriage);
-            previousYaw.setFloat(carriage, angle);
-            yaw.setFloat(carriage, angle + 11.25F);
-            double direction = tick * Math.PI / 16;
-            carriage.setPos(carriage.position().add(.8 * Math.cos(direction), 0, .8 * Math.sin(direction)));
-
+        double yaw = 0;
+        for (int tick = 1; tick <= 48; tick++) {
+            if (contacts.get(bot) instanceof MutableInt age) {
+                age.increment();
+            }
             bot.setOldPosAndRot();
             bot.tick();
+            Vec3 beforeCollision = bot.position();
             collider.invoke(null, carriage);
+            Vec3 beforeMovement = bot.position();
+
+            // Create solves collisions at level tick end, then applies the railway update.
+            if (tick % 6 != 0) {
+                yaw += 1.25;
+                double pitch = tick <= 18 ? 0 : 4 * Math.sin((tick - 18) * Math.PI / 15);
+                double heading = Math.toRadians(yaw);
+                anchor = anchor.add(.22 * Math.cos(heading), -.22 * Math.tan(Math.toRadians(pitch)),
+                        .22 * Math.sin(heading));
+                alignment.move(carriage, anchor, yaw, pitch);
+            }
+
             Vec3 expected = (Vec3) toGlobal.invoke(carriage, deckPoint, 1f);
             Vec3 drift = bot.position().subtract(expected);
-            test.assertTrue(drift.horizontalDistance() < .12 && Math.abs(drift.y) < .16,
-                    "A standing bot slipped in train turn tick " + tick + " by " + drift);
+            test.assertTrue(drift.horizontalDistance() < .09 && Math.abs(drift.y) < .13,
+                    "A standing bot slipped beside a wall in slow train turn tick " + tick + " by " + drift
+                            + " (grounded=" + bot.onGround() + ", contact=" + contacts.get(bot)
+                            + ", collision=" + beforeMovement.subtract(beforeCollision)
+                            + ", transport=" + bot.position().subtract(beforeMovement)
+                            + ", velocity=" + bot.getDeltaMovement() + ")");
         }
         test.assertTrue(!bot.chunkPosition().equals(startingChunk), "The turn did not cross a chunk boundary");
+
+        Vec3 beforeJump = bot.position();
+        bot.setDeltaMovement(0, .42, 0);
+        alignment.move(carriage, anchor.add(.22, 0, 0), yaw + 1.25, 0);
+        test.assertTrue(bot.position().distanceToSqr(beforeJump) < 1.0E-8,
+                "A jumping bot was still moved as if its feet were on the deck");
+    }
+
+    private record CreateAlignment(Object dimension, Method align, Field positionAnchor, Field rotationAnchors,
+                                   Method couple) {
+        private static CreateAlignment create(Class<?> entityClass) throws ReflectiveOperationException {
+            String root = "com.simibubi.create.content.trains.entity.";
+            Class<?> carriageClass = Class.forName(root + "Carriage");
+            Class<?> bogeyClass = Class.forName(root + "CarriageBogey");
+            Class<?> dimensionClass = Class.forName(root + "Carriage$DimensionalCarriageEntity");
+            Class<?> graphClass = Class.forName("com.simibubi.create.content.trains.graph.TrackGraph");
+            Class<?> trainClass = Class.forName(root + "Train");
+            var bogeyBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "small_bogey"));
+            Class<?> bogeyBlockClass = Class.forName("com.simibubi.create.content.trains.bogey.AbstractBogeyBlock");
+            Object bogey = bogeyClass.getConstructor(bogeyBlockClass, boolean.class, CompoundTag.class)
+                    .newInstance(bogeyBlock, false, new CompoundTag());
+            Object carriage = carriageClass.getConstructor(bogeyClass, bogeyClass, int.class).newInstance(bogey, null, 0);
+            trainClass.getConstructor(UUID.class, UUID.class, graphClass, List.class, List.class, boolean.class, int.class)
+                    .newInstance(UUID.randomUUID(), UUID.randomUUID(), null, List.of(carriage), List.of(), false, 0);
+            Object dimension = dimensionClass.getConstructor(carriageClass).newInstance(carriage);
+            var rotation = dimensionClass.getField("rotationAnchors");
+            return new CreateAlignment(dimension, dimensionClass.getMethod("alignEntity", entityClass),
+                    dimensionClass.getField("positionAnchor"), rotation,
+                    rotation.getType().getMethod("create", Object.class, Object.class));
+        }
+
+        private void move(Entity carriage, Vec3 position, double yaw, double pitch) throws ReflectiveOperationException {
+            double heading = Math.toRadians(yaw);
+            Vec3 bogeyOffset = new Vec3(-Math.cos(heading), -Math.tan(Math.toRadians(pitch)), -Math.sin(heading));
+            positionAnchor.set(dimension, position);
+            rotationAnchors.set(dimension, couple.invoke(null, position.add(bogeyOffset), position));
+            align.invoke(dimension, carriage);
+        }
     }
 
     private static float createLimbSwing(ViewerConnection observer, Class<?> packetClass)

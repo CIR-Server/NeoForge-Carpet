@@ -15,16 +15,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import java.util.IdentityHashMap;
-import java.util.Map;
 
 @Pseudo
 @Mixin(targets = "com.simibubi.create.content.contraptions.ContraptionCollider", remap = false)
@@ -33,52 +29,38 @@ abstract class CreateContraptionColliderMixin {
     private static final ResourceLocation neoforgeCarpet$carriageType =
             ResourceLocation.fromNamespaceAndPath("create", "carriage_contraption");
 
-    @Shadow
-    static Vec3 collide(Vec3 motion, Entity entity) {
-        throw new AssertionError();
+    @Inject(method = "collideEntities", at = @At("HEAD"), require = 1)
+    private static void neoforgeCarpet$findCarriage(@Coerce Entity entity, CallbackInfo ci,
+                                                    @Share("carriage") LocalRef<CreateContraptionMotionAccess> carriage) {
+        if (!entity.level().isClientSide() && entity instanceof CreateContraptionMotionAccess movement
+                && neoforgeCarpet$carriageType.equals(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()))) {
+            carriage.set(movement);
+        }
     }
 
-    @Inject(method = "collideEntities", at = @At("HEAD"), require = 1)
-    private static void neoforgeCarpet$carryStandingPlayers(@Coerce Entity carriage, CallbackInfo ci,
-                                                            @Share("carriedBots") LocalRef<Map<Entity, Vec3>> carried) {
-        if (carriage.level().isClientSide() || !(carriage instanceof CreateContraptionMotionAccess movement)
-                || !neoforgeCarpet$carriageType.equals(BuiltInRegistries.ENTITY_TYPE.getKey(carriage.getType()))) {
+    @Inject(method = "collideEntities", require = 1,
+            at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/contraptions/ContraptionCollider;getWorldToLocalTranslation(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lcom/simibubi/create/foundation/collision/Matrix3d;F)Lnet/minecraft/world/phys/Vec3;"))
+    private static void neoforgeCarpet$solveInDeckFrame(CallbackInfo ci, @Local(ordinal = 0) Entity entity,
+                                                       @Local(ordinal = 1) LocalRef<Vec3> contraptionMotion,
+                                                       @Share("carriage") LocalRef<CreateContraptionMotionAccess> carriage,
+                                                       @Share("railMotion") LocalRef<Vec3> railMotion) {
+        if (carriage.get() == null) {
             return;
         }
-        // A turn can move a narrow deck outside the previous contact before Create's surface solver runs.
-        for (var contact : movement.neoforgeCarpet$deckContacts().entrySet()) {
-            if (!(contact.getKey() instanceof CarpetPlayer bot) || contact.getValue().intValue() > 1
-                    || !bot.isAlive() || bot.level() != carriage.level() || bot.isPassenger()
-                    || bot.getDeltaMovement().y > 0.05 || !movement.neoforgeCarpet$canCollideWith(bot)) {
-                continue;
-            }
-
-            Vec3 motion = movement.neoforgeCarpet$contactPointMotion(bot.position()).multiply(1, 0, 1);
-            if (motion.lengthSqr() < 1.0E-12) {
-                continue;
-            }
-            Vec3 clipped = collide(motion, bot);
-            Vec3 displacement = clipped.multiply(1, 0, 1);
-            bot.setPos(bot.position().add(displacement));
-            if (carried.get() == null) {
-                carried.set(new IdentityHashMap<>());
-            }
-            carried.get().put(bot, displacement);
+        if (railMotion.get() == null) {
+            railMotion.set(contraptionMotion.get());
         }
-    }
-
-    @ModifyExpressionValue(method = "collideEntities", require = 1,
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;subtract(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;", ordinal = 1))
-    private static Vec3 neoforgeCarpet$solveInCurrentFrame(Vec3 motion, @Local(ordinal = 0) Entity entity,
-                                                         @Share("carriedBots") LocalRef<Map<Entity, Vec3>> carried) {
-        return carried.get() != null && carried.get().containsKey(entity) ? entity.getDeltaMovement() : motion;
+        // The train already transported its standing bots when this pose was published.
+        var contact = entity instanceof CarpetPlayer ? carriage.get().neoforgeCarpet$deckContacts().get(entity) : null;
+        boolean onDeck = contact != null && contact.intValue() <= 1 && entity.getDeltaMovement().y <= 0.05;
+        contraptionMotion.set(onDeck ? Vec3.ZERO : railMotion.get());
     }
 
     @ModifyExpressionValue(method = "collideEntities", require = 1,
             at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/contraptions/AbstractContraptionEntity;getContactPointMotion(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"))
-    private static Vec3 neoforgeCarpet$skipAppliedContactMotion(Vec3 motion, @Local(ordinal = 0) Entity entity,
-                                                               @Share("carriedBots") LocalRef<Map<Entity, Vec3>> carried) {
-        return carried.get() != null && carried.get().containsKey(entity) ? motion.multiply(0, 1, 0) : motion;
+    private static Vec3 neoforgeCarpet$carryOnlyWhenTrainMoves(Vec3 motion, @Local(ordinal = 0) Entity entity,
+                                                              @Share("carriage") LocalRef<CreateContraptionMotionAccess> carriage) {
+        return carriage.get() != null && entity instanceof CarpetPlayer ? Vec3.ZERO : motion;
     }
 
     @Redirect(method = "getPlayerType", at = @At(value = "CONSTANT",
@@ -89,20 +71,13 @@ abstract class CreateContraptionColliderMixin {
 
     @WrapOperation(method = "collideEntities", require = 0,
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;setPos(DDD)V", ordinal = 1))
-    private static void neoforgeCarpet$syncCarriedPlayer(Entity entity, double x, double y, double z,
-                                                       Operation<Void> original,
-                                                       @Share("carriedBots") LocalRef<Map<Entity, Vec3>> carried) {
-        if (!(entity instanceof CarpetPlayer bot)) {
-            original.call(entity, x, y, z);
-            return;
-        }
-        double beforeX = bot.getX();
-        double beforeZ = bot.getZ();
-        original.call(bot, x, y, z);
-        Vec3 displacement = carried.get() == null ? null : carried.get().get(bot);
-        if (displacement != null) {
-            CreatePlayerMotion.syncLimbSwing(bot, beforeX - bot.xo - displacement.x, beforeZ - bot.zo - displacement.z);
-        } else if (bot.getX() != beforeX || bot.getZ() != beforeZ) {
+    private static void neoforgeCarpet$syncOtherContraptions(Entity entity, double x, double y, double z,
+                                                            Operation<Void> original,
+                                                            @Share("carriage") LocalRef<CreateContraptionMotionAccess> carriage) {
+        double beforeX = entity.getX();
+        double beforeZ = entity.getZ();
+        original.call(entity, x, y, z);
+        if (carriage.get() == null && entity instanceof CarpetPlayer bot && (x != beforeX || z != beforeZ)) {
             CreatePlayerMotion.syncLimbSwing(bot, beforeX - bot.xo, beforeZ - bot.zo);
         }
     }

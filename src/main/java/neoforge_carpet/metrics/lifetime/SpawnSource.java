@@ -6,7 +6,7 @@ import java.util.Iterator;
 /** Attributes a newly added drop to the producer that reached ServerLevel. */
 enum SpawnSource {
     PLAYER_DROP(0xF8D878), PLAYER_DEATH(0xDCA268), MOB_DEATH(0xF9A07D), MOB_PRODUCTION(0xAAF09D),
-    MOB_THROW(0xD0D989), SHEARING(0xE8F1D1), BLOCK_DROP(0xD1E6F0), CONTAINER_SPILL(0xC6A58B),
+    MOB_THROW(0xD0D989), SHEARING(0xE8F1D1), BLOCK_DROP(0xD1E6F0), BLOCK_BREAK(0xD1E6F0), CONTAINER_SPILL(0xC6A58B),
     EXPLOSION(0xFF5555), DISPENSER(0xA3D3D1), DROPPER(0xA4C79E), FISHING(0x73CFFF),
     FALLING_BLOCK(0xE7C08B), VEHICLE_BREAK(0xF9B99B), DECORATION_BREAK(0xDEBFD2), LOOT_COMMAND(0xCAE36E),
     SUMMON_COMMAND(0xD7B7FF), GIVE_COMMAND(0x8BF1C6), DIMENSION_ARRIVAL(0xAD95F2), BREEDING_XP(0xEF8EAB),
@@ -67,8 +67,13 @@ enum SpawnSource {
                         fallback = source;
                     }
                 }
+                case BLOCK_BREAK -> {
+                    if (fallback == null || fallback == BLOCK_DROP) {
+                        fallback = source;
+                    }
+                }
                 case CREATE_OTHER, CEI_OTHER -> {
-                    if (fallback == null || fallback == BLOCK_DROP || fallback == CONTAINER_SPILL
+                    if (fallback == null || fallback == BLOCK_DROP || fallback == BLOCK_BREAK || fallback == CONTAINER_SPILL
                             || fallback == EXPERIENCE_AWARD) {
                         fallback = source;
                     }
@@ -100,9 +105,20 @@ enum SpawnSource {
             };
             case "net.minecraft.world.entity.LivingEntity" -> method.contains("DeathLoot") || method.equals("dropExperience")
                     ? MOB_DEATH : null;
+            case "atomicstryker.infernalmobs.common.InfernalMobsCore" ->
+                    method.equals("dropLootForEnt") || method.equals("dropRandomEnchantedItems") ? MOB_DEATH : null;
             case "net.minecraft.world.entity.Entity" -> method.equals("spawnAtLocation") ? MOB_PRODUCTION : null;
-            case "net.minecraft.world.level.block.Block" -> experience && method.equals("popExperience") ? BLOCK_XP
-                    : method.startsWith("popResource") || method.equals("dropResources") ? BLOCK_DROP : null;
+            case "net.minecraft.world.level.block.Block" -> {
+                if (experience) {
+                    yield method.equals("popExperience") ? BLOCK_XP : null;
+                }
+                if (method.equals("dropResources")) {
+                    yield BLOCK_BREAK;
+                }
+                yield method.startsWith("popResource") ? BLOCK_DROP : null;
+            }
+            case "net.neoforged.neoforge.common.CommonHooks" ->
+                    !experience && method.equals("handleBlockDrops") ? BLOCK_BREAK : null;
             case "net.minecraft.world.Containers", "net.minecraft.world.inventory.AbstractContainerMenu" ->
                     method.startsWith("drop") || method.equals("clearContainer") ? CONTAINER_SPILL : null;
             case "net.minecraft.world.level.Explosion" -> EXPLOSION;

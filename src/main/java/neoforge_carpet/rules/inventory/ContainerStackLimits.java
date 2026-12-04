@@ -159,7 +159,7 @@ public final class ContainerStackLimits {
         return EffectiveSide.get().isClient() ? ClientRuleCache.bool(rule.name, rule.value()) : rule.value();
     }
 
-    private static boolean isAeStorage(Object storage) {
+    static boolean isAeStorage(Object storage) {
         return AE_STORAGE.get(storage.getClass());
     }
 }

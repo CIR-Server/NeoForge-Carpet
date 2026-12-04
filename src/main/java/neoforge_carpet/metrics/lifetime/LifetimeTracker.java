@@ -113,6 +113,22 @@ public final class LifetimeTracker {
                 || mob.isPersistenceRequired() || mob.requiresCustomPersistence())) {
             return;
         }
+        observe(current, event.getLevel(), entity, null);
+    }
+
+    public static void itemProcessedByFan(ItemEntity entity) {
+        Level level = entity.level();
+        Run current = active(level);
+        if (current == null) {
+            return;
+        }
+        finishObservation(current, level, entity, Removal.CREATE_FAN);
+        if (!entity.isRemoved() && !entity.getItem().isEmpty()) {
+            observe(current, level, entity, SpawnSource.CREATE_FAN);
+        }
+    }
+
+    private static void observe(Run current, Level level, Entity entity, SpawnSource knownSource) {
         if (!current.filters.allows(entity) || current.observations.containsKey(entity.getId())) {
             return;
         }
@@ -120,12 +136,14 @@ public final class LifetimeTracker {
             current.skipped++;
             return;
         }
-        ResourceKey<Level> dimension = event.getLevel().dimension();
+        ResourceKey<Level> dimension = level.dimension();
         Stats stats = current.byDimension.computeIfAbsent(dimension, unused -> new HashMap<>())
                 .computeIfAbsent(entity.getType(), unused -> new Stats());
         MobSpawnType spawnType = entity instanceof Mob mob ? mob.getSpawnType() : null;
-        SpawnSource source = entity instanceof ItemEntity || entity instanceof ExperienceOrb
-                ? SpawnSource.forDrop(entity instanceof ExperienceOrb) : null;
+        SpawnSource source = knownSource;
+        if (source == null && (entity instanceof ItemEntity || entity instanceof ExperienceOrb)) {
+            source = SpawnSource.forDrop(entity instanceof ExperienceOrb);
+        }
         stats.recordStart(spawnType, source);
         Item item = entity instanceof ItemEntity dropped && !dropped.getItem().isEmpty()
                 ? dropped.getItem().getItem() : null;
@@ -135,7 +153,7 @@ public final class LifetimeTracker {
                     .computeIfAbsent(item, unused -> new Stats());
             itemStats.recordStart(null, source);
         }
-        long tick = event.getLevel().getGameTime();
+        long tick = level.getGameTime();
         current.observations.put(entity.getId(), new Observation(dimension, stats, item, itemStats, tick));
         current.trace("spawn", tick, dimension, entity.getType(), item, entity.getId(),
                 spawnType == null ? source : spawnType, 0);
@@ -143,23 +161,28 @@ public final class LifetimeTracker {
 
     public static void entityLeft(EntityLeaveLevelEvent event) {
         Run current = active(event.getLevel());
-        if (current == null) {
-            return;
+        if (current != null) {
+            finishObservation(current, event.getLevel(), event.getEntity(), null);
         }
-        Entity entity = event.getEntity();
+    }
+
+    private static void finishObservation(Run current, Level level, Entity entity, Removal explicitReason) {
         Observation observation = current.observations.get(entity.getId());
-        if (observation == null || !observation.dimension.equals(event.getLevel().dimension())) {
+        if (observation == null || !observation.dimension.equals(level.dimension())) {
             return;
         }
         current.observations.remove(entity.getId());
-        Removal reason = observation.reason == null ? defaultRemoval(entity) : observation.reason;
-        long age = Math.max(0, event.getLevel().getGameTime() - observation.started);
+        Removal reason = explicitReason != null ? explicitReason : observation.reason;
+        if (reason == null) {
+            reason = defaultRemoval(entity);
+        }
+        long tick = level.getGameTime();
+        long age = Math.max(0, tick - observation.started);
         observation.stats.recordEnd(reason, age);
         if (observation.itemStats != null) {
             observation.itemStats.recordEnd(reason, age);
         }
-        current.trace("remove", event.getLevel().getGameTime(), observation.dimension, entity.getType(),
-                observation.item, entity.getId(), reason, age);
+        current.trace("remove", tick, observation.dimension, entity.getType(), observation.item, entity.getId(), reason, age);
     }
 
     public static void markRemoval(Entity entity, Removal reason) {

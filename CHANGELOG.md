@@ -1,5 +1,22 @@
 # Changelog / 更新日志
 
+## 0.3.2alpha (2026-12-04)
+
+**Alpha test build for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your world and test on a copy before upgrading. Network protocol `0.2.1` is still supported.
+
+**适用于 Minecraft 1.21.1 和 NeoForge 21.1.267+ 的 Alpha 测试版。** 升级前请备份存档，并在副本上测试。网络协议沿用 `0.2.1`。
+
+### New features / 新功能
+
+- Show an installation hint for the fake player's equipment, Curios and action pages when the client opens its main inventory without NeoForge Carpet. <br> 客户端未安装 NeoForge Carpet 时，打开假人背包会提示安装后可查看装备、饰品和动作。
+- Lifetime identifies block-breaking drops and Infernal Mobs loot, and records Create fan processing as the end of the input and the start of the output. <br> Lifetime 新增方块破坏掉落和稀有精英怪战利品来源，并分别记录 Create 鼓风机原料结束和产物生成。
+
+### Bug fixes / 问题修复
+
+- Fixed splitting and merging compressed empty shulker boxes, eggs, ender pearls and empty buckets in supported inventories when the client does not have the mod. Fixed bulk extraction from Create item vaults when the corresponding rules are enabled. <br> 修复未安装模组的客户端拆分和合并空潜影盒、鸡蛋、末影珍珠与空桶压缩堆叠的问题。开启对应规则后，Create 物品保险库可批量输出。
+- Fixed standing fake players drifting on slow Create train curves and gentle slopes. <br> 修复站立假人在 Create 列车低速过弯和缓坡上漂移的问题。
+- Apply `limitedPVPDamage` independently to AE2LT railgun impact and execution damage. A limit of 40 allows up to 40 health points per stage. <br> `limitedPVPDamage` 对 AE2LT 电磁炮的普通命中和处决伤害分别封顶。设为 40 时，每段最多扣 40 点生命。
+
 ## 0.3.0alpha (2026-12-04)
 
 **Early alpha for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your world save before upgrading. This release uses network protocol `0.2.1`.
