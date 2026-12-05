@@ -113,7 +113,7 @@ The tables below are the single source of truth for rules, commands, integration
 
 以下表格是规则、命令、联动和 Scarpet 事件的统一说明。英文区和中文区都指向这里，表格保留中英双语。
 
-Source labels: **Fabric Carpet** = upstream behavior; **Carpet TIS Addition** = TIS behavior reference; **Rolling Gate** = fake-player rule behavior ported from Rolling Gate's SiliconeDolls addon; **原创 / Original** = implemented for this port. <br> 来源标记：**Fabric Carpet** 表示上游行为；**Carpet TIS Addition** 表示 TIS 行为参考；**Rolling Gate** 表示从 Rolling Gate 的 SiliconeDolls 附属移植的假人规则；**原创 / Original** 表示本移植自行实现。
+Source order: **原创 / Original** → **Fabric Carpet** → **Carpet TIS Addition** → **Rolling Gate**. <br> 来源顺序：**原创 / Original** → **Fabric Carpet** → **Carpet TIS Addition** → **Rolling Gate**。
 
 <a id="integrations"></a>
 ### Optional integrations / 可选联动
@@ -143,6 +143,7 @@ Square brackets mark optional arguments. `/carpet <rule>` shows a rule. Operator
 
 | 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
 | --- | --- | --- | --- |
+| `/language` | 个人语言 — Chooses the user's saved language and refreshes the Tab text. <br> 保存个人语言选择并刷新 Tab 文案。 | `auto`, `en_us`, `zh_cn`, `zh_tw` | 原创 / Original |
 | `/carpet` | 规则菜单 — Opens the rules and diagnostics menu or filters the registered rules. <br> 打开规则和诊断菜单，或筛选已注册规则。 | `list`, `list defaults`, `list <category or keyword>` | Fabric Carpet |
 | `/carpet setDefault` and `removeDefault` | 设置与重置启动默认值 — Saves a startup value in `neoforge_carpet-server.toml` or restores the built-in default. `/carpet <rule> <value>` applies for the current session. <br> 在 `neoforge_carpet-server.toml` 保存启动默认值，或恢复内置默认值。`/carpet <规则> <值>` 在本次开服期间生效。 | `setDefault <rule> <value>`, `removeDefault <rule>` | Fabric Carpet |
 | `/carpet tps` | TPS / MSPT 查询 — Reports server tick rate and tick time. <br> 查询服务端刻速和每刻耗时。 | — | Fabric Carpet |
@@ -159,7 +160,6 @@ Square brackets mark optional arguments. `/carpet <rule>` shows a rule. Operator
 | `/profile entities` | 实体耗时分析 — Ranks ticking entities and block entities by updates and time per server tick. <br> 按每刻更新次数和用时排行实体与方块实体。 | `[ticks]` | Fabric Carpet |
 | `/perimeterinfo` | 刷怪范围检查 — Scans loaded columns between 24 and 128 blocks from the center and reports ground, water and optional mob-specific candidates. <br> 检查距中心 24 至 128 格的已加载区域，报告地面、水中及指定生物的候选点。 | `[<pos> [mob]]` | Fabric Carpet |
 | `/track villager` | 村民 AI 追踪 — Shows breeding and golem state through temporary labels and particles. <br> 用临时标签和粒子显示村民繁殖及铁傀儡生成相关状态。 | `breeding`, `iron_golem_spawning`, `clear` | Fabric Carpet |
-| `/language` | 个人语言 — Chooses the user's saved language and refreshes the Tab text. <br> 保存个人语言选择并刷新 Tab 文案。 | `auto`, `en_us`, `zh_cn`, `zh_tw` | 原创 / Original |
 | `/counter` or `/carpet counter` | 漏斗计数查询与重置 — Shows counted items and hourly rates when `hopperCounters` is on. Counter values reset at server restart. <br> 开启漏斗计数后查询总量与每小时速率，可按颜色重置。重启服务端会清空计数。 | `[color]`, `[color] realtime`, `[color] reset` | Fabric Carpet |
 | `/log` | 实时日志订阅 — Toggles subscriptions, with operator access to other online players' subscriptions. <br> 切换实时订阅，管理员可管理其他在线玩家的订阅。 | `<logger> [option] [player]`, `<logger> clear`, `clear [player]` | Fabric Carpet |
 | `/log tps` | Tab 刻速与耗时 — Shows the colored TPS and MSPT footer. <br> 在 Tab 页脚显示彩色 TPS 与 MSPT。 | Toggle / 开关 | Fabric Carpet |
@@ -171,14 +171,14 @@ Square brackets mark optional arguments. `/carpet <rule>` shows a rule. Operator
 | `/log tnt`, `fallingBlocks`, `projectiles` | TNT、下落方块与投射物日志 — Prints the selected event details in chat. <br> 在聊天栏输出所选事件的简要或完整记录。 | `brief`, `full` | Fabric Carpet |
 | `/log explosions` | 爆炸日志 — Reports explosions in chat. Full mode shows the blast power, fire setting, block interaction and knockback from the vanilla explosion path. Explosions handled by mods such as AE2 Tiny TNT show the information their NeoForge event provides. The TNT label requires a fuse, a registry path containing `tnt`, and a detonation event. <br> 在聊天栏记录爆炸。完整模式显示原版爆炸流程的强度、起火设置、方块处理和击退。AE2 迷你 TNT 等由模组处理的爆炸显示其 NeoForge 事件提供的信息。TNT 分类要求实体注册名含 `tnt`、存在引信和实际触发爆炸事件。 | `brief`, `full` | Fabric Carpet |
 | `/draw` | 方块几何绘制 — Operators can create block shapes, optionally using `replace <filter>`. Example `/draw ball ~ ~ ~ 3 minecraft:glass`. <br> 管理员可绘制方块图形，也可用 `replace <过滤器>` 限定替换目标。例如 `/draw ball ~ ~ ~ 3 minecraft:glass`。 | `sphere`, `ball`, `diamond`, `pyramid`, `cone`, `cylinder`, `cuboid` | Fabric Carpet |
+| `/log lifetime` | 寿命追踪 Tab — Shows this dimension's counts and most frequent item removal reasons in Tab. <br> 在 Tab 中显示当前维度统计与常见掉落物移除原因。 | — | Fabric Carpet |
+| `/script` | Scarpet 脚本 — Runs Scarpet apps and expressions. With KubeJS and Rhino, `kubejs_call` can invoke server-side JavaScript functions. <br> 加载 Scarpet 应用或运行表达式。安装 KubeJS 及 Rhino 时可用 `kubejs_call` 调用服务端 JavaScript 函数。 | `load`, `unload`, `run`, `invoke` and more / 等 | Fabric Carpet |
 | `/lifetime` | 实体寿命追踪 — Starts a manual session or shows a summary for the current dimension. <br> 手动启停会话，或查看当前维度的统计。 | `tracking start`, `tracking stop`, `tracking restart`, `realtime` | Carpet TIS Addition |
 | `/lifetime <entity_type>` | 指定实体追踪详情 — Reports lifetime in ticks and per-hour entry rates. <br> 按游戏刻显示寿命，按小时显示实体加入速率。 | `life_time`, `spawning`, `removal`, optional `realtime` / 可选 | Carpet TIS Addition |
 | `/lifetime filter` | 寿命追踪筛选 — Selects newly observed entities using an `@e` selector. <br> 通过 `@e` 选择器筛选新加入观测的实体。 | `global` or entity ID, `set <selector>`, `clear` | Carpet TIS Addition |
 | `/lifetime recorder` | 寿命追踪记录器 — Writes events to CSV under the world folder. <br> 在存档目录下保存事件 CSV。 | `status`, `enable`, `disable` | Carpet TIS Addition |
-| `/log lifetime` | 寿命追踪 Tab — Shows this dimension's counts and most frequent item removal reasons in Tab. <br> 在 Tab 中显示当前维度统计与常见掉落物移除原因。 | — | Fabric Carpet |
 | `/lifetime sable` | Sable 物理结构统计 — Shows existing and loaded structures in this dimension and additions and removals during the tracking session. Chunk reloads do not count as a new structure. <br> 显示本维度的现存和已加载结构，以及本次追踪中实际加入与移除的数量。区块重载不计为新建。 | — | Carpet TIS Addition |
 | `/lifetime minecraft:item <item_id>` | 按物品 ID 查询掉落物 — Counts item entities by the item ID they carried on entry and identifies recognized vanilla, Create, and Enchantment Industry producers. For example, use `/lifetime minecraft:item minecraft:iron_ingot removal`. <br> 按实体加入时携带的物品 ID 统计，并区分已识别的原版、机械动力和附魔工业来源。例如 `/lifetime minecraft:item minecraft:iron_ingot removal`。 | Same report options / 同上 | Carpet TIS Addition |
-| `/script` | Scarpet 脚本 — Runs Scarpet apps and expressions. With KubeJS and Rhino, `kubejs_call` can invoke server-side JavaScript functions. <br> 加载 Scarpet 应用或运行表达式。安装 KubeJS 及 Rhino 时可用 `kubejs_call` 调用服务端 JavaScript 函数。 | `load`, `unload`, `run`, `invoke` and more / 等 | Fabric Carpet |
 
 <a id="fake-players"></a>
 ### Fake players / 假人
@@ -189,6 +189,7 @@ Operators can target bots. Players with the command permission can also target t
 
 | 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
 | --- | --- | --- | --- |
+| `/player <name> inventory` | 假人背包 — Opens the inventory. Whitelisted profiles are excluded from inventory access. <br> 打开假人背包。白名单档案的物品栏受保护。 | Command or right-click / 指令或右键 | 原创 / Original |
 | `/player <name> spawn` | 生成假人 — Spawns a bot using the allowed profile and location. Operators can set game mode. <br> 按允许的账号和位置生成假人，管理员也可设置游戏模式。 | `[at <pos> [facing <rotation> [in <dimension>]]]` | Fabric Carpet |
 | `/player <name> attack`, `use`, `jump` | 攻击、使用与跳跃 — Performs an action once, continuously or at a positive tick interval. The Actions page toggles continuous/interval actions between Run and Stop, offers a Stop all actions button, and accepts 1–32767 ticks. <br> 执行一次、持续执行或按正整数游戏刻重复执行。动作页会让持续/间隔动作在执行与停止间切换，并提供“终止一切动作”，间隔输入为 1–32767。 | `once`, `continuous`, `interval <ticks>`, `stop` | Fabric Carpet |
 | `/player <name> move` | 移动 — Sets movement or stops movement when the direction is omitted. <br> 设置移动方向，省略方向时停止移动。 | `forward`, `backward`, `left`, `right`, empty / 省略 | Fabric Carpet |
@@ -196,7 +197,6 @@ Operators can target bots. Players with the command permission can also target t
 | `/player <name> sneak`, `unsneak`, `sprint`, `unsprint` | 潜行与疾跑 — Starts or ends sneaking and sprinting. <br> 开始或结束潜行、疾跑。 | On or off commands / 启停指令 | Fabric Carpet |
 | `/player <name> mount` and `dismount` | 乘骑与下车 — Mounts an eligible target or dismounts. <br> 乘骑符合条件的目标或下车。 | `mount [anything]`, `dismount` | Fabric Carpet |
 | `/player <name> hotbar`, `drop`, `dropStack`, `swapHands` | 快捷栏、丢弃与换手 — Changes selected slots, drops items or swaps hands. <br> 选择快捷栏、丢弃物品或交换主副手。 | Hotbar 1–9, drop targets `all` / `mainhand` / `offhand` / 0–40 | Fabric Carpet |
-| `/player <name> inventory` | 假人背包 — Opens the inventory. Whitelisted profiles are excluded from inventory access. <br> 打开假人背包。白名单档案的物品栏受保护。 | Command or right-click / 指令或右键 | 原创 / Original |
 | `/player <name> refill` | 自动补货 — Refills a used-up hand stack from a matching item and component stack in the bot's inventory. <br> 手中一组用完后，从假人背包补入相同物品与组件的一组。 | `[true / false]` | Fabric Carpet |
 | `/player <name> stop`, `kill`, `shadow` | 停止、下线与接管 — Stops actions, disconnects a bot, or hands a live player's state to a replacement bot. <br> 停止动作、让假人下线，或用假人接替在线玩家。 | — | Fabric Carpet |
 | Scarpet and KubeJS 7+ | 假人脚本接口 — Scarpet can drive `/player`. KubeJS can spawn, move, time actions and disconnect bots from server scripts. <br> Scarpet 可调用 `/player`。KubeJS 可在服务端脚本中召唤、移动、安排动作和下线。 | `/script`, `CarpetBots`, ticks / 游戏刻 | Fabric Carpet |
@@ -231,16 +231,14 @@ The default is shown in parentheses. Permission rules accept `true`, `false`, `o
 
 | 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
 | --- | --- | --- | --- |
+| `announceSettingChanges` | 规则修改通报 — Broadcasts successful `/carpet` rule changes. `true` sends to every player, `ops` to permission level 1 or higher, and `false` disables announcements. <br> 广播成功的 `/carpet` 规则修改。`true` 全服可见，`ops` 权限等级 1 及以上，`false` 关闭。 | `true` / `ops` / `false` (`false`) | 原创 / Original |
 | `carpetCommandPermissionLevel` | 规则修改权限 — Controls who may change Carpet rules. <br> 控制谁可以修改 Carpet 规则。 | Permission / 权限 (`ops`) | Fabric Carpet |
-| `commandPlayer` | 假人指令权限 — Controls access to the player command and opening fake player inventories. <br> 控制使用假人指令和打开假人背包的权限。 | Permission / 权限 (`ops`) | Rolling Gate |
 | `commandDraw` | 绘制权限 — Controls operator access to `/draw`. <br> 控制管理员使用绘制指令的权限。 | Permission / 权限 (`ops`) | Fabric Carpet |
 | `commandDistance` | 距离指令权限 — Controls access to the distance command. <br> 控制使用距离指令的权限。 | Permission / 权限 (`true`) | Fabric Carpet |
 | `commandScript` | 脚本指令权限 — Controls access to the Scarpet command. <br> 控制使用 Scarpet 指令的权限。 | Permission / 权限 (`true`) | Fabric Carpet |
 | `commandScriptACE` | 执行 Scarpet 代码的权限 — Controls arbitrary Scarpet evaluation and app loading. <br> 控制执行任意 Scarpet 代码和加载应用的权限。 | Permission / 权限 (`ops`) | Fabric Carpet |
 | `commandSpawn` | 刷怪查询权限 — Controls access to the read-only spawn queries. <br> 控制使用只读刷怪查询指令的权限。 | Permission / 权限 (`ops`) | Fabric Carpet |
 | `commandLifeTime` | 寿命报告权限 — Controls access to `/lifetime` reports and the Lifetime HUD. Operators control the session. <br> 控制寿命报告和 HUD 的查看权限，管理员负责启停追踪。 | Permission / 权限 (`ops`) | Fabric Carpet |
-| `lifeTimeTrackerConsidersMobcap` | 寿命追踪按刷怪上限筛选 — Tracks mobs that count toward the vanilla mob cap when enabled. <br> 开启后只观测计入原版刷怪上限的生物。 | `true` / `false` (`false`) | Carpet TIS Addition |
-| `announceSettingChanges` | 规则修改通报 — Broadcasts successful `/carpet` rule changes. `true` sends to every player, `ops` to permission level 1 or higher, and `false` disables announcements. <br> 广播成功的 `/carpet` 规则修改。`true` 全服可见，`ops` 权限等级 1 及以上，`false` 关闭。 | `true` / `ops` / `false` (`false`) | 原创 / Original |
 | `commandLog` | 日志订阅权限 — Controls access to log subscriptions. <br> 控制订阅实时日志的权限。 | Permission / 权限 (`true`) | Fabric Carpet |
 | `commandInfo` | 方块查询权限 — Controls access to the block information command. <br> 控制使用方块信息指令的权限。 | Permission / 权限 (`true`) | Fabric Carpet |
 | `commandTick` | 原版 tick 指令权限 — Sets the minimum permission level for vanilla `/tick`. `true` allows all players and `ops` requires level 2. <br> 设置原版 `/tick` 的最低权限。`true` 允许所有玩家使用，`ops` 需要 2 级权限。 | `true` / `ops` / `1` / `2` / `3` / `4` (`2`) | Fabric Carpet |
@@ -253,31 +251,34 @@ The default is shown in parentheses. Permission rules accept `true`, `false`, `o
 | `defaultLoggers` | 默认日志订阅 — Subscribes first-time players to the selected logger list. <br> 为首次加入的玩家订阅指定日志器。 | Logger list or `none` / 日志器列表或 `none` (`none`) | Fabric Carpet |
 | `customMOTD` | 自定义服务器简介 — Sets the message shown in the multiplayer server list. <br> 设置多人服务器列表显示的简介。 | Text / 文本 (`_`) | Fabric Carpet |
 | `pingPlayerListLimit` | 服务器列表玩家样本上限 — Sets how many player names the server status can show. <br> 设置服务器状态可显示的玩家名数量。 | Integer / 整数 0–1000 (`12`) | Fabric Carpet |
-| `allowListingFakePlayers` | 在服务器列表显示假人 — Includes fake player names in the multiplayer server list's player sample. <br> 在多人服务器列表的玩家预览中显示假人。 | `true` / `false` (`false`) | Rolling Gate |
-| `allowSpawningOfflinePlayers` | 允许离线档案假人 — Allows an offline profile when a matching online account cannot be found. <br> 找不到匹配的正版账号时允许用离线档案生成假人。 | `true` / `false` (`true`) | Rolling Gate |
 | `allowSpawningWhitelistedPlayers` | 允许召唤白名单玩家 — Allows operators to spawn whitelisted profiles as fake players. Their inventories remain protected. <br> 允许管理员用白名单档案生成假人，继续保护其物品栏。 | `true` / `false` (`false`) | Fabric Carpet |
 | `fakePlayerClearInventory` | 生成假人时清空背包 — Keeps items, clears them on the first spawn without existing player data, or clears them on every spawn. Whitelisted profiles retain their items. <br> 可保留物品、仅在该世界没有玩家数据时首次清空，或每次生成都清空。白名单档案始终保留物品。 | `false` / `firstSpawn` / `true` (`firstSpawn`) | Fabric Carpet |
 | `viewDistance` | 服务器视距 — Overrides the server view distance in chunks. Zero uses the server default. <br> 按区块设置服务器视距，0 沿用服务器默认值。 | Integer / 整数 0–32 (`0`) | Fabric Carpet |
 | `simulationDistance` | 服务器模拟距离 — Overrides simulation distance in chunks. Zero uses the server default. <br> 按区块设置服务器模拟距离，0 沿用服务器默认值。 | Integer / 整数 0–32 (`0`) | Fabric Carpet |
 | `forceloadLimit` | 强制加载区域上限 — Sets the maximum chunk count used by a forceload area command. <br> 设置单次强制加载区域指令可覆盖的区块上限。 | Integer / 整数 1–65536 (`256`) | Fabric Carpet |
 | `maxEntityCollisions` | 实体碰撞上限 — Caps processed collisions. Zero leaves the limit open. <br> 限制处理的实体碰撞数，0 表示不限。 | Integer / 整数 0–1024 (`0`) | Fabric Carpet |
+| `lifeTimeTrackerConsidersMobcap` | 寿命追踪按刷怪上限筛选 — Tracks mobs that count toward the vanilla mob cap when enabled. <br> 开启后只观测计入原版刷怪上限的生物。 | `true` / `false` (`false`) | Carpet TIS Addition |
+| `commandPlayer` | 假人指令权限 — Controls access to the player command and opening fake player inventories. <br> 控制使用假人指令和打开假人背包的权限。 | Permission / 权限 (`ops`) | Rolling Gate |
+| `allowListingFakePlayers` | 在服务器列表显示假人 — Includes fake player names in the multiplayer server list's player sample. <br> 在多人服务器列表的玩家预览中显示假人。 | `true` / `false` (`false`) | Rolling Gate |
+| `allowSpawningOfflinePlayers` | 允许离线档案假人 — Allows an offline profile when a matching online account cannot be found. <br> 找不到匹配的正版账号时允许用离线档案生成假人。 | `true` / `false` (`true`) | Rolling Gate |
 
 <a id="rules-survival"></a>
 ### Survival, redstone and world behavior / 生存、红石与世界行为
 
 | 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
 | --- | --- | --- | --- |
+| `limitedPVPDamage` | PvP 最终伤害上限 — Caps health damage dealt by one player to another after reductions and absorption. Values are health points. <br> 在减伤与吸收生命值结算后限制玩家之间的单次伤害，单位为生命值。 | `false`, `300`, `200`, `150`, `100`, `80`, `60`, `40` (`false`) | 原创 / Original |
+| `PVPcontrol` | PvP 管制 — Warns after three attacks against real survival players within five seconds. Another attack within five seconds of the warning disconnects the attacker. `ops` exempts operators. <br> 对生存模式真人玩家五秒内攻击三次后发出警告。警告后五秒内再攻击会被踢出。`ops` 豁免管理员。 | `false`, `ops`, `true` (`false`) | 原创 / Original |
+| `disablePVP` | 禁止 PvP — Disables vanilla PvP immediately. Dedicated servers save `pvp=false` and restore the previous setting when the rule is turned off. <br> 立即关闭原版 PvP。专用服写入 `pvp=false`，关闭规则时恢复原来的设置。 | `true` / `false` (`false`) | 原创 / Original |
+| `movableShulkerBox` | 活塞移动潜影盒 — Independently allows pistons to push and sticky pistons to pull shulker boxes with their contents. <br> 独立启用潜影盒移动，活塞推动和黏性活塞拉回时会一起保留内容物。 | `true` / `false` (`false`) | 原创 / Original |
+| `moreLightning` | 雷暴闪电增频 — During thunderstorms, each ticking chunk within two chunks of a real, non-spectating player rolls for natural lightning at ten times the usual rate. Vanilla targeting still applies. <br> 雷暴期间，每名非旁观真人玩家周围 5×5 区块范围内，参与刻更新的区块以十倍频率尝试生成自然闪电。落点由原版机制决定。 | `true` / `false` (`false`) | 原创 / Original |
 | `hopperCounters` | 漏斗计数 — Counts and consumes items sent from hoppers into vanilla wool. <br> 消耗并计数漏斗送入原版羊毛的物品。 | `true` / `false` (`false`) | Fabric Carpet |
 | `tripwireDupeReintroduced` | 恢复刷线机 — Restores shears disarming and supports two-hook, two-string water-driven farms. <br> 恢复剪刀剪线特性，支持双钩双线式水流刷线机。 | `true` / `false` (`true`) | Fabric Carpet |
 | `stackableShulkerBoxes` | 空潜影盒容器堆叠 — Raises the physical slot limit of empty vanilla shulker boxes. <br> 提高普通物品槽中原版空潜影盒的堆叠上限。 | `false`, `true` for 64, or an integer 2–64 / 整数 (`false`) | Fabric Carpet |
 | `compressedEggs` | 鸡蛋 64 堆叠 — Raises the egg limit in ordinary inventory slots to 64. <br> 鸡蛋在普通物品槽内可堆叠至 64。 | `true` / `false` (`false`) | Fabric Carpet |
 | `compressedPearl` | 末影珍珠 64 堆叠 — Raises the ender pearl limit in ordinary inventory slots to 64. <br> 末影珍珠在普通物品槽内可堆叠至 64。 | `true` / `false` (`false`) | Fabric Carpet |
 | `compressedBucket` | 空桶 64 堆叠 — Raises the empty bucket limit in ordinary inventory slots to 64. <br> 空桶在普通物品槽内可堆叠至 64。 | `true` / `false` (`false`) | Fabric Carpet |
-| `limitedPVPDamage` | PvP 最终伤害上限 — Caps health damage dealt by one player to another after reductions and absorption. Values are health points. <br> 在减伤与吸收生命值结算后限制玩家之间的单次伤害，单位为生命值。 | `false`, `300`, `200`, `150`, `100`, `80`, `60`, `40` (`false`) | 原创 / Original |
-| `PVPcontrol` | PvP 管制 — Warns after three attacks against real survival players within five seconds. Another attack within five seconds of the warning disconnects the attacker. `ops` exempts operators. <br> 对生存模式真人玩家五秒内攻击三次后发出警告。警告后五秒内再攻击会被踢出。`ops` 豁免管理员。 | `false`, `ops`, `true` (`false`) | 原创 / Original |
-| `disablePVP` | 禁止 PvP — Disables vanilla PvP immediately. Dedicated servers save `pvp=false` and restore the previous setting when the rule is turned off. <br> 立即关闭原版 PvP。专用服写入 `pvp=false`，关闭规则时恢复原来的设置。 | `true` / `false` (`false`) | 原创 / Original |
 | `movableBlockEntities` | 活塞移动方块实体 — Moves eligible vanilla and supported modded block entities with their saved data in regular world chunks. Includes Create item vaults and chest or barrel variants built on their vanilla classes. <br> 在普通区块内移动符合条件的原版及已适配的模组方块实体并保留存档数据，包括 Create 物品保险库和复用原版实现的箱桶变种。 | `true` / `false` (`false`) | Fabric Carpet |
-| `movableShulkerBox` | 活塞移动潜影盒 — Independently allows pistons to push and sticky pistons to pull shulker boxes with their contents. <br> 独立启用潜影盒移动，活塞推动和黏性活塞拉回时会一起保留内容物。 | `true` / `false` (`false`) | 原创 / Original |
 | `fastRedstoneDust` | 快速红石粉 — Uses Carpet’s breadth-first dust updates outside Sable structures. The update order can affect circuits that depend on exact vanilla timing. <br> 在 Sable 物理结构外使用 Carpet 的广度优先红石粉更新。依赖原版更新顺序的电路可能表现不同。 | `true` / `false` (`false`) | Fabric Carpet |
 | `lagFreeSpawning` | 自然刷怪优化 — Skips redundant block collision scans in clear spawn spaces. Complex shapes use the native check, and NeoForge spawn events and entity collisions still apply. <br> 跳过已确认无碰撞的刷怪空间扫描。复杂方块形状走原版检查，仍会执行 NeoForge 刷怪事件和实体碰撞判断。 | `true` / `false` (`false`) | Fabric Carpet |
 | `movableAmethyst` | 活塞推动水晶母岩 — Lets pistons move eligible blocks in `#neoforge_carpet:budding_blocks`, including vanilla budding amethyst and the common `#c:budding_blocks` tag used by AE2, AE2LT, ExtendedAE, ExtendedAE Plus, NeoEcoAE and Applied Generators. <br> 允许活塞推动 `#neoforge_carpet:budding_blocks` 中符合条件的方块，包含原版紫水晶母岩及 AE2、AE2LT、ExtendedAE、ExtendedAE Plus、NeoEcoAE、Applied Generators 使用的共享标签 `#c:budding_blocks`。 | `true` / `false` (`false`) | Fabric Carpet |
@@ -304,7 +305,6 @@ The default is shown in parentheses. Permission rules accept `true`, `false`, `o
 | `piglinsSpawningInBastions` | 堡垒遗迹重新生成猪灵 — Allows piglins, brutes and some hoglins to respawn in bastion remnants. <br> 允许堡垒遗迹重新生成猪灵、猪灵蛮兵和少量疣猪兽。 | `true` / `false` (`false`) | Fabric Carpet |
 | `renewableSponges` | 可再生海绵 — Turns guardians struck by lightning into elder guardians. <br> 让被闪电击中的守卫者变为远古守卫者。 | `true` / `false` (`false`) | Fabric Carpet |
 | `desertShrubs` | 干旱树苗变枯灌木 — Turns saplings into dead bushes in hot, dry conditions. <br> 让炎热干燥处的树苗变为枯灌木。 | `true` / `false` (`false`) | Fabric Carpet |
-| `moreLightning` | 雷暴闪电增频 — During thunderstorms, each ticking chunk within two chunks of a real, non-spectating player rolls for natural lightning at ten times the usual rate. Vanilla targeting still applies. <br> 雷暴期间，每名非旁观真人玩家周围 5×5 区块范围内，参与刻更新的区块以十倍频率尝试生成自然闪电。落点由原版机制决定。 | `true` / `false` (`false`) | 原创 / Original |
 | `summonNaturalLightning` | 召唤自然效果的闪电 — Gives command-summoned lightning the side effects of natural lightning. <br> 让指令召唤的闪电具有自然闪电的附带效果。 | `true` / `false` (`false`) | Fabric Carpet |
 | `liquidDamageDisabled` | 阻止液体冲毁方块 — Prevents flowing liquids from breaking blocks. <br> 阻止流动液体冲毁方块。 | `true` / `false` (`false`) | Fabric Carpet |
 | `pushLimit` | 活塞推动数量上限 — Sets the number of blocks a piston can push. <br> 设置活塞一次可推动的方块数。 | Integer / 整数 1–1000 (`12`) | Fabric Carpet |
@@ -352,11 +352,11 @@ Port coverage and deliberate exclusions are recorded in [the port status](docs/R
 移植覆盖范围与已确定舍弃的内容见[移植状态](docs/REMAINING.md)。
 | 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
 | --- | --- | --- | --- |
+| `draw_shape` | Scarpet 客户端形状 — A client with NeoForge Carpet renders temporary shapes in the world. Clients without shape support see vanilla particles for supported shapes. <br> 安装 NeoForge Carpet 的客户端在世界中渲染临时形状。未安装的客户端用原版粒子显示适用的形状。 | `line`, `box`, `sphere`, `cylinder`, `polygon`, `label`, `block`, `item` | 原创 / Original |
 | `__on_chunk_generated`, `__on_chunk_loaded`, `__on_chunk_unloaded` | 区块生命周期 — Receives the world block coordinates of the chunk origin. Load callbacks run after the chunk has completed loading. <br> 参数为区块原点的世界方块坐标。加载回调在区块加载完成后运行。 | `(x, z)` | Fabric Carpet |
 | `__on_player_takes_damage`, `__on_player_deals_damage`, `entity_event` | 玩家与实体伤害事件 — Player damage callbacks receive the damage before armor and may return `'cancel'`. Attach entity callbacks with `entity_event`. <br> 玩家伤害事件收到护甲减伤前的数值，可返回 `'cancel'`。可用 `entity_event` 监听单个实体的受伤和死亡。 | `on_damaged`, `on_death` | Fabric Carpet |
 | `__on_explosion`, `__on_explosion_outcome`, `__on_lightning` | 爆炸与闪电事件 — Explosion callbacks receive the native explosion and its post-protection outcome; lightning covers natural thunderstorm strikes. <br> 爆炸回调使用原版爆炸流程并反映地形保护后的结果；闪电回调覆盖雷暴中的自然落雷。 | — | Fabric Carpet |
 | `__on_player_rides`, `__on_player_collides_with_entity` | 载具输入与实体接触 — Reports riding controls and the vanilla player touch event. <br> 监听载具控制输入和原版玩家接触实体事件。 | — | Fabric Carpet |
-| `draw_shape` | Scarpet 客户端形状 — A client with NeoForge Carpet renders temporary shapes in the world. Clients without shape support see vanilla particles for supported shapes. <br> 安装 NeoForge Carpet 的客户端在世界中渲染临时形状。未安装的客户端用原版粒子显示适用的形状。 | `line`, `box`, `sphere`, `cylinder`, `polygon`, `label`, `block`, `item` | 原创 / Original |
 
 
 ---
