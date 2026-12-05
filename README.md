@@ -144,7 +144,7 @@ Source order: **原创 / Original** → **Fabric Carpet** → **Carpet TIS Addit
 | MCDReforged Bot | The plugin recognizes Carpet-style `[local]` join messages. Its default bot name prefix is `bot_`. <br> Bot 插件可识别 Carpet 风格的 `[local]` 上线日志，默认假人名称前缀为 `bot_`。 | Optional / 可选 | 原创 / Original |
 
 <a id="commands"></a>
-### Commands / 指令
+### Commands / 指令 (Some will not work if Create is not installed.若未安装机械动力则部分指令失效)
 
 Square brackets mark optional arguments. `/carpet <rule>` shows a rule. Operators can set a value for the current session with `/carpet <rule> <value>` or save a world startup value with `/carpet setDefault <rule> <value>`. Type part of a name and press Tab to complete it; `/carpet list <keyword>` searches names, categories and descriptions in your selected language.
 
