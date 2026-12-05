@@ -187,16 +187,16 @@ Operators can target bots. Players with the command permission can also target t
 
 | 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
 | --- | --- | --- | --- |
-| `/player <name> spawn` | 生成假人 — Spawns a bot using the allowed profile and location. Operators can set game mode. <br> 按允许的账号和位置生成假人，管理员也可设置游戏模式。 | `[at <pos> [facing <rotation> [in <dimension>]]]` | Rolling Gate |
-| `/player <name> attack`, `use`, `jump` | 攻击、使用与跳跃 — Performs an action once, continuously or at a positive tick interval. The Actions page toggles continuous/interval actions between Run and Stop, offers a Stop all actions button, and accepts 1–32767 ticks. <br> 执行一次、持续执行或按正整数游戏刻重复执行。动作页会让持续/间隔动作在执行与停止间切换，并提供“终止一切动作”，间隔输入为 1–32767。 | `once`, `continuous`, `interval <ticks>`, `stop` | Rolling Gate |
-| `/player <name> move` | 移动 — Sets movement or stops movement when the direction is omitted. <br> 设置移动方向，省略方向时停止移动。 | `forward`, `backward`, `left`, `right`, empty / 省略 | Rolling Gate |
-| `/player <name> look` and `turn` | 朝向与转身 — Sets an absolute look direction or relative turn. <br> 设置绝对视线方向或相对转身角度。 | Cardinal/vertical presets, rotation, position / 预设方向、角度或目标坐标 | Rolling Gate |
-| `/player <name> sneak`, `unsneak`, `sprint`, `unsprint` | 潜行与疾跑 — Starts or ends sneaking and sprinting. <br> 开始或结束潜行、疾跑。 | On or off commands / 启停指令 | Rolling Gate |
-| `/player <name> mount` and `dismount` | 乘骑与下车 — Mounts an eligible target or dismounts. <br> 乘骑符合条件的目标或下车。 | `mount [anything]`, `dismount` | Rolling Gate |
-| `/player <name> hotbar`, `drop`, `dropStack`, `swapHands` | 快捷栏、丢弃与换手 — Changes selected slots, drops items or swaps hands. <br> 选择快捷栏、丢弃物品或交换主副手。 | Hotbar 1–9, drop targets `all` / `mainhand` / `offhand` / 0–40 | Rolling Gate |
+| `/player <name> spawn` | 生成假人 — Spawns a bot using the allowed profile and location. Operators can set game mode. <br> 按允许的账号和位置生成假人，管理员也可设置游戏模式。 | `[at <pos> [facing <rotation> [in <dimension>]]]` | Fabric Carpet |
+| `/player <name> attack`, `use`, `jump` | 攻击、使用与跳跃 — Performs an action once, continuously or at a positive tick interval. The Actions page toggles continuous/interval actions between Run and Stop, offers a Stop all actions button, and accepts 1–32767 ticks. <br> 执行一次、持续执行或按正整数游戏刻重复执行。动作页会让持续/间隔动作在执行与停止间切换，并提供“终止一切动作”，间隔输入为 1–32767。 | `once`, `continuous`, `interval <ticks>`, `stop` | Fabric Carpet |
+| `/player <name> move` | 移动 — Sets movement or stops movement when the direction is omitted. <br> 设置移动方向，省略方向时停止移动。 | `forward`, `backward`, `left`, `right`, empty / 省略 | Fabric Carpet |
+| `/player <name> look` and `turn` | 朝向与转身 — Sets an absolute look direction or relative turn. <br> 设置绝对视线方向或相对转身角度。 | Cardinal/vertical presets, rotation, position / 预设方向、角度或目标坐标 | Fabric Carpet |
+| `/player <name> sneak`, `unsneak`, `sprint`, `unsprint` | 潜行与疾跑 — Starts or ends sneaking and sprinting. <br> 开始或结束潜行、疾跑。 | On or off commands / 启停指令 | Fabric Carpet |
+| `/player <name> mount` and `dismount` | 乘骑与下车 — Mounts an eligible target or dismounts. <br> 乘骑符合条件的目标或下车。 | `mount [anything]`, `dismount` | Fabric Carpet |
+| `/player <name> hotbar`, `drop`, `dropStack`, `swapHands` | 快捷栏、丢弃与换手 — Changes selected slots, drops items or swaps hands. <br> 选择快捷栏、丢弃物品或交换主副手。 | Hotbar 1–9, drop targets `all` / `mainhand` / `offhand` / 0–40 | Fabric Carpet |
 | `/player <name> inventory` | 假人背包 — Opens the inventory. Whitelisted profiles are excluded from inventory access. <br> 打开假人背包。白名单档案的物品栏受保护。 | Command or right-click / 指令或右键 | 原创 / Original |
-| `/player <name> refill` | 自动补货 — Refills a used-up hand stack from a matching item and component stack in the bot's inventory. <br> 手中一组用完后，从假人背包补入相同物品与组件的一组。 | `[true / false]` | Rolling Gate |
-| `/player <name> stop`, `kill`, `shadow` | 停止、下线与接管 — Stops actions, disconnects a bot, or hands a live player's state to a replacement bot. <br> 停止动作、让假人下线，或用假人接替在线玩家。 | — | Rolling Gate |
+| `/player <name> refill` | 自动补货 — Refills a used-up hand stack from a matching item and component stack in the bot's inventory. <br> 手中一组用完后，从假人背包补入相同物品与组件的一组。 | `[true / false]` | Fabric Carpet |
+| `/player <name> stop`, `kill`, `shadow` | 停止、下线与接管 — Stops actions, disconnects a bot, or hands a live player's state to a replacement bot. <br> 停止动作、让假人下线，或用假人接替在线玩家。 | — | Fabric Carpet |
 | Scarpet and KubeJS 7+ | 假人脚本接口 — Scarpet can drive `/player`. KubeJS can spawn, move, time actions and disconnect bots from server scripts. <br> Scarpet 可调用 `/player`。KubeJS 可在服务端脚本中召唤、移动、安排动作和下线。 | `/script`, `CarpetBots`, ticks / 游戏刻 | Fabric Carpet |
 
 <a id="fake-player-rules"></a>
