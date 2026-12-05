@@ -1,4 +1,4 @@
-﻿# NeoForge Carpet for 1.21.1
+# NeoForge Carpet for 1.21.1
 
 [![Minecraft 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-green)](https://www.minecraft.net/)
 [![NeoForge 21.1.267+](https://img.shields.io/badge/NeoForge-21.1.267%2B-orange)](https://neoforged.net/)
@@ -113,6 +113,8 @@ The tables below are the single source of truth for rules, commands, integration
 
 以下表格是规则、命令、联动和 Scarpet 事件的统一说明。英文区和中文区都指向这里，表格保留中英双语。
 
+Source labels: **Fabric Carpet** = upstream behavior; **Carpet TIS Addition** = TIS behavior reference; **Rolling Gate** = fake-player rule behavior ported from Rolling Gate's SiliconeDolls addon; **原创 / Original** = implemented for this port. <br> 来源标记：**Fabric Carpet** 表示上游行为；**Carpet TIS Addition** 表示 TIS 行为参考；**Rolling Gate** 表示从 Rolling Gate 的 SiliconeDolls 附属移植的假人规则；**原创 / Original** 表示本移植自行实现。
+
 <a id="integrations"></a>
 ### Optional integrations / 可选联动
 
@@ -209,16 +211,16 @@ Use `/carpet list bot` to find these rules. The bot name prefix and suffix are a
 | 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
 | --- | --- | --- | --- |
 | `fakePlayerNamePrefix` and `fakePlayerNameSuffix` | 假人名前后缀 — Adds missing affixes when using `/player <name> spawn`. Use the resulting name to control the bot. The KubeJS API accepts the exact name supplied by the script. <br> 通过指令生成假人时补齐前后缀，用生成后的完整名称控制假人。KubeJS 接口按脚本明确传入的名称生成。 | `#none` (default / 默认), e.g. / 如 `bot_`, `_fake` | Carpet TIS Addition |
-| `openFakePlayerInventory` | 打开假人背包 — Allows right-click and `/player <name> inventory`. Whitelisted accounts remain protected. <br> 允许右键或用指令打开假人背包，白名单账号继续受保护。 | `true` / `false` (`true`) | Fabric Carpet |
-| `openFakePlayerEnderChest` | 打开假人末影箱 — Sneak and right-click to open the bot's ender chest. The `ender_chest` mode requires an ender chest in either hand. <br> 潜行右键打开假人末影箱。`ender_chest` 模式要求主手或副手持有末影箱。 | `false`, `true`, `ender_chest` (`false`) | Fabric Carpet |
-| `fakePlayerAutoReplenishment` | 假人自动补货 — Enables default replenishment from matching stacks. Individual `/player <name> refill` settings take precedence. <br> 默认从背包补入相同物品，单个假人的补货设置优先。 | `true` / `false` (`false`) | Fabric Carpet |
-| `fakePlayerAutoReplenishmentFromShulkerBox` | 从潜影盒自动补货 — Allows replenishment from shulker boxes carried by the bot when no matching loose stack is available. <br> 启用补货的假人可在背包中没有匹配散装物品时，从携带的潜影盒补货。 | `true` / `false` (`false`) | Fabric Carpet |
-| `fakePlayerAutoFish` | 假人自动钓鱼 — After the fake player casts a rod, a bite triggers reeling in and recasting. <br> 假人抛竿后，鱼咬钩会触发自动收竿和重新抛竿。 | `true` / `false` (`false`) | Fabric Carpet |
-| `fakePlayerAutoReplaceTool` | 假人自动更换工具 — Before scripted attack or use, swaps a hand item with 10 or fewer durability points for a healthier spare of the same item. <br> 攻击或使用前，将耐久不超过 10 的手持物品换成耐久充足的同种备用品。 | `true` / `false` (`false`) | Fabric Carpet |
-| `fakePlayerSpawnNoKnockback` | 生成时清除速度 — Resets velocity, fire and fall distance when the bot joins. <br> 假人进入世界后清除速度、着火和下落状态。 | `true` / `false` (`false`) | Fabric Carpet |
-| `fakePlayerResident` | 假人驻留 — Restores eligible bots that were online at a normal server shutdown. Whitelisted profiles and shadows are excluded. <br> 正常关服后重新加载符合条件的在线假人。白名单档案与接管玩家保持受保护。 | `true` / `false` (`false`) | Fabric Carpet |
-| `fakePlayerReloadAction` | 恢复驻留假人动作 — Restores saved actions and movement when resident bots rejoin. <br> 恢复驻留假人的移动与进行中的动作。 | `true` / `false` (`false`) | Fabric Carpet |
-| `commandBot` | 假人管理权限 — Enables `/bot list`, `add`, `load`, `remove` and `/bot group` management. <br> 开放 `/bot list`、`add`、`load`、`remove` 和 `/bot group` 分组管理。 | Permission / 权限 (`ops`) | Fabric Carpet |
+| `openFakePlayerInventory` | 打开假人背包 — Allows right-click and `/player <name> inventory`. Whitelisted accounts remain protected. <br> 允许右键或用指令打开假人背包，白名单账号继续受保护。 | `true` / `false` (`true`) | Rolling Gate |
+| `openFakePlayerEnderChest` | 打开假人末影箱 — Sneak and right-click to open the bot's ender chest. The `ender_chest` mode requires an ender chest in either hand. <br> 潜行右键打开假人末影箱。`ender_chest` 模式要求主手或副手持有末影箱。 | `false`, `true`, `ender_chest` (`false`) | Rolling Gate |
+| `fakePlayerAutoReplenishment` | 假人自动补货 — Enables default replenishment from matching stacks. Individual `/player <name> refill` settings take precedence. <br> 默认从背包补入相同物品，单个假人的补货设置优先。 | `true` / `false` (`false`) | Rolling Gate |
+| `fakePlayerAutoReplenishmentFromShulkerBox` | 从潜影盒自动补货 — Allows replenishment from shulker boxes carried by the bot when no matching loose stack is available. <br> 启用补货的假人可在背包中没有匹配散装物品时，从携带的潜影盒补货。 | `true` / `false` (`false`) | Rolling Gate |
+| `fakePlayerAutoFish` | 假人自动钓鱼 — After the fake player casts a rod, a bite triggers reeling in and recasting. <br> 假人抛竿后，鱼咬钩会触发自动收竿和重新抛竿。 | `true` / `false` (`false`) | Rolling Gate |
+| `fakePlayerAutoReplaceTool` | 假人自动更换工具 — Before scripted attack or use, swaps a hand item with 10 or fewer durability points for a healthier spare of the same item. <br> 攻击或使用前，将耐久不超过 10 的手持物品换成耐久充足的同种备用品。 | `true` / `false` (`false`) | Rolling Gate |
+| `fakePlayerSpawnNoKnockback` | 生成时清除速度 — Resets velocity, fire and fall distance when the bot joins. <br> 假人进入世界后清除速度、着火和下落状态。 | `true` / `false` (`false`) | Rolling Gate |
+| `fakePlayerResident` | 假人驻留 — Restores eligible bots that were online at a normal server shutdown. Whitelisted profiles and shadows are excluded. <br> 正常关服后重新加载符合条件的在线假人。白名单档案与接管玩家保持受保护。 | `true` / `false` (`false`) | Rolling Gate |
+| `fakePlayerReloadAction` | 恢复驻留假人动作 — Restores saved actions and movement when resident bots rejoin. <br> 恢复驻留假人的移动与进行中的动作。 | `true` / `false` (`false`) | Rolling Gate |
+| `commandBot` | 假人管理权限 — Enables `/bot list`, `add`, `load`, `remove` and `/bot group` management. <br> 开放 `/bot list`、`add`、`load`、`remove` 和 `/bot group` 分组管理。 | Permission / 权限 (`ops`) | Rolling Gate |
 
 <a id="rules-admin"></a>
 ### Administration, scripting and diagnostics / 管理、脚本与诊断
@@ -230,7 +232,7 @@ The default is shown in parentheses. Permission rules accept `true`, `false`, `o
 | 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
 | --- | --- | --- | --- |
 | `carpetCommandPermissionLevel` | 规则修改权限 — Controls who may change Carpet rules. <br> 控制谁可以修改 Carpet 规则。 | Permission / 权限 (`ops`) | Fabric Carpet |
-| `commandPlayer` | 假人指令权限 — Controls access to the player command and opening fake player inventories. <br> 控制使用假人指令和打开假人背包的权限。 | Permission / 权限 (`ops`) | Fabric Carpet |
+| `commandPlayer` | 假人指令权限 — Controls access to the player command and opening fake player inventories. <br> 控制使用假人指令和打开假人背包的权限。 | Permission / 权限 (`ops`) | Rolling Gate |
 | `commandDraw` | 绘制权限 — Controls operator access to `/draw`. <br> 控制管理员使用绘制指令的权限。 | Permission / 权限 (`ops`) | Fabric Carpet |
 | `commandDistance` | 距离指令权限 — Controls access to the distance command. <br> 控制使用距离指令的权限。 | Permission / 权限 (`true`) | Fabric Carpet |
 | `commandScript` | 脚本指令权限 — Controls access to the Scarpet command. <br> 控制使用 Scarpet 指令的权限。 | Permission / 权限 (`true`) | Fabric Carpet |
@@ -251,8 +253,8 @@ The default is shown in parentheses. Permission rules accept `true`, `false`, `o
 | `defaultLoggers` | 默认日志订阅 — Subscribes first-time players to the selected logger list. <br> 为首次加入的玩家订阅指定日志器。 | Logger list or `none` / 日志器列表或 `none` (`none`) | Fabric Carpet |
 | `customMOTD` | 自定义服务器简介 — Sets the message shown in the multiplayer server list. <br> 设置多人服务器列表显示的简介。 | Text / 文本 (`_`) | Fabric Carpet |
 | `pingPlayerListLimit` | 服务器列表玩家样本上限 — Sets how many player names the server status can show. <br> 设置服务器状态可显示的玩家名数量。 | Integer / 整数 0–1000 (`12`) | Fabric Carpet |
-| `allowListingFakePlayers` | 在服务器列表显示假人 — Includes fake player names in the multiplayer server list's player sample. <br> 在多人服务器列表的玩家预览中显示假人。 | `true` / `false` (`false`) | Fabric Carpet |
-| `allowSpawningOfflinePlayers` | 允许离线档案假人 — Allows an offline profile when a matching online account cannot be found. <br> 找不到匹配的正版账号时允许用离线档案生成假人。 | `true` / `false` (`true`) | Fabric Carpet |
+| `allowListingFakePlayers` | 在服务器列表显示假人 — Includes fake player names in the multiplayer server list's player sample. <br> 在多人服务器列表的玩家预览中显示假人。 | `true` / `false` (`false`) | Rolling Gate |
+| `allowSpawningOfflinePlayers` | 允许离线档案假人 — Allows an offline profile when a matching online account cannot be found. <br> 找不到匹配的正版账号时允许用离线档案生成假人。 | `true` / `false` (`true`) | Rolling Gate |
 | `allowSpawningWhitelistedPlayers` | 允许召唤白名单玩家 — Allows operators to spawn whitelisted profiles as fake players. Their inventories remain protected. <br> 允许管理员用白名单档案生成假人，继续保护其物品栏。 | `true` / `false` (`false`) | Fabric Carpet |
 | `fakePlayerClearInventory` | 生成假人时清空背包 — Keeps items, clears them on the first spawn without existing player data, or clears them on every spawn. Whitelisted profiles retain their items. <br> 可保留物品、仅在该世界没有玩家数据时首次清空，或每次生成都清空。白名单档案始终保留物品。 | `false` / `firstSpawn` / `true` (`firstSpawn`) | Fabric Carpet |
 | `viewDistance` | 服务器视距 — Overrides the server view distance in chunks. Zero uses the server default. <br> 按区块设置服务器视距，0 沿用服务器默认值。 | Integer / 整数 0–32 (`0`) | Fabric Carpet |
