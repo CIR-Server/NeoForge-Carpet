@@ -187,16 +187,16 @@ Operators can target bots. Players with the command permission can also target t
 
 | 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
 | --- | --- | --- | --- |
-| `/player <name> spawn` | 生成假人 — Spawns a bot using the allowed profile and location. Operators can set game mode. <br> 按允许的账号和位置生成假人，管理员也可设置游戏模式。 | `[at <pos> [facing <rotation> [in <dimension>]]]` | Fabric Carpet |
-| `/player <name> attack`, `use`, `jump` | 攻击、使用与跳跃 — Performs an action once, continuously or at a positive tick interval. The Actions page toggles continuous/interval actions between Run and Stop, offers a Stop all actions button, and accepts 1–32767 ticks. <br> 执行一次、持续执行或按正整数游戏刻重复执行。动作页会让持续/间隔动作在执行与停止间切换，并提供“终止一切动作”，间隔输入为 1–32767。 | `once`, `continuous`, `interval <ticks>`, `stop` | 原创 / Original |
-| `/player <name> move` | 移动 — Sets movement or stops movement when the direction is omitted. <br> 设置移动方向，省略方向时停止移动。 | `forward`, `backward`, `left`, `right`, empty / 省略 | Fabric Carpet |
-| `/player <name> look` and `turn` | 朝向与转身 — Sets an absolute look direction or relative turn. <br> 设置绝对视线方向或相对转身角度。 | Cardinal/vertical presets, rotation, position / 预设方向、角度或目标坐标 | Fabric Carpet |
-| `/player <name> sneak`, `unsneak`, `sprint`, `unsprint` | 潜行与疾跑 — Starts or ends sneaking and sprinting. <br> 开始或结束潜行、疾跑。 | On or off commands / 启停指令 | Fabric Carpet |
-| `/player <name> mount` and `dismount` | 乘骑与下车 — Mounts an eligible target or dismounts. <br> 乘骑符合条件的目标或下车。 | `mount [anything]`, `dismount` | Fabric Carpet |
-| `/player <name> hotbar`, `drop`, `dropStack`, `swapHands` | 快捷栏、丢弃与换手 — Changes selected slots, drops items or swaps hands. <br> 选择快捷栏、丢弃物品或交换主副手。 | Hotbar 1–9, drop targets `all` / `mainhand` / `offhand` / 0–40 | Fabric Carpet |
-| `/player <name> inventory` | 假人背包 — Opens the inventory. Whitelisted profiles are excluded from inventory access. <br> 打开假人背包。白名单档案的物品栏受保护。 | Command or right-click / 指令或右键 | Fabric Carpet |
-| `/player <name> refill` | 自动补货 — Refills a used-up hand stack from a matching item and component stack in the bot's inventory. <br> 手中一组用完后，从假人背包补入相同物品与组件的一组。 | `[true / false]` | Fabric Carpet |
-| `/player <name> stop`, `kill`, `shadow` | 停止、下线与接管 — Stops actions, disconnects a bot, or hands a live player's state to a replacement bot. <br> 停止动作、让假人下线，或用假人接替在线玩家。 | — | Fabric Carpet |
+| `/player <name> spawn` | 生成假人 — Spawns a bot using the allowed profile and location. Operators can set game mode. <br> 按允许的账号和位置生成假人，管理员也可设置游戏模式。 | `[at <pos> [facing <rotation> [in <dimension>]]]` | Rolling Gate |
+| `/player <name> attack`, `use`, `jump` | 攻击、使用与跳跃 — Performs an action once, continuously or at a positive tick interval. The Actions page toggles continuous/interval actions between Run and Stop, offers a Stop all actions button, and accepts 1–32767 ticks. <br> 执行一次、持续执行或按正整数游戏刻重复执行。动作页会让持续/间隔动作在执行与停止间切换，并提供“终止一切动作”，间隔输入为 1–32767。 | `once`, `continuous`, `interval <ticks>`, `stop` | Rolling Gate |
+| `/player <name> move` | 移动 — Sets movement or stops movement when the direction is omitted. <br> 设置移动方向，省略方向时停止移动。 | `forward`, `backward`, `left`, `right`, empty / 省略 | Rolling Gate |
+| `/player <name> look` and `turn` | 朝向与转身 — Sets an absolute look direction or relative turn. <br> 设置绝对视线方向或相对转身角度。 | Cardinal/vertical presets, rotation, position / 预设方向、角度或目标坐标 | Rolling Gate |
+| `/player <name> sneak`, `unsneak`, `sprint`, `unsprint` | 潜行与疾跑 — Starts or ends sneaking and sprinting. <br> 开始或结束潜行、疾跑。 | On or off commands / 启停指令 | Rolling Gate |
+| `/player <name> mount` and `dismount` | 乘骑与下车 — Mounts an eligible target or dismounts. <br> 乘骑符合条件的目标或下车。 | `mount [anything]`, `dismount` | Rolling Gate |
+| `/player <name> hotbar`, `drop`, `dropStack`, `swapHands` | 快捷栏、丢弃与换手 — Changes selected slots, drops items or swaps hands. <br> 选择快捷栏、丢弃物品或交换主副手。 | Hotbar 1–9, drop targets `all` / `mainhand` / `offhand` / 0–40 | Rolling Gate |
+| `/player <name> inventory` | 假人背包 — Opens the inventory. Whitelisted profiles are excluded from inventory access. <br> 打开假人背包。白名单档案的物品栏受保护。 | Command or right-click / 指令或右键 | 原创 / Original |
+| `/player <name> refill` | 自动补货 — Refills a used-up hand stack from a matching item and component stack in the bot's inventory. <br> 手中一组用完后，从假人背包补入相同物品与组件的一组。 | `[true / false]` | Rolling Gate |
+| `/player <name> stop`, `kill`, `shadow` | 停止、下线与接管 — Stops actions, disconnects a bot, or hands a live player's state to a replacement bot. <br> 停止动作、让假人下线，或用假人接替在线玩家。 | — | Rolling Gate |
 | Scarpet and KubeJS 7+ | 假人脚本接口 — Scarpet can drive `/player`. KubeJS can spawn, move, time actions and disconnect bots from server scripts. <br> Scarpet 可调用 `/player`。KubeJS 可在服务端脚本中召唤、移动、安排动作和下线。 | `/script`, `CarpetBots`, ticks / 游戏刻 | Fabric Carpet |
 
 <a id="fake-player-rules"></a>
@@ -208,7 +208,7 @@ Use `/carpet list bot` to find these rules. The bot name prefix and suffix are a
 
 | 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
 | --- | --- | --- | --- |
-| `fakePlayerNamePrefix` and `fakePlayerNameSuffix` | 假人名前后缀 — Adds missing affixes when using `/player <name> spawn`. Use the resulting name to control the bot. The KubeJS API accepts the exact name supplied by the script. <br> 通过指令生成假人时补齐前后缀，用生成后的完整名称控制假人。KubeJS 接口按脚本明确传入的名称生成。 | `#none` (default / 默认), e.g. / 如 `bot_`, `_fake` | Fabric Carpet |
+| `fakePlayerNamePrefix` and `fakePlayerNameSuffix` | 假人名前后缀 — Adds missing affixes when using `/player <name> spawn`. Use the resulting name to control the bot. The KubeJS API accepts the exact name supplied by the script. <br> 通过指令生成假人时补齐前后缀，用生成后的完整名称控制假人。KubeJS 接口按脚本明确传入的名称生成。 | `#none` (default / 默认), e.g. / 如 `bot_`, `_fake` | Carpet TIS Addition |
 | `openFakePlayerInventory` | 打开假人背包 — Allows right-click and `/player <name> inventory`. Whitelisted accounts remain protected. <br> 允许右键或用指令打开假人背包，白名单账号继续受保护。 | `true` / `false` (`true`) | Fabric Carpet |
 | `openFakePlayerEnderChest` | 打开假人末影箱 — Sneak and right-click to open the bot's ender chest. The `ender_chest` mode requires an ender chest in either hand. <br> 潜行右键打开假人末影箱。`ender_chest` 模式要求主手或副手持有末影箱。 | `false`, `true`, `ender_chest` (`false`) | Fabric Carpet |
 | `fakePlayerAutoReplenishment` | 假人自动补货 — Enables default replenishment from matching stacks. Individual `/player <name> refill` settings take precedence. <br> 默认从背包补入相同物品，单个假人的补货设置优先。 | `true` / `false` (`false`) | Fabric Carpet |
@@ -324,13 +324,13 @@ TNT 日志和射线规则识别 `#neoforge_carpet:primed_tnt` 实体类型标签
 | 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
 | --- | --- | --- | --- |
 | `explosionNoBlockDamage` | 爆炸保护方块 — Suppresses terrain damage from NeoForge detonation events, including TNT, creepers, ghast fireballs and AE2 Tiny TNT. The AE2LT integration protects terrain and keeps Overload TNT lightning. <br> 阻止 NeoForge 爆炸事件破坏地形，包括 TNT、苦力怕、恶魂火球和 AE2 迷你 TNT。AE2LT 联动保护地形并保留过载 TNT 的闪电。 | `true` / `false` (`false`) | 原创 / Original |
-| `optimizedTNT` | TNT 爆炸优化 — Reuses block and fluid reads within each delayed TNT explosion that uses Minecraft's ray tracing. Preserves NeoForge explosion events. <br> 复用单次延时 TNT 爆炸射线的方块与流体读取，保留 NeoForge 爆炸事件。 | `true` / `false` (`false`) | Rolling Gate |
-| `tntRandomRange` | 固定 TNT 爆炸射线强度 — With `optimizedTNT` enabled, sets the sample used for each ray. `-1` keeps vanilla randomness, and `0` to `1` span the vanilla range. AE2LT Overload TNT is excluded from both rules. <br> 开启 `optimizedTNT` 后固定每条射线的随机采样值。`-1` 保留原版随机，`0` 至 `1` 对应原版采样区间。两项规则均跳过 AE2LT 过载 TNT。 | `-1` or a nonnegative decimal / 或非负小数 (`-1`) | Rolling Gate |
-| `tntPrimerMomentumRemoved` | 移除 TNT 初始水平动量 — Removes random horizontal momentum from newly primed TNT. <br> 移除刚点燃的 TNT 的随机水平动量。 | `true` / `false` (`false`) | Rolling Gate |
-| `hardcodeTNTangle` | 固定 TNT 初始角度 — Sets the horizontal priming angle. A value of −1 keeps random angles. <br> 设置 TNT 点燃后的水平运动角度，−1 沿用随机角度。 | Decimal / 小数 -1.0–360.0 (`-1.0`) | Rolling Gate |
-| `tntDoNotUpdate` | 放置 TNT 时跳过立即点燃 — Prevents TNT from priming immediately when placed beside a power source. <br> 在红石电源旁放置 TNT 时避免立即点燃。 | `true` / `false` (`false`) | Rolling Gate |
-| `mergeTNT` | 合并静止 TNT — Merges matching primed vanilla TNT entities at rest. <br> 合并符合条件的静止原版点燃 TNT。 | `true` / `false` (`false`) | Rolling Gate |
-| `xpFromExplosions` | 爆炸破坏方块掉经验 — Allows eligible blocks broken by explosions to drop experience. <br> 让被爆炸破坏的方块按条件掉落经验。 | `true` / `false` (`false`) | Rolling Gate |
+| `optimizedTNT` | TNT 爆炸优化 — Reuses block and fluid reads within each delayed TNT explosion that uses Minecraft's ray tracing. Preserves NeoForge explosion events. <br> 复用单次延时 TNT 爆炸射线的方块与流体读取，保留 NeoForge 爆炸事件。 | `true` / `false` (`false`) | Fabric Carpet |
+| `tntRandomRange` | 固定 TNT 爆炸射线强度 — With `optimizedTNT` enabled, sets the sample used for each ray. `-1` keeps vanilla randomness, and `0` to `1` span the vanilla range. AE2LT Overload TNT is excluded from both rules. <br> 开启 `optimizedTNT` 后固定每条射线的随机采样值。`-1` 保留原版随机，`0` 至 `1` 对应原版采样区间。两项规则均跳过 AE2LT 过载 TNT。 | `-1` or a nonnegative decimal / 或非负小数 (`-1`) | Fabric Carpet |
+| `tntPrimerMomentumRemoved` | 移除 TNT 初始水平动量 — Removes random horizontal momentum from newly primed TNT. <br> 移除刚点燃的 TNT 的随机水平动量。 | `true` / `false` (`false`) | Fabric Carpet |
+| `hardcodeTNTangle` | 固定 TNT 初始角度 — Sets the horizontal priming angle. A value of −1 keeps random angles. <br> 设置 TNT 点燃后的水平运动角度，−1 沿用随机角度。 | Decimal / 小数 -1.0–360.0 (`-1.0`) | Fabric Carpet |
+| `tntDoNotUpdate` | 放置 TNT 时跳过立即点燃 — Prevents TNT from priming immediately when placed beside a power source. <br> 在红石电源旁放置 TNT 时避免立即点燃。 | `true` / `false` (`false`) | Fabric Carpet |
+| `mergeTNT` | 合并静止 TNT — Merges matching primed vanilla TNT entities at rest. <br> 合并符合条件的静止原版点燃 TNT。 | `true` / `false` (`false`) | Fabric Carpet |
+| `xpFromExplosions` | 爆炸破坏方块掉经验 — Allows eligible blocks broken by explosions to drop experience. <br> 让被爆炸破坏的方块按条件掉落经验。 | `true` / `false` (`false`) | Fabric Carpet |
 | `structureBlockLimit` | 结构方块大小上限 — Sets the size limit per axis for structure blocks. <br> 设置结构方块单轴的大小上限。 | Integer / 整数 48–4096 (`48`) | Fabric Carpet |
 | `structureBlockIgnored` | 结构方块忽略的方块 — Sets the block ID that structure blocks ignore. <br> 设置结构方块忽略的方块 ID。 | Registered block ID / 已注册方块 ID (`minecraft:structure_void`) | Fabric Carpet |
 | `structureBlockOutlineDistance` | 结构方块轮廓距离 — Sets the render distance of structure outlines on modded clients. <br> 设置安装本模组的客户端显示结构方块轮廓的距离。 | Integer / 整数 0–4096 (`96`) | Fabric Carpet |
@@ -362,4 +362,5 @@ Port coverage and deliberate exclusions are recorded in [the port status](docs/R
 Rule-table terminology follows the mod's existing translations. The tables are shared by both language sections.
 
 规则表术语沿用模组现有翻译；中英两种语言共用同一组表格。
+
 
