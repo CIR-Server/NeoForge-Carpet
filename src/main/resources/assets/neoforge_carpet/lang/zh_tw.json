@@ -75,5 +75,13 @@
   "neoforge_carpet.player.ui.action.done.refill_on": "自動補貨已開啟",
   "neoforge_carpet.player.ui.action.done.refill_off": "自動補貨已關閉",
   "neoforge_carpet.player.ui.curios": "飾品",
-  "neoforge_carpet.player.ui.finish_transfer": "請先將游標上的物品放入欄位，再切換頁面。"
+  "neoforge_carpet.player.ui.finish_transfer": "請先將游標上的物品放入欄位，再切換頁面。",
+  "neoforge_carpet.player.ui.action.jump": "跳躍",
+  "neoforge_carpet.player.ui.action.terminate_all": "終止一切動作",
+  "neoforge_carpet.player.ui.action.terminate": "終止",
+  "neoforge_carpet.player.ui.action.done.jump_once": "已跳躍一次",
+  "neoforge_carpet.player.ui.action.done.jump_continuous": "已開始持續跳躍",
+  "neoforge_carpet.player.ui.action.done.jump_interval": "已開始間隔跳躍",
+  "neoforge_carpet.player.ui.action.done.jump_stop": "已停止跳躍",
+  "neoforge_carpet.player.ui.action.done.stop_all": "已終止一切動作"
 }

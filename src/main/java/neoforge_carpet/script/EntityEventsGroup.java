@@ -47,7 +47,7 @@ public class EntityEventsGroup
             return;
         }
         CarpetScriptServer scriptServer = Vanilla.MinecraftServer_getScriptServer(entity.getServer());
-        if (scriptServer.stopAll)
+        if (scriptServer == null || scriptServer.stopAll)
         {
             return; // executed after world is closin down
         }

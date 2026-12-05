@@ -390,7 +390,8 @@
   "rules.movable_shulker_box_description": "Allows pistons to move shulker boxes with their contents.",
   "rules.more_lightning_description": "Makes natural lightning attempts ten times as frequent near real players during thunderstorms.",
   "rules.fast_redstone_dust_description": "Runs Carpet's breadth-first redstone dust updates in the main world.",
-  "rules.movable_amethyst_description": "Allow budding amethyst and registered budding blocks to be moved by pistons.",
+  "rules.lag_free_spawning_description": "Skips redundant block collision scans for clear natural spawn spaces.",
+  "rules.movable_amethyst_description": "Allow pistons to move eligible blocks in the shared budding block tags.",
   "rules.silverfish_drop_gravel_description": "Silverfish drop gravel when they emerge from infested blocks.",
   "rules.missing_tools_description": "Glass breaks faster with pickaxes.",
   "rules.more_blue_skulls_description": "Raise the wither's blue skull chance for testing.",
@@ -509,5 +510,12 @@
   "rules.xp_from_explosions_description": "Experience drops from blocks destroyed by any explosion.",
   "rules.anti_cheat_disabled_description": "Trust client movement more: no rubberbanding or flying kicks, 32 block mining reach.",
   "rules.fill_updates_description": "fill/clone/setblock and structure blocks cause block updates.",
-  "rules.quasi_connectivity_description": "Range in blocks for quasi-connectivity checks; 0 disables it."
+  "rules.quasi_connectivity_description": "Range in blocks for quasi-connectivity checks; 0 disables it.",
+  "player.ui.action.done.jump_once": "Jumped once",
+  "player.ui.action.done.jump_continuous": "Continuous jumping started",
+  "player.ui.action.done.jump_interval": "Repeating jump started",
+  "player.ui.action.done.jump_stop": "Jump stopped",
+  "player.ui.action.done.stop_all": "All actions stopped",
+  "rules.announce_setting_changes": "Announce Carpet rule changes in chat: true = everyone, ops = permission level 1 or higher, false = off.",
+  "rules.announce_change": "%1$s changed %2$s to %3$s."
 }

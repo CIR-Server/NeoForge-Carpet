@@ -3,6 +3,7 @@ package neoforge_carpet.client;
 import neoforge_carpet.player.BotInventoryAction;
 import neoforge_carpet.player.BotInventoryPage;
 import neoforge_carpet.player.BotInventoryUi;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
@@ -36,6 +37,17 @@ public class BotInventoryScreen extends ContainerScreen {
     private static final int APPLY_X = 197;
     private static final int HELP_Y = 18;
     private static final int ACTION_ROWS = 8;
+    private static final int ATTACK_ROW = 0;
+    private static final int MOVE_ROW = 1;
+    private static final int JUMP_ROW = 2;
+    private static final int YAW_ROW = 3;
+    private static final int PITCH_ROW = 4;
+    private static final int SNEAK_ROW = 5;
+    private static final int REFILL_ROW = 6;
+    private static final int TERMINATE_ROW = 7;
+    private static final int ONCE_COOLDOWN_TICKS = 4;
+    private static final int TERMINATE_COOLDOWN_TICKS = 20;
+    private static final int YELLOW = 0xffff55;
     private static final int ROW_HEIGHT = 19;
     private static final int ACTION_BACKGROUND = 0xff202020;
     private static final int VANILLA_TEXT = 0xff404040;
@@ -47,6 +59,9 @@ public class BotInventoryScreen extends ContainerScreen {
     private final int curioPages;
     private final List<String> curios;
     private final Button[] runButtons = new Button[ACTION_ROWS];
+    private final int[] cooldowns = new int[ACTION_ROWS];
+    private final boolean[] running = new boolean[ACTION_ROWS];
+    private boolean runningAttack;
     private final String[] previousInput = new String[ACTION_ROWS];
     private List<FormattedCharSequence> actionHelp = List.of();
     private CycleButton<String> interaction;
@@ -98,39 +113,60 @@ public class BotInventoryScreen extends ContainerScreen {
     }
 
     private void addActionButtons() {
-        interaction = choice(7, 0, 56, "interaction", value -> resetRun(0), "attack", "use");
-        EditBox ticks = input(0, "ticks", "interval_hint", 5);
-        ticks.setFilter(value -> value.matches("[0-9]*"));
-        CycleButton<String> cadence = choice(MODE_X, 0, 71, "cadence", value -> {
-            showInput(ticks, value.equals("interval"));
-            resetRun(0);
+        interaction = choice(7, ATTACK_ROW, 56, "interaction", value -> {
+            stopRunning(ATTACK_ROW);
+            resetButton(ATTACK_ROW);
+        }, "attack", "use");
+        EditBox attackTicks = input(ATTACK_ROW, "ticks", "interval_hint", 5);
+        attackTicks.setFilter(value -> value.matches("[0-9]*"));
+        CycleButton<String> cadence = choice(MODE_X, ATTACK_ROW, 71, "cadence", value -> {
+            showInput(attackTicks, value.equals("interval"));
+            stopRunning(ATTACK_ROW);
+            resetButton(ATTACK_ROW);
         }, "once", "continuous", "interval");
-        runButton(0, () -> applyInteraction(cadence.getValue(), ticks));
-        applyButton(1, "stop", button -> {
-            if (sendAction(isAttack() ? ATTACK_STOP : USE_STOP, 0, 0)) {
-                resetRun(0);
-            }
-        });
+        runButton(ATTACK_ROW,
+                () -> applyInteraction(cadence.getValue(), attackTicks),
+                () -> sendAction(runningAttack ? ATTACK_STOP : USE_STOP, 0, 0),
+                () -> !cadence.getValue().equals("once"));
 
-        CycleButton<String> movement = choice(MODE_X, 2, 71, "movement", value -> resetRun(2),
-                "forward", "backward", "left", "right");
-        runButton(2, () -> sendAction(switch (movement.getValue()) {
+        CycleButton<String> movement = choice(MODE_X, MOVE_ROW, 71, "movement", value -> {
+            stopRunning(MOVE_ROW);
+            resetButton(MOVE_ROW);
+        }, "forward", "backward", "left", "right");
+        runButton(MOVE_ROW, () -> sendAction(switch (movement.getValue()) {
             case "forward" -> MOVE_FORWARD;
             case "backward" -> MOVE_BACKWARD;
             case "left" -> MOVE_LEFT;
             default -> MOVE_RIGHT;
-        }, 0, 0));
-        applyButton(3, "stop", button -> {
-            if (sendAction(MOVE_STOP, 0, 0)) {
-                resetRun(2);
+        }, 0, 0), () -> sendAction(MOVE_STOP, 0, 0), () -> true);
+
+        EditBox jumpTicks = input(JUMP_ROW, "ticks", "interval_hint", 5);
+        jumpTicks.setFilter(value -> value.matches("[0-9]*"));
+        CycleButton<String> jumpMode = choice(MODE_X, JUMP_ROW, 71, "cadence", value -> {
+            showInput(jumpTicks, value.equals("interval"));
+            stopRunning(JUMP_ROW);
+            resetButton(JUMP_ROW);
+        }, "once", "continuous", "interval");
+        runButton(JUMP_ROW,
+                () -> applyJump(jumpMode.getValue(), jumpTicks),
+                () -> sendAction(JUMP_STOP, 0, 0),
+                () -> !jumpMode.getValue().equals("once"));
+
+        addAxisControls(YAW_ROW, true);
+        addAxisControls(PITCH_ROW, false);
+        CycleButton<String> sneak = choice(MODE_X, SNEAK_ROW, 71, "sneak",
+                value -> resetButton(SNEAK_ROW), "yes", "no");
+        runButton(SNEAK_ROW, () -> sendAction(sneak.getValue().equals("yes") ? SNEAK_ON : SNEAK_OFF, 0, 0));
+        runButton(REFILL_ROW, () -> sendAction(REFILL, 0, 0));
+
+        Component terminate = actionText("terminate").copy().withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+        runButtons[TERMINATE_ROW] = applyButton(TERMINATE_ROW, terminate, button -> {
+            if (sendAction(STOP_ALL, 0, 0)) {
+                clearRunning();
+                button.active = false;
+                cooldowns[TERMINATE_ROW] = TERMINATE_COOLDOWN_TICKS;
             }
         });
-
-        addAxisControls(4, true);
-        addAxisControls(5, false);
-        CycleButton<String> sneak = choice(MODE_X, 6, 71, "sneak", value -> resetRun(6), "yes", "no");
-        runButton(6, () -> sendAction(sneak.getValue().equals("yes") ? SNEAK_ON : SNEAK_OFF, 0, 0));
-        applyButton(7, "toggle", button -> sendAction(REFILL, 0, 0));
     }
 
     private boolean isAttack() {
@@ -142,6 +178,7 @@ public class BotInventoryScreen extends ContainerScreen {
             try {
                 int ticks = Integer.parseInt(input.getValue());
                 if (ticks >= 1 && ticks <= MAX_INTERVAL) {
+                    runningAttack = isAttack();
                     return sendAction(isAttack() ? ATTACK_INTERVAL : USE_INTERVAL, ticks, 0);
                 }
             } catch (NumberFormatException ignored) {
@@ -152,7 +189,23 @@ public class BotInventoryScreen extends ContainerScreen {
         BotInventoryAction action = mode.equals("once")
                 ? (isAttack() ? ATTACK_ONCE : USE_ONCE)
                 : (isAttack() ? ATTACK_CONTINUOUS : USE_CONTINUOUS);
+        runningAttack = isAttack();
         return sendAction(action, 0, 0);
+    }
+
+    private boolean applyJump(String mode, EditBox input) {
+        if (mode.equals("interval")) {
+            try {
+                int ticks = Integer.parseInt(input.getValue());
+                if (ticks >= 1 && ticks <= MAX_INTERVAL) {
+                    return sendAction(JUMP_INTERVAL, ticks, 0);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+            inputError = actionText("invalid_interval");
+            return false;
+        }
+        return sendAction(mode.equals("once") ? JUMP_ONCE : JUMP_CONTINUOUS, 0, 0);
     }
 
     private void addAxisControls(int row, boolean yaw) {
@@ -162,7 +215,7 @@ public class BotInventoryScreen extends ContainerScreen {
                 : new String[]{"up", "down", "forward", "angle"};
         CycleButton<String> axis = choice(MODE_X, row, 71, yaw ? "yaw" : "pitch", value -> {
             showInput(angle, value.equals("angle"));
-            resetRun(row);
+            resetButton(row);
         }, options);
         runButton(row, () -> {
             String value = axis.getValue();
@@ -211,7 +264,8 @@ public class BotInventoryScreen extends ContainerScreen {
             // The responder can also run when the caret moves.
             if (!value.equals(previousInput[row])) {
                 previousInput[row] = value;
-                resetRun(row);
+                stopRunning(row);
+                resetButton(row);
             }
         });
         input.setVisible(false);
@@ -225,21 +279,95 @@ public class BotInventoryScreen extends ContainerScreen {
         }
     }
 
-    private void resetRun(int row) {
-        runButtons[row].active = true;
+    private void resetButton(int row) {
+        if (runButtons[row] != null) {
+            runButtons[row].setMessage(actionText("run"));
+            runButtons[row].active = true;
+        }
+        cooldowns[row] = 0;
         inputError = Component.empty();
     }
 
+    private void stopRunning(int row) {
+        if (!running[row]) {
+            return;
+        }
+        boolean stopped = switch (row) {
+            case ATTACK_ROW -> sendAction(runningAttack ? ATTACK_STOP : USE_STOP, 0, 0);
+            case MOVE_ROW -> sendAction(MOVE_STOP, 0, 0);
+            case JUMP_ROW -> sendAction(JUMP_STOP, 0, 0);
+            default -> true;
+        };
+        if (stopped) {
+            setRunning(row, false);
+        }
+    }
+
+    private void setRunning(int row, boolean value) {
+        running[row] = value;
+        cooldowns[row] = 0;
+        if (runButtons[row] != null) {
+            runButtons[row].setMessage(actionText(value ? "stop" : "run"));
+            runButtons[row].active = true;
+        }
+    }
+
+    private void clearRunning() {
+        for (int row = ATTACK_ROW; row <= JUMP_ROW; row++) {
+            setRunning(row, false);
+        }
+        runningAttack = false;
+    }
+
+    private void cooldown(int row, int ticks) {
+        if (runButtons[row] != null) {
+            runButtons[row].active = false;
+        }
+        cooldowns[row] = ticks;
+    }
+
     private void runButton(int row, BooleanSupplier apply) {
+        runButton(row, apply, () -> false, () -> false);
+    }
+
+    private void runButton(int row, BooleanSupplier start, BooleanSupplier stop, BooleanSupplier toggle) {
         runButtons[row] = applyButton(row, "run", button -> {
-            if (apply.getAsBoolean()) {
-                button.active = false;
+            if (running[row]) {
+                if (stop.getAsBoolean()) {
+                    setRunning(row, false);
+                }
+                return;
+            }
+            if (!start.getAsBoolean()) {
+                return;
+            }
+            if (row == ATTACK_ROW) {
+                runningAttack = isAttack();
+            }
+            if (toggle.getAsBoolean()) {
+                setRunning(row, true);
+            } else {
+                cooldown(row, ONCE_COOLDOWN_TICKS);
             }
         });
     }
 
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        for (int row = 0; row < cooldowns.length; row++) {
+            if (cooldowns[row] > 0 && --cooldowns[row] == 0
+                    && !running[row] && runButtons[row] != null) {
+                runButtons[row].active = true;
+            }
+        }
+    }
+
     private Button applyButton(int row, String label, Button.OnPress apply) {
-        Component text = actionText(label);
+        return applyButton(row, actionText(label), apply);
+    }
+
+    private Button applyButton(int row, Component text, Button.OnPress apply) {
         int width = Math.max(31, font.width(text) + 10);
         return addRenderableWidget(Button.builder(text, apply)
                 .bounds(leftPos + APPLY_X + 31 - width, topPos + rowY(row), width, 16).build());
@@ -371,13 +499,14 @@ public class BotInventoryScreen extends ContainerScreen {
         graphics.drawString(font, actionText("action"), 8, headerY, ACCENT, false);
         graphics.drawString(font, actionText("mode"), MODE_X, headerY, ACCENT, false);
         graphics.drawString(font, actionText("input"), INPUT_X, headerY, ACCENT, false);
-        graphics.drawString(font, actionText(interaction.getValue()), 8, rowY(1) + 4, TEXT, false);
-        actionLabel(graphics, "move", 2);
-        actionLabel(graphics, "move", 3);
-        actionLabel(graphics, "look_yaw", 4);
-        actionLabel(graphics, "look_pitch", 5);
-        actionLabel(graphics, "sneak", 6);
-        actionLabel(graphics, "refill", 7);
+        graphics.drawString(font, actionText(interaction.getValue()), 8, rowY(ATTACK_ROW) + 4, TEXT, false);
+        actionLabel(graphics, "move", MOVE_ROW);
+        actionLabel(graphics, "jump", JUMP_ROW);
+        actionLabel(graphics, "look_yaw", YAW_ROW);
+        actionLabel(graphics, "look_pitch", PITCH_ROW);
+        actionLabel(graphics, "sneak", SNEAK_ROW);
+        actionLabel(graphics, "refill", REFILL_ROW);
+        graphics.drawString(font, actionText("terminate_all"), 8, rowY(TERMINATE_ROW) + 4, YELLOW, false);
         graphics.drawString(font, inputError, 8, imageHeight - 12, ERROR, false);
     }
 

@@ -3,8 +3,10 @@ package neoforge_carpet.mixin.rules.spawn;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import neoforge_carpet.rules.commands.NaturalSpawnCollision;
 import neoforge_carpet.rules.commands.SpawnControls;
 import neoforge_carpet.rules.commands.SpawnTracking;
+import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.Entity;
@@ -16,12 +18,22 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(NaturalSpawner.class)
 abstract class NaturalSpawnerControlsMixin {
     private static final String SPAWN_POSITION = "spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V";
+
+    @WrapOperation(method = "isValidSpawnPostitionForType", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerLevel;noCollision(Lnet/minecraft/world/phys/AABB;)Z"))
+    private static boolean neoforgeCarpet$checkSpawnCollision(ServerLevel level, AABB box, Operation<Boolean> original) {
+        if (CarpetSettings.lagFreeSpawning.value() && NaturalSpawnCollision.canSkipBlockScan(level, box)) {
+            return level.getEntityCollisions(null, box).isEmpty();
+        }
+        return original.call(level, box);
+    }
 
     @WrapOperation(method = "spawnForChunk", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/NaturalSpawner$SpawnState;canSpawnForCategory(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/world/level/ChunkPos;)Z"))

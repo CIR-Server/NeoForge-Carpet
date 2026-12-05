@@ -50,14 +50,25 @@ abstract class CreateCarriageAlignmentMixin {
     private static boolean neoforgeCarpet$confirmDeckContact(Entity carriage, CreateContraptionMotionAccess movement,
                                                                CarpetPlayer bot, int contactAge) {
         Vec3 velocity = bot.getDeltaMovement();
-        if (contactAge == 0) {
-            return bot.onGround() && velocity.y <= 0.05;
-        }
         double gravity = bot.getAttributeValue(Attributes.GRAVITY);
+        if (contactAge == 0) {
+            if (bot.onGround() && velocity.y <= 0.05) {
+                return true;
+            }
+            // Create can register a fresh contact after the bot has already been marked airborne.
+            // Restore the footing only when the deck is still under its feet and it is not jumping.
+            return velocity.y <= 0.05 && velocity.y >= -gravity
+                    && neoforgeCarpet$snapToDeckFloor(carriage, movement, bot, velocity, gravity);
+        }
         if (contactAge != 1 || bot.onGround() || velocity.y > 0 || velocity.y < -gravity) {
             return false;
         }
+        return neoforgeCarpet$snapToDeckFloor(carriage, movement, bot, velocity, gravity);
+    }
 
+    @Unique
+    private static boolean neoforgeCarpet$snapToDeckFloor(Entity carriage, CreateContraptionMotionAccess movement,
+                                                            CarpetPlayer bot, Vec3 velocity, double gravity) {
         // On a shallow descent the deck can drop just beyond the collider's ground contact.
         // Confirm the surface under the feet before restoring the contact for the next frame.
         Vec3 feet = bot.position();
@@ -97,14 +108,16 @@ abstract class CreateCarriageAlignmentMixin {
             if (!Double.isFinite(step.lengthSqr()) || Math.abs(step.y) > bot.maxUpStep()
                     || turnDistance > width * width || !carriage.getBoundingBox().inflate(2).intersects(bot.getBoundingBox())) {
                 movement.neoforgeCarpet$deckContacts().remove(bot);
+                bot.forgetCreateDeck();
                 continue;
             }
-            if (step.lengthSqr() < 1.0E-12) {
-                continue;
+            boolean moved = step.lengthSqr() >= 1.0E-12;
+            if (moved) {
+                Vec3 clipped = CreateContraptionCollisionAccess.neoforgeCarpet$clipMovement(step, bot);
+                bot.setPos(before.add(clipped));
             }
-            Vec3 clipped = CreateContraptionCollisionAccess.neoforgeCarpet$clipMovement(step, bot);
-            bot.setPos(before.add(clipped));
-            CreatePlayerMotion.syncLimbSwing(bot, before.x - bot.xo, before.z - bot.zo);
+            CreatePlayerMotion.syncDeck(bot, carriage, movement.neoforgeCarpet$toLocal(bot.position(), 1),
+                    before.x - bot.xo, before.z - bot.zo, moved);
         }
     }
 }

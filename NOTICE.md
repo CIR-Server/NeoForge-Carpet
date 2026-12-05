@@ -30,6 +30,8 @@ The [Carpet TIS Addition command documentation](https://github.com/TISUnion/Carp
 
 The explosions logger follows the `brief` and `full` formats and impact grouping from [Carpet: NeoForged 1.0.8's ExplosionLogHelper](https://github.com/chililisoup/neoforge-carpet/blob/1.0.8/src/main/java/carpet/logging/logHelpers/ExplosionLogHelper.java) under MIT. It uses NeoForge detonation events to report explosions handled by other mods.
 
+The Scarpet client renderer and the damage, riding and contact hooks are adapted from [Carpet: NeoForged 1.0.8](https://github.com/chililisoup/neoforge-carpet/tree/1.0.8/src/main/java/carpet) and [Fabric Carpet 1.4.147](https://github.com/gnembon/fabric-carpet/tree/1.4.147) under MIT. The shape transport and chunk lifecycle integration use NeoForge payloads and events.
+
 The shape formulas and syntax of `/draw` are adapted from [Fabric Carpet 1.4.147's DrawCommand](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/commands/DrawCommand.java) under MIT.
 
 The syntax and report conventions for `/profile`, the spawn-candidate scan for `/perimeterinfo`, and the villager tracking modes of `/track` are adapted from [Fabric Carpet 1.4.147](https://github.com/gnembon/fabric-carpet/tree/1.4.147) and [Carpet: NeoForged 1.0.8](https://github.com/chililisoup/neoforge-carpet/tree/1.0.8) under MIT.

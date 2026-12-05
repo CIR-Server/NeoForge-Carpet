@@ -385,7 +385,7 @@ public final class LifetimeGameTests {
     }
 
     @GameTest(template = "hopper_counter", batch = "lifetime_vanilla_output")
-    public static void reportsVanillaDropSourcesByItem(GameTestHelper test) {
+    public static void reportsVanillaDropSourcesByItem(GameTestHelper test) throws ReflectiveOperationException {
         var console = new TestConsole(test);
         var level = test.getLevel();
         BlockPos position = test.absolutePos(new BlockPos(3, 2, 2));
@@ -397,10 +397,16 @@ public final class LifetimeGameTests {
                     new ItemStack(Items.MAGENTA_SHULKER_BOX));
             console.run("summon minecraft:item ~ ~1 ~ {Item:{id:\"minecraft:iron_ingot\",count:1}}");
             var zombie = test.spawn(EntityType.ZOMBIE, 3, 2, 3);
+            if (ModList.get().isLoaded("infernalmobs")) {
+                // The ordinary-loot fixture must also work when the optional mod rolls an elite.
+                Class.forName("atomicstryker.infernalmobs.common.InfernalMobsCore")
+                        .getMethod("removeEntFromElites", LivingEntity.class).invoke(null, zombie);
+            }
             zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
             zombie.setDropChance(EquipmentSlot.HEAD, 2.0F);
             var killer = test.makeMockPlayer(GameType.SURVIVAL);
             zombie.hurt(level.damageSources().playerAttack(killer), 1000.0F);
+            test.assertTrue(zombie.isDeadOrDying(), "The vanilla loot fixture did not reach its death event");
             assertSource(test, console, "minecraft:item minecraft:dirt spawning", "block break drop ×1");
             assertSource(test, console, "minecraft:item minecraft:iron_helmet spawning", "mob loot ×1");
             assertSource(test, console, "minecraft:item minecraft:magenta_shulker_box spawning", "container contents spilled ×1");

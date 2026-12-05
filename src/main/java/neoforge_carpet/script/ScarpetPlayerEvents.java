@@ -1,7 +1,9 @@
 package neoforge_carpet.script;
 
+import neoforge_carpet.script.access.EntityInterface;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -26,8 +28,13 @@ final class ScarpetPlayerEvents {
                 PLAYER_JUMPS.onPlayerEvent(player);
             }
         });
-        bus.addListener((LivingDeathEvent event) -> {
-            if (PLAYER_DIES.isNeeded() && event.getEntity() instanceof ServerPlayer player) {
+        bus.addListener(EventPriority.LOWEST, (LivingDeathEvent event) -> {
+            var entity = event.getEntity();
+            var callbacks = ((EntityInterface) entity).getEventContainerIfPresent();
+            if (callbacks != null && entity.getServer() != null && entity.getServer().isSameThread()) {
+                callbacks.onEvent(EntityEventsGroup.Event.ON_DEATH, event.getSource().getMsgId());
+            }
+            if (PLAYER_DIES.isNeeded() && entity instanceof ServerPlayer player) {
                 PLAYER_DIES.onPlayerEvent(player);
             }
         });

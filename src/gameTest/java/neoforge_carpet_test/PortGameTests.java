@@ -9,6 +9,11 @@ import neoforge_carpet.helpers.BlockRotator;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.MetricsHud;
 import neoforge_carpet.mixin.ConnectionChannelAccessor;
+import neoforge_carpet.network.ScarpetShapesPayload;
+import neoforge_carpet.script.utils.ShapeDispatcher;
+import neoforge_carpet.script.value.ListValue;
+import neoforge_carpet.script.value.NumericValue;
+import neoforge_carpet.script.value.StringValue;
 import neoforge_carpet.player.CarpetPlayer;
 import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.ChatFormatting;
@@ -29,8 +34,11 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ClientboundTabListPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
@@ -40,6 +48,7 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.LockCode;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
@@ -52,6 +61,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.DispenserBlock;
@@ -91,8 +101,10 @@ import net.neoforged.neoforge.network.registration.NetworkPayloadSetup;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -120,7 +132,7 @@ public final class PortGameTests {
     public static void creativeFlightNoClipRespectsModeAndRule(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         var channel = new EmbeddedChannel();
-        ServerPlayer player = mockCreativeRulePlayer(test, "CreativeClipTest", channel);
+        ServerPlayer player = mockConnectedPlayer(test.getLevel(), "CreativeClipTest", channel);
         BlockPos wall = new BlockPos(2, 2, 2);
         test.setBlock(wall, Blocks.STONE);
         test.setBlock(wall.above(), Blocks.STONE);
@@ -183,7 +195,7 @@ public final class PortGameTests {
     public static void creativeOpeningIgnoresObstructionAndHonorsLocks(GameTestHelper test) {
         ServerLevel level = test.getLevel();
         var channel = new EmbeddedChannel();
-        ServerPlayer player = mockCreativeRulePlayer(test, "ContainerTester", channel);
+        ServerPlayer player = mockConnectedPlayer(test.getLevel(), "ContainerTester", channel);
         BlockPos chest = new BlockPos(2, 2, 2);
         BlockPos trapped = chest.east(2);
         BlockPos ender = trapped.east(2);
@@ -258,8 +270,7 @@ public final class PortGameTests {
         }
     }
 
-    private static ServerPlayer mockCreativeRulePlayer(GameTestHelper test, String name, EmbeddedChannel channel) {
-        ServerLevel level = test.getLevel();
+    private static ServerPlayer mockConnectedPlayer(ServerLevel level, String name, EmbeddedChannel channel) {
         MinecraftServer server = level.getServer();
         GameProfile profile = new GameProfile(UUID.randomUUID(), name);
         ClientInformation client = clientLanguage("en_us");
@@ -435,6 +446,268 @@ public final class PortGameTests {
             channel.finishAndReleaseAll();
         }
         test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "scarpet_explosions")
+    public static void scarpetReportsMobBlastsAndProtectedTerrain(GameTestHelper test) throws IOException {
+        ServerLevel level = test.getLevel();
+        MinecraftServer server = level.getServer();
+        var output = new RecordingSource();
+        var source = server.createCommandSourceStack().withLevel(level).withSource(output);
+        String app = "carpet_explosion_test";
+        var script = server.getWorldPath(LevelResource.ROOT).resolve("scripts").resolve(app + ".sc");
+        var rule = CarpetSettings.explosionNoBlockDamage;
+        boolean previous = rule.value();
+        BlockPos glass = test.absolutePos(new BlockPos(6, 2, 1)).atY(120);
+        Vec3 center = Vec3.atCenterOf(glass.above());
+        int explosions = 0;
+        try {
+            Files.createDirectories(script.getParent());
+            Files.writeString(script, """
+                    __config() -> {'scope' -> 'global'};
+                    global_starts = 0;
+                    global_outcomes = 0;
+                    global_blocks = -1;
+                    global_entities = -1;
+                    __on_explosion(pos, power, entity, attacker, mode, fire) -> (global_starts += 1);
+                    __on_explosion_outcome(pos, power, entity, attacker, mode, fire, blocks, entities) -> (
+                        global_outcomes += 1;
+                        global_blocks = length(blocks);
+                        global_entities = length(entities)
+                    );
+                    """);
+            run(server, source, "script load " + app);
+
+            for (var type : List.of(EntityType.CREEPER, EntityType.FIREBALL)) {
+                var blastSource = type.create(level);
+                rule.applyForSession(false);
+                level.setBlockAndUpdate(glass, Blocks.GLASS.defaultBlockState());
+                level.explode(blastSource, center.x, center.y, center.z, 2.0F, Level.ExplosionInteraction.MOB);
+                test.assertTrue(level.getBlockState(glass).isAir(), "Unprotected mob blast did not break glass");
+                explosions++;
+                assertScarpetEvent(test, source, output, app, "global_starts == " + explosions
+                        + " && global_outcomes == " + explosions + " && global_blocks > 0");
+
+                rule.applyForSession(true);
+                level.setBlockAndUpdate(glass, Blocks.GLASS.defaultBlockState());
+                var pig = EntityType.PIG.create(level);
+                pig.setPos(center.add(1.25, 0, 0));
+                test.assertTrue(level.addFreshEntity(pig), "Could not place a blast target");
+                float health = pig.getHealth();
+                try {
+                    level.explode(blastSource, center.x, center.y, center.z, 2.0F, Level.ExplosionInteraction.MOB);
+                    test.assertTrue(level.getBlockState(glass).is(Blocks.GLASS)
+                                    && pig.getHealth() < health,
+                            "Terrain protection disabled damage or let the mob blast break blocks");
+                    explosions++;
+                    assertScarpetEvent(test, source, output, app, "global_starts == " + explosions
+                            + " && global_outcomes == " + explosions + " && global_blocks == 0 && global_entities > 0");
+                } finally {
+                    pig.discard();
+                }
+            }
+        } finally {
+            rule.applyForSession(previous);
+            level.setBlockAndUpdate(glass, Blocks.AIR.defaultBlockState());
+            run(server, source, "script unload " + app);
+            Files.deleteIfExists(script);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "scarpet_player_and_entity")
+    public static void scarpetReportsDamageContactAndRiding(GameTestHelper test) throws IOException {
+        ServerLevel level = test.getLevel();
+        MinecraftServer server = level.getServer();
+        var output = new RecordingSource();
+        var source = server.createCommandSourceStack().withLevel(level).withSource(output);
+        String app = "carpet_player_event_test";
+        var script = server.getWorldPath(LevelResource.ROOT).resolve("scripts").resolve(app + ".sc");
+        var pig = EntityType.PIG.create(level);
+        var boat = EntityType.BOAT.create(level);
+        Vec3 pos = Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(2, 4, 2)));
+        var channel = new EmbeddedChannel();
+        try {
+            ServerPlayer player = mockConnectedPlayer(level, "ScarpetRider", channel);
+            player.setPos(pos);
+            pig.setPos(pos.add(0.25, 0, 0));
+            pig.addTag("scarpet_damage_test");
+            boat.setPos(pos.add(2, 0, 0));
+            test.assertTrue(level.addFreshEntity(pig) && level.addFreshEntity(boat), "Could not create event fixtures");
+            Files.createDirectories(script.getParent());
+            Files.writeString(script, """
+                    __config() -> {'scope' -> 'global'};
+                    global_dealt = 0;
+                    global_received = 0;
+                    global_entity_damage = 0;
+                    global_entity_death = 0;
+                    global_contacts = 0;
+                    global_mount = null;
+                    global_cancel = false;
+                    __on_player_takes_damage(p, amount, cause, attacker) -> (
+                        if(str(p) == 'ScarpetRider', global_received += amount);
+                        if(global_cancel, 'cancel')
+                    );
+                    __on_player_deals_damage(p, amount, victim) -> (
+                        if(str(p) == 'ScarpetRider', global_dealt += amount);
+                        if(global_cancel, 'cancel')
+                    );
+                    __on_player_collides_with_entity(p, entity) ->
+                        if(str(p) == 'ScarpetRider' && (entity ~ 'type') == 'pig', global_contacts += 1);
+                    __on_player_rides(p, forward, strafe, jump, sneak) ->
+                        if(str(p) == 'ScarpetRider', global_mount = [forward, strafe, jump, sneak]);
+                    damaged(entity, amount, cause, attacker) -> (global_entity_damage += amount);
+                    died(entity, cause) -> (global_entity_death += 1);
+                    watch_pig() -> (
+                        pig = entity_selector('@e[type=minecraft:pig,tag=scarpet_damage_test,limit=1]'):0;
+                        entity_event(pig, 'on_damaged', 'damaged');
+                        entity_event(pig, 'on_death', 'died');
+                        true
+                    );
+                    """);
+            run(server, source, "script load " + app);
+            assertScarpetEvent(test, source, output, app, "watch_pig()");
+            player.aiStep();
+            assertScarpetEvent(test, source, output, app, "global_contacts >= 1");
+
+            test.assertTrue(player.startRiding(boat, true), "The input fixture could not mount a boat");
+            player.connection.handlePlayerInput(new ServerboundPlayerInputPacket(0, 0, false, false));
+            assertScarpetEvent(test, source, output, app, "global_mount == null");
+            player.connection.handlePlayerInput(new ServerboundPlayerInputPacket(0.25F, 0.75F, true, false));
+            assertScarpetEvent(test, source, output, app, "global_mount == [0.75,0.25,true,false]");
+
+            // Void damage carries the attacker while bypassing optional critical-hit modifiers.
+            var damage = new DamageSource(level.damageSources().fellOutOfWorld().typeHolder(), null, player);
+            player.hurt(level.damageSources().fellOutOfWorld(), 3);
+            pig.hurt(damage, 4);
+            assertScarpetEvent(test, source, output, app,
+                    "global_received == 3 && global_dealt == 4 && global_entity_damage == 4");
+
+            run(server, source, "script in " + app + " run global_cancel = true");
+            float previousHealth = pig.getHealth();
+            pig.invulnerableTime = 0;
+            pig.hurt(damage, 5);
+            test.assertTrue(pig.getHealth() == previousHealth, "Scarpet dealt-damage cancellation changed target health");
+            previousHealth = player.getHealth();
+            player.invulnerableTime = 0;
+            player.hurt(level.damageSources().fellOutOfWorld(), 5);
+            test.assertTrue(player.getHealth() == previousHealth, "Scarpet taken-damage cancellation changed player health");
+            assertScarpetEvent(test, source, output, app,
+                    "if(global_received == 8 && global_dealt == 9 && global_entity_damage == 9, "
+                            + "true, [global_received, global_dealt, global_entity_damage])");
+
+            pig.invulnerableTime = 0;
+            pig.hurt(level.damageSources().generic(), 30);
+            assertScarpetEvent(test, source, output, app, "global_entity_death == 1");
+            player.stopRiding();
+        } finally {
+            run(server, source, "script unload " + app);
+            Files.deleteIfExists(script);
+            pig.discard();
+            boat.discard();
+            channel.finishAndReleaseAll();
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "scarpet_chunk_lifecycle", timeoutTicks = 240)
+    public static void scarpetReportsNewAndReloadedChunks(GameTestHelper test) throws IOException {
+        ServerLevel level = test.getLevel();
+        MinecraftServer server = level.getServer();
+        var output = new RecordingSource();
+        var source = server.createCommandSourceStack().withLevel(level).withSource(output);
+        String app = "carpet_chunk_event_test";
+        var script = server.getWorldPath(LevelResource.ROOT).resolve("scripts").resolve(app + ".sc");
+        ChunkPos pos = new ChunkPos(400, -400);
+        Files.createDirectories(script.getParent());
+        Files.writeString(script, """
+                __config() -> {'scope' -> 'global'};
+                global_pos = [%d,%d];
+                global_order = [];
+                global_read = null;
+                __on_chunk_generated(x,z) -> if([x,z] == global_pos, global_order += 'generated');
+                __on_chunk_loaded(x,z) -> if([x,z] == global_pos, (
+                    global_read = str(block(x, 200, z));
+                    global_order += 'loaded'
+                ));
+                __on_chunk_unloaded(x,z) -> if([x,z] == global_pos, global_order += 'unloaded');
+                """.formatted(pos.getMinBlockX(), pos.getMinBlockZ()));
+        run(server, source, "script load " + app);
+        level.getChunk(pos.x, pos.z);
+
+        test.startSequence()
+                .thenWaitUntil(() -> assertScarpetEvent(test, source, output, app,
+                        "global_order == ['generated','loaded','unloaded']"))
+                .thenExecute(() -> level.getChunk(pos.x, pos.z))
+                .thenWaitUntil(() -> assertScarpetEvent(test, source, output, app,
+                        "global_order:3 == 'loaded' && global_order:1 == 'loaded' && global_read != null"))
+                .thenExecute(() -> {
+                    run(server, source, "script unload " + app);
+                    try {
+                        Files.deleteIfExists(script);
+                    } catch (IOException ex) {
+                        throw new UncheckedIOException(ex);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "scarpet_shapes")
+    public static void scarpetShapesNegotiateAndFallBack(GameTestHelper test) {
+        ServerLevel level = test.getLevel();
+        Vec3 pos = Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(2, 3, 2)));
+        var moddedChannel = new EmbeddedChannel();
+        var plainChannel = new EmbeddedChannel();
+        try {
+            ServerPlayer modded = mockConnectedPlayer(level, "ModdedShapes", moddedChannel);
+            ServerPlayer plain = mockConnectedPlayer(level, "VanillaShapes", plainChannel);
+            modded.setPos(pos);
+            plain.setPos(pos);
+            NetworkRegistry.configureMockConnection(modded.connection.getConnection());
+
+            var shape = ShapeDispatcher.fromFunctionArgs(level.getServer(), level,
+                    List.of(StringValue.of("line"), new NumericValue(80),
+                            StringValue.of("from"), ListValue.fromTriple(pos.x, pos.y, pos.z),
+                            StringValue.of("to"), ListValue.fromTriple(pos.x + 2, pos.y + 1, pos.z)),
+                    new HashSet<>());
+            var block = ShapeDispatcher.fromFunctionArgs(level.getServer(), level,
+                    List.of(StringValue.of("block"), new NumericValue(80),
+                            StringValue.of("pos"), ListValue.fromTriple(pos.x, pos.y, pos.z),
+                            StringValue.of("block"), StringValue.of("stone")),
+                    new HashSet<>());
+            ShapeDispatcher.sendShape(List.of(modded, plain), List.of(shape, block), level.registryAccess());
+            var compatible = (RecordingConnection) modded.connection.getConnection();
+            var fallback = (RecordingConnection) plain.connection.getConnection();
+            test.assertTrue(compatible.shapes.size() == 1 && compatible.particlePackets == 0,
+                    "Negotiated client did not receive the dedicated Scarpet payload");
+            test.assertTrue(fallback.shapes.isEmpty() && fallback.particlePackets > 0,
+                    "Client without the channel did not receive vanilla particles");
+
+            var bytes = Unpooled.buffer();
+            try {
+                ScarpetShapesPayload.STREAM_CODEC.encode(bytes, compatible.shapes.getFirst());
+                var payload = ScarpetShapesPayload.STREAM_CODEC.decode(bytes);
+                var tag = payload.shapes().getCompound(0);
+                test.assertTrue(payload.shapes().size() == 2 && "line".equals(tag.getString("shape"))
+                                && ShapeDispatcher.fromTag(tag, level) instanceof ShapeDispatcher.Line
+                                && ShapeDispatcher.fromTag(payload.shapes().getCompound(1), level)
+                                        instanceof ShapeDispatcher.DisplayedSprite,
+                        "Shape packet did not survive NBT encoding and decoding");
+            } finally {
+                bytes.release();
+            }
+        } finally {
+            moddedChannel.finishAndReleaseAll();
+            plainChannel.finishAndReleaseAll();
+        }
+        test.succeed();
+    }
+
+    static void assertScarpetEvent(GameTestHelper test, CommandSourceStack source, RecordingSource output,
+                                  String app, String expression) {
+        output.messages.clear();
+        run(test.getLevel().getServer(), source, "script in " + app + " run " + expression);
+        test.assertTrue(output.contains("true"), "Scarpet event check failed for " + expression + " with " + output.messages);
     }
 
     private static String scarpetPosition(Vec3 position) {
@@ -1241,6 +1514,8 @@ public final class PortGameTests {
     private static final class RecordingConnection extends Connection {
         private Component footer = Component.empty();
         private final List<String> chat = new ArrayList<>();
+        private final List<ScarpetShapesPayload> shapes = new ArrayList<>();
+        private int particlePackets;
 
         private RecordingConnection() {
             super(PacketFlow.SERVERBOUND);
@@ -1252,6 +1527,11 @@ public final class PortGameTests {
                 footer = tabList.footer();
             } else if (packet instanceof ClientboundSystemChatPacket message && !message.overlay()) {
                 chat.add(message.content().getString());
+            } else if (packet instanceof ClientboundCustomPayloadPacket custom
+                    && custom.payload() instanceof ScarpetShapesPayload shapePayload) {
+                shapes.add(shapePayload);
+            } else if (packet instanceof ClientboundLevelParticlesPacket) {
+                particlePackets++;
             }
         }
     }

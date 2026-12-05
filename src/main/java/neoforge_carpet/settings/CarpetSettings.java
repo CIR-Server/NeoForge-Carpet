@@ -111,6 +111,9 @@ public final class CarpetSettings {
             Setting.permission("commandSpawn", COMMAND, "rules.command_spawn_description", "ops");
     public static final Setting<String> commandLog =
             Setting.permission("commandLog", COMMAND, "rules.command_log_description", "true");
+    public static final Setting<String> announceSettingChanges =
+            Setting.text("announceSettingChanges", COMMAND, "rules.announce_setting_changes", "false",
+                    true, "true", "ops", "false");
     public static final Setting<String> commandLifeTime =
             Setting.permission("commandLifeTime", COMMAND, "rules.command_lifetime", "ops");
     public static final Setting<Boolean> lifeTimeTrackerConsidersMobcap =
@@ -160,6 +163,8 @@ public final class CarpetSettings {
             Setting.bool("tntDoNotUpdate", List.of("creative", "tnt"), "rules.tnt_do_not_update_description", false);
     public static final Setting<Boolean> movableAmethyst =
             Setting.bool("movableAmethyst", FEATURE, "rules.movable_amethyst_description", false);
+    public static final Setting<Boolean> lagFreeSpawning =
+            Setting.bool("lagFreeSpawning", OPTIMIZATION, "rules.lag_free_spawning_description", false);
     public static final Setting<Boolean> fastRedstoneDust =
             Setting.bool("fastRedstoneDust", OPTIMIZATION, "rules.fast_redstone_dust_description", false);
     public static final Setting<Boolean> movableBlockEntities =

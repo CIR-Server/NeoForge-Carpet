@@ -43,6 +43,12 @@ public abstract class Entity_scarpetEventsMixin implements EntityInterface
     }
 
     @Override
+    @Nullable
+    public EntityEventsGroup getEventContainerIfPresent() {
+        return neoforgeCarpet$events;
+    }
+
+    @Override
     public boolean isPermanentVehicle()
     {
         return neoforgeCarpet$permanentVehicle;

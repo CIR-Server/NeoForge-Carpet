@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:tnt",
+    "minecraft:tnt_minecart",
+    { "id": "#c:primed_tnt", "required": false },
+    { "id": "#c:primed_tnts", "required": false },
+    { "id": "ae2:tiny_tnt_primed", "required": false },
+    { "id": "ae2lt:overload_tnt", "required": false }
+  ]
+}

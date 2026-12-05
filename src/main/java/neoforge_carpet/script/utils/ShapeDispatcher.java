@@ -1,5 +1,6 @@
 package neoforge_carpet.script.utils;
 
+import neoforge_carpet.network.ScarpetShapesPayload;
 import neoforge_carpet.script.CarpetScriptServer;
 import neoforge_carpet.script.exception.InternalExpressionException;
 import neoforge_carpet.script.exception.ThrowStatement;
@@ -24,9 +25,11 @@ import neoforge_carpet.script.value.ValueConversions;
 import com.google.common.collect.Sets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
@@ -52,6 +55,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -154,23 +158,26 @@ public class ShapeDispatcher
         }
         if (!clientPlayers.isEmpty())
         {
-            ListTag tag = new ListTag();
-            int tagcount = 0;
-            for (ShapeWithConfig s : shapes)
-            {
-                tag.add(ExpiringShape.toTag(s.config(), regs));  // 4000 shapes limit boxes
-                if (tagcount++ > 1000)
-                {
-                    tagcount = 0;
-                    Tag finalTag = tag;
-                    clientPlayers.forEach(p -> Vanilla.sendScarpetShapesDataToPlayer(p, finalTag));
-                    tag = new ListTag();
+            ListTag batch = new ListTag();
+            int batchSize = 0;
+            for (ShapeWithConfig shape : shapes) {
+                CompoundTag entry = ExpiringShape.toTag(shape.config(), regs);
+                int size = entry.sizeInBytes();
+                if (size > ScarpetShapesPayload.MAX_NBT_SIZE) {
+                    clientPlayers.forEach(shape.shape().alternative());
+                    continue;
                 }
+                if (batch.size() >= ScarpetShapesPayload.MAX_SHAPES
+                        || batchSize + size > ScarpetShapesPayload.MAX_NBT_SIZE) {
+                    sendBatch(clientPlayers, batch);
+                    batch = new ListTag();
+                    batchSize = 0;
+                }
+                batch.add(entry);
+                batchSize += size;
             }
-            Tag finalTag = tag;
-            if (!tag.isEmpty())
-            {
-                clientPlayers.forEach(p -> Vanilla.sendScarpetShapesDataToPlayer(p, finalTag));
+            if (!batch.isEmpty()) {
+                sendBatch(clientPlayers, batch);
             }
         }
         if (!alternativePlayers.isEmpty())
@@ -179,6 +186,10 @@ public class ShapeDispatcher
             shapes.forEach(s -> alternatives.add(s.shape().alternative()));
             alternativePlayers.forEach(p -> alternatives.forEach(a -> a.accept(p)));
         }
+    }
+
+    private static void sendBatch(List<ServerPlayer> players, ListTag batch) {
+        players.forEach(player -> Vanilla.sendScarpetShapesDataToPlayer(player, batch));
     }
 
     public static ParticleOptions getParticleData(String name, RegistryAccess regs)
@@ -431,12 +442,9 @@ public class ShapeDispatcher
             );
         }
 
-        protected ParticleOptions replacementParticle(RegistryAccess regs)
-        {
-            String particleName = fa == 0 ?
-                    String.format(Locale.ROOT, "dust %.1f %.1f %.1f 1.0", r, g, b) :
-                    String.format(Locale.ROOT, "dust %.1f %.1f %.1f 1.0", fr, fg, fb);
-            return getParticleData(particleName, regs);
+        protected ParticleOptions replacementParticle() {
+            var color = fa == 0 ? new Vector3f(r, g, b) : new Vector3f(fr, fg, fb);
+            return new DustParticleOptions(color, 1.0F);
         }
 
 
@@ -759,21 +767,14 @@ public class ShapeDispatcher
         public Consumer<ServerPlayer> alternative()
         {
             return p -> {
-                ParticleOptions particle;
-                Registry<Block> blocks = p.getServer().registryAccess().registryOrThrow(Registries.BLOCK);
-                if (this.isitem)
-                {
-                    if (Block.byItem(this.item.getItem()).defaultBlockState().isAir())
-                    {
-                        return;
-                    }
-                    particle = getParticleData("block_marker " + blocks.getKey(Block.byItem(this.item.getItem())), p.level().registryAccess());
+                if (!p.level().dimension().equals(shapeDimension)) {
+                    return;
                 }
-                else
-                {
-                    particle = getParticleData("block_marker " + blocks.getKey(this.blockState.getBlock()), p.level().registryAccess());
+                BlockState state = isitem ? Block.byItem(item.getItem()).defaultBlockState() : blockState;
+                if (state.isAir()) {
+                    return;
                 }
-
+                ParticleOptions particle = new BlockParticleOption(ParticleTypes.BLOCK_MARKER, state);
                 Vec3 v = relativiseRender(p.level(), this.pos, 0);
                 p.serverLevel().sendParticles(p, particle, true, v.x, v.y, v.z, 1, 0.0, 0.0, 0.0, 0.0);
             };
@@ -872,7 +873,7 @@ public class ShapeDispatcher
                 {
                     particleMesh(
                             Collections.singletonList(p),
-                            replacementParticle(p.level().registryAccess()),
+                            replacementParticle(),
                             density,
                             relativiseRender(p.level(), from, 0),
                             relativiseRender(p.level(), to, 0)
@@ -947,6 +948,7 @@ public class ShapeDispatcher
             return hash;
         }
 
+        private static final int MAX_FALLBACK_PARTICLES = 1000;
         ArrayList<Vec3> alterPoint = null;
         final Random random = new Random();
         boolean doublesided;
@@ -1039,12 +1041,13 @@ public class ShapeDispatcher
         {
             Vec3 bb = b.subtract(a);
             Vec3 cc = c.subtract(a);
-            for (int i = 0; i / 8 < bb.cross(cc).length(); i++)
+            double samples = 8 * Math.ceil(bb.cross(cc).length());
+            for (int i = 0; i < samples && alterPoint.size() < MAX_FALLBACK_PARTICLES; i++)
             {
                 double x = random.nextDouble();
                 double y = random.nextDouble();
                 alterPoint.add(a.add(bb.scale(x / 2)).add(cc.scale(y / 2)));
-                if (x + y < 1)
+                if (x + y < 1 && alterPoint.size() < MAX_FALLBACK_PARTICLES)
                 {
                     alterPoint.add(a.add(bb.scale((x + 1) / 2)).add(cc.scale(y / 2)));
                 }
@@ -1067,7 +1070,7 @@ public class ShapeDispatcher
                 }
                 if (fa > 0.0f)
                 {
-                    ParticleOptions locparticledata = getParticleData(String.format(Locale.ROOT, "dust %.1f %.1f %.1f %.1f", fr, fg, fb, fa), p.level().registryAccess());
+                    ParticleOptions locparticledata = new DustParticleOptions(new Vector3f(fr, fg, fb), fa);
                     for (Vec3 v : getAlterPoint(p))
                     {
                         p.serverLevel().sendParticles(p, locparticledata, true,
@@ -1209,7 +1212,7 @@ public class ShapeDispatcher
                 {
                     drawParticleLine(
                             Collections.singletonList(p),
-                            replacementParticle(p.level().registryAccess()),
+                            replacementParticle(),
                             relativiseRender(p.level(), from, 0),
                             relativiseRender(p.level(), to, 0),
                             density
@@ -1278,10 +1281,10 @@ public class ShapeDispatcher
         {
             return p ->
             {
-                int partno = Math.min(1000, 20 * subdivisions);
+                int partno = (int) Math.min(1000, 20L * subdivisions);
                 RandomSource rand = p.level().getRandom();
                 ServerLevel world = p.serverLevel();
-                ParticleOptions particle = replacementParticle(world.registryAccess());
+                ParticleOptions particle = replacementParticle();
 
                 Vec3 ccenter = relativiseRender(world, center, 0);
 
@@ -1375,10 +1378,10 @@ public class ShapeDispatcher
         {
             return p ->
             {
-                int partno = (int) Math.min(1000, Math.sqrt(20 * subdivisions * (1 + height)));
+                int partno = (int) Math.min(1000, Math.sqrt(20d * subdivisions * (1 + height)));
                 RandomSource rand = p.level().getRandom();
                 ServerLevel world = p.serverLevel();
-                ParticleOptions particle = replacementParticle(world.registryAccess());
+                ParticleOptions particle = replacementParticle();
 
                 Vec3 ccenter = relativiseRender(world, center, 0);
 

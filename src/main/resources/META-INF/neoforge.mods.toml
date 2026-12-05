@@ -12,7 +12,7 @@ description = '''
 Early alpha test release. Back up your world save before using this build.
 早期测试版。使用前请先备份存档。
 
-An unofficial NeoForge port of Fabric Carpet. It includes most of Carpet's core features and aims to cover nearly all of the original functionality. Some rules and tools are still being ported.
+An unofficial NeoForge port of Fabric Carpet. It includes the core diagnostics, fake players, Scarpet scripting and gameplay rules for Minecraft 1.21.1.
 Portions of the code were generated with AI assistance from DeepSeek and OpenAI Codex (GPT-6).
 '''
 

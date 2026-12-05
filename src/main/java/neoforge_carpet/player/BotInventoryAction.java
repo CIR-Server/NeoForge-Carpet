@@ -13,7 +13,9 @@ public enum BotInventoryAction {
     MOVE_FORWARD, MOVE_BACKWARD, MOVE_LEFT, MOVE_RIGHT, MOVE_STOP,
     YAW_EAST, YAW_SOUTH, YAW_WEST, YAW_NORTH, YAW_ANGLE,
     PITCH_UP, PITCH_DOWN, PITCH_FORWARD, PITCH_ANGLE,
-    SNEAK_ON, SNEAK_OFF, REFILL;
+    SNEAK_ON, SNEAK_OFF, REFILL,
+    JUMP_ONCE, JUMP_CONTINUOUS, JUMP_INTERVAL, JUMP_STOP,
+    STOP_ALL;
 
     public static final int MAX_INTERVAL = 32767;
     private static final BotInventoryAction[] WIRE_VALUES = values();
@@ -23,7 +25,7 @@ public enum BotInventoryAction {
     }
 
     boolean apply(CarpetPlayer bot, int ticks, float degrees) {
-        if (this == ATTACK_INTERVAL || this == USE_INTERVAL) {
+        if (this == ATTACK_INTERVAL || this == USE_INTERVAL || this == JUMP_INTERVAL) {
             if (ticks < 1 || ticks > MAX_INTERVAL) {
                 return false;
             }
@@ -61,6 +63,11 @@ public enum BotInventoryAction {
             case SNEAK_ON -> actions.setSneaking(true);
             case SNEAK_OFF -> actions.setSneaking(false);
             case REFILL -> bot.setRefillEnabled(!bot.refillEnabled());
+            case JUMP_ONCE -> actions.start(ActionType.JUMP, Action.once());
+            case JUMP_CONTINUOUS -> actions.start(ActionType.JUMP, Action.continuous());
+            case JUMP_INTERVAL -> actions.start(ActionType.JUMP, Action.interval(ticks));
+            case JUMP_STOP -> actions.start(ActionType.JUMP, null);
+            case STOP_ALL -> actions.stopAll();
         }
         return true;
     }

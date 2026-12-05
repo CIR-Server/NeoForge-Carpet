@@ -1,6 +1,8 @@
 package neoforge_carpet_test;
 
 import com.mojang.authlib.GameProfile;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -12,6 +14,7 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -21,7 +24,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ThunderstormLightningGameTests {
     @GameTest(template = "hopper_counter", batch = "more_lightning")
-    public static void lightningBoostRequiresAThunderstormAndAPlayerNearby(GameTestHelper test) {
+    public static void lightningBoostRequiresAThunderstormAndAPlayerNearby(GameTestHelper test) throws IOException {
         var rule = CarpetSettings.moreLightning;
         boolean previous = rule.value();
         var level = test.getLevel();
@@ -41,10 +44,22 @@ public final class ThunderstormLightningGameTests {
             }
         };
         long seed = seedForBoostOnly();
+        var server = level.getServer();
+        String app = "carpet_lightning_test";
+        var script = server.getWorldPath(LevelResource.ROOT).resolve("scripts").resolve(app + ".sc");
+        var output = new PortGameTests.RecordingSource();
+        var source = server.createCommandSourceStack().withLevel(level).withSource(output);
 
         level.players().add(player);
         NeoForge.EVENT_BUS.addListener(recorder);
         try {
+            Files.createDirectories(script.getParent());
+            Files.writeString(script, """
+                    __config() -> {'scope' -> 'global'};
+                    global_strikes = 0;
+                    __on_lightning(block, trap) -> (global_strikes += 1);
+                    """);
+            server.getCommands().performPrefixedCommand(source, "script load " + app);
             level.setRainLevel(1.0F);
             level.setThunderLevel(1.0F);
             rule.apply(false);
@@ -65,12 +80,15 @@ public final class ThunderstormLightningGameTests {
             level.random.setSeed(seed);
             level.tickChunk(near, 0);
             test.assertTrue(attempts.get() == 1, "The rule triggered lightning in ordinary rain");
+            PortGameTests.assertScarpetEvent(test, source, output, app, "global_strikes == 1");
         } finally {
             NeoForge.EVENT_BUS.unregister(recorder);
             level.players().remove(player);
             level.setRainLevel(rain);
             level.setThunderLevel(thunder);
             rule.apply(previous);
+            server.getCommands().performPrefixedCommand(source, "script unload " + app);
+            Files.deleteIfExists(script);
         }
         test.succeed();
     }

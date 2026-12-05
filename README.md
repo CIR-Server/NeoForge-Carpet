@@ -5,9 +5,9 @@
 [![MIT License](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
 > [!WARNING]
-> **NeoForge Carpet is in alpha testing. Back up your world before installing or upgrading, and test on a copy of the save.**
+> **NeoForge Carpet is in beta testing. Back up your world before installing or upgrading, and test on a copy of the save.**
 >
-> **NeoForge Carpet 仍处于 Alpha 测试阶段。安装或升级前请先备份存档，并在副本上测试。**
+> **NeoForge Carpet 仍处于 Beta 测试阶段。安装或升级前请先备份存档，并在副本上测试。**
 
 >**Cannot be installed with Rolling Gate, Carpet Neoforged, Bedsheet.**
 >
@@ -17,7 +17,7 @@ NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github
 
 NeoForge Carpet 是 Fabric Carpet 的非官方 NeoForge 移植版，为 Minecraft 1.21.1 提供大部分核心工具，包括诊断、漏斗计数、假人和 Scarpet。
 
-[Installation / 安装](#installation--安装) · [Highlights / 新增与增强](#highlights--新增与增强) · [Commands / 指令](#commands--指令) · [Rules / 规则](#rules--规则) · [Work in progress / 正在实现](#work-in-progress--正在实现) · [Changelog / 更新日志](CHANGELOG.md)
+[Installation / 安装](#installation--安装) · [Highlights / 新增与增强](#highlights--新增与增强) · [Commands / 指令](#commands--指令) · [Rules / 规则](#rules--规则) · [Scarpet events and shapes / Scarpet 事件与形状](#scarpet-events-and-shapes--scarpet-事件与形状) · [Changelog / 更新日志](CHANGELOG.md)
 
 ## Installation / 安装
 
@@ -63,9 +63,9 @@ Back up your world and replace the previous NeoForge Carpet JAR in `mods/`. Rest
 
 **刷线机修复回退，默认开启。** `tripwireDupeReintroduced` 恢复旧版剪刀剪线特性，支持常见的双钩双线式水流刷线机。含水活板门供水时可持续产线，关水可停机，再开水可重启。设为 `false` 可恢复 NeoForge 的行为。
 
-**Expanded piston and stacking rules.** `movableAmethyst` covers vanilla budding amethyst and matching modded budding blocks without a block entity. The three compression rules can raise ordinary slot limits to 64 for eggs, ender pearls and empty buckets. Filled buckets and AE2 digital storage keep their original limits.
+**Expanded piston and stacking rules.** `movableAmethyst` covers vanilla budding amethyst and non-block-entity members of the shared `#c:budding_blocks` block tag. The three compression rules can raise ordinary slot limits to 64 for eggs, ender pearls and empty buckets. Filled buckets and AE2 digital storage keep their original limits.
 
-**扩展母岩推动与物品堆叠。** `movableAmethyst` 覆盖原版紫水晶母岩，以及名称匹配且没有方块实体的模组母岩。三个压缩规则可把普通容器槽中的鸡蛋、末影珍珠及空桶上限提高到 64。装满的桶和 AE2 数字存储沿用原上限。
+**扩展母岩推动与物品堆叠。** `movableAmethyst` 覆盖原版紫水晶母岩，以及 `#c:budding_blocks` 方块标签中没有方块实体的成员。三个压缩规则可把普通容器槽中的鸡蛋、末影珍珠及空桶上限提高到 64。装满的桶和 AE2 数字存储沿用原上限。
 
 **Empty shulker boxes in physical inventories.** Set `/carpet stackableShulkerBoxes true` for 64 boxes per slot or supply a limit from 2 to 64. The rule defaults to `false`. Filled boxes, boxes with pending loot, and AE2 network storage keep their limits. Dropping or transferring a stack preserves its item count, and separate shulker box drops stay separate on the ground.
 
@@ -294,7 +294,8 @@ The values below come from this build's rule registry. The default is shown in p
 | `movableBlockEntities` | 活塞移动方块实体 | `true` / `false` (`false`) | Moves eligible vanilla and supported modded block entities with their saved data in regular world chunks. Includes Create item vaults and chest or barrel variants built on their vanilla classes. <br> 在普通区块内移动符合条件的原版及已适配的模组方块实体并保留存档数据，包括 Create 物品保险库和复用原版实现的箱桶变种。 |
 | `movableShulkerBox` | 活塞移动潜影盒 | `true` / `false` (`false`) | Independently allows pistons to push and sticky pistons to pull shulker boxes with their contents. <br> 独立启用潜影盒移动，活塞推动和黏性活塞拉回时会一起保留内容物。 |
 | `fastRedstoneDust` | 快速红石粉 | `true` / `false` (`false`) | Uses Carpet’s breadth-first dust updates outside Sable structures. The update order can affect circuits that depend on exact vanilla timing. <br> 在 Sable 物理结构外使用 Carpet 的广度优先红石粉更新。依赖原版更新顺序的电路可能表现不同。 |
-| `movableAmethyst` | 活塞推动水晶母岩 | `true` / `false` (`false`) | Lets pistons move budding amethyst and matching modded budding blocks. <br> 允许活塞推动紫水晶母岩及符合命名条件的模组水晶母岩。 |
+| `lagFreeSpawning` | 自然刷怪优化 | `true` / `false` (`false`) | Skips redundant block collision scans in clear spawn spaces. Complex shapes use the native check, and NeoForge spawn events and entity collisions still apply. <br> 跳过已确认无碰撞的刷怪空间扫描。复杂方块形状走原版检查，仍会执行 NeoForge 刷怪事件和实体碰撞判断。 |
+| `movableAmethyst` | 活塞推动水晶母岩 | `true` / `false` (`false`) | Lets pistons move eligible blocks in `#neoforge_carpet:budding_blocks`, which includes vanilla budding amethyst and the common `#c:budding_blocks` tag. <br> 允许活塞推动 `#neoforge_carpet:budding_blocks` 中符合条件的方块，该标签包含原版紫水晶母岩及共享标签 `#c:budding_blocks` 的成员。 |
 | `carpets` | 彩色地毯快捷功能 | `true` / `false` (`false`) | Allows non-operators to use colored carpet shortcuts. <br> 允许非管理员使用彩色地毯快捷功能。 |
 | `persistentParrots` | 鹦鹉停留肩上 | `true` / `false` (`false`) | Keeps shoulder parrots in place until the player takes damage. <br> 让肩上的鹦鹉留到玩家受伤时才飞走。 |
 | `silverFishDropGravel` | 破壳蠹虫掉落沙砾 | `true` / `false` (`false`) | Makes silverfish drop gravel when they emerge from infested blocks. <br> 蠹虫从被虫蚀方块钻出时掉落沙砾。 |
@@ -338,7 +339,7 @@ With the respective rule enabled, creative inventory transfers preserve compress
 
 | Feature / 功能名 | 中文译名 | Values / 可用数值 | Description / 功能介绍 |
 | --- | --- | --- | --- |
-| `explosionNoBlockDamage` | 爆炸保护方块 | `true` / `false` (`false`) | Suppresses terrain damage from supported explosions, including AE2 Tiny TNT. The separate AE2LT integration keeps Overload TNT lightning. <br> 防止支持的爆炸破坏地形，包括 AE2 迷你 TNT。AE2LT 独立联动让过载 TNT 保留闪电。 |
+| `explosionNoBlockDamage` | 爆炸保护方块 | `true` / `false` (`false`) | Suppresses terrain damage from NeoForge detonation events, including TNT, creepers, ghast fireballs and AE2 Tiny TNT. The AE2LT integration protects terrain and keeps Overload TNT lightning. <br> 阻止 NeoForge 爆炸事件破坏地形，包括 TNT、苦力怕、恶魂火球和 AE2 迷你 TNT。AE2LT 联动保护地形并保留过载 TNT 的闪电。 |
 | `optimizedTNT` | TNT 爆炸优化 | `true` / `false` (`false`) | Reuses block and fluid reads within each delayed TNT explosion that uses Minecraft's ray tracing. Preserves NeoForge explosion events. <br> 复用单次延时 TNT 爆炸射线的方块与流体读取，保留 NeoForge 爆炸事件。 |
 | `tntRandomRange` | 固定 TNT 爆炸射线强度 | `-1` or a nonnegative decimal / 或非负小数 (`-1`) | With `optimizedTNT` enabled, sets the sample used for each ray. `-1` keeps vanilla randomness, and `0` to `1` span the vanilla range. AE2LT Overload TNT is excluded from both rules. <br> 开启 `optimizedTNT` 后固定每条射线的随机采样值。`-1` 保留原版随机，`0` 至 `1` 对应原版采样区间。两项规则均跳过 AE2LT 过载 TNT。 |
 | `tntPrimerMomentumRemoved` | 移除 TNT 初始水平动量 | `true` / `false` (`false`) | Removes random horizontal momentum from newly primed TNT. <br> 移除刚点燃的 TNT 的随机水平动量。 |
@@ -357,22 +358,26 @@ With the respective rule enabled, creative inventory transfers preserve compress
 | `creativeNoClip` | 创造飞行穿墙 | `true` / `false` (`false`) | Lets creative players fly through blocks with NeoForge Carpet installed on both ends. <br> 双端安装本模组时，创造模式玩家可以在飞行中穿过方块。 |
 | `creativeOpenContainerForcibly` | 创造玩家强行打开容器 | `true` / `false` (`false`) | Lets creative players open obstructed chests, trapped chests, ender chests and shulker boxes. Server-side. <br> 仅服务端安装即可让创造玩家打开受遮挡的箱子、陷阱箱、末影箱和潜影盒。 |
 
-## Work in progress / 正在实现
+TNT logging and ray rules recognize the `#neoforge_carpet:primed_tnt` entity type tag and the primed block state in `#neoforge_carpet:tnt_blocks`. The block tag includes the shared `#c:tnts` and `#c:tnt` tags when present.
 
-This table tracks ongoing porting and compatibility work. Permission settings for future commands can already appear in the rule menu.
+TNT 日志和射线规则识别 `#neoforge_carpet:primed_tnt` 实体类型标签，以及已点燃 TNT 的 `#neoforge_carpet:tnt_blocks` 方块标签。存在时会合并共享标签 `#c:tnts` 和 `#c:tnt`。
 
-这里列出仍在移植或验证的功能。部分待移植指令的权限设置已经能在规则菜单中看到。
+Scarpet apps can subscribe to `__on_explosion`, `__on_explosion_outcome`, and `__on_lightning`. Explosion outcomes use the native explosion path and reflect terrain protection. The lightning callback reports natural thunderstorm strikes.
+
+Scarpet 应用可订阅 `__on_explosion`、`__on_explosion_outcome` 和 `__on_lightning`。爆炸结果对应原版爆炸流程，并反映地形保护的结果。闪电回调对应雷暴中的自然落雷。
+
+## Scarpet events and shapes / Scarpet 事件与形状
 
 | Feature / 功能名 | 中文译名 | Values / 可用数值 | Description / 功能介绍 |
 | --- | --- | --- | --- |
-| Scarpet events | Scarpet 世界与实体事件 | — | Chunk generation, loading and unloading, explosions and their outcomes, lightning, player damage, vehicle input and entity collisions. <br> 区块生成、加载与卸载，爆炸及其结果、闪电、玩家伤害、载具控制及实体碰撞事件。 |
-| Scarpet client shapes | Scarpet 客户端形状渲染 | — | Client shape packets and rendering. Some `draw_shape` shapes have a particle fallback. <br> 客户端形状数据包与渲染。部分 `draw_shape` 形状可降级为粒子显示。 |
-| `lagFreeSpawning` | 刷怪优化 | — | Reduces unnecessary work in natural spawning. <br> 优化自然刷怪流程。 |
-| `superSecretSetting` | 实验性调试选项 | — | Upstream experimental rule for Carpet networking and command behavior. <br> 上游用于调试 Carpet 网络与指令行为的实验规则。 |
+| `__on_chunk_generated`, `__on_chunk_loaded`, `__on_chunk_unloaded` | 区块生命周期 | `(x, z)` | Receives the world block coordinates of the chunk origin. Load callbacks run after the chunk has completed loading. <br> 参数为区块原点的世界方块坐标。加载回调在区块加载完成后运行。 |
+| `__on_player_takes_damage`, `__on_player_deals_damage`, `entity_event` | 玩家与实体伤害事件 | `on_damaged`, `on_death` | Player damage callbacks receive the damage before armor and may return `'cancel'`. Attach entity callbacks with `entity_event`. <br> 玩家伤害事件收到护甲减伤前的数值，可返回 `'cancel'`。可用 `entity_event` 监听单个实体的受伤和死亡。 |
+| `__on_player_rides`, `__on_player_collides_with_entity` | 载具输入与实体接触 | — | Reports riding controls and the vanilla player touch event. <br> 监听载具控制输入和原版玩家接触实体事件。 |
+| `draw_shape` | Scarpet 客户端形状 | `line`, `box`, `sphere`, `cylinder`, `polygon`, `label`, `block`, `item` | A client with NeoForge Carpet renders temporary shapes in the world. Clients without shape support see vanilla particles for supported shapes. <br> 安装 NeoForge Carpet 的客户端在世界中渲染临时形状。未安装的客户端用原版粒子显示适用的形状。 |
 
-Use Minecraft 1.21.1's built-in `/tick` for tick control. The client visuals, sorting mods and larger modpack combinations still need in-game validation.
+Port coverage and deliberate exclusions are recorded in [the port status](docs/REMAINING.md).
 
-游戏刻控制沿用 Minecraft 1.21.1 的原版 `/tick`。客户端视觉效果、背包整理联动和更多大型整合包组合仍需实机验证。
+移植覆盖范围与已确定舍弃的功能见[移植状态](docs/REMAINING.md)。
 
 ## Build and validation / 构建与验证
 

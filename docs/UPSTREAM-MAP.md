@@ -27,7 +27,7 @@ Paths below are relative to upstream `src/main/java/carpet/`.
 | persistentParrots | `mixins/Player_parrotMixin.java` |
 | tntPrimerMomentumRemoved / hardcodeTNTangle | `mixins/PrimedTntMixin.java` |
 | tntDoNotUpdate | `mixins/TntBlock_noUpdateMixin.java` |
-| movableAmethyst | `mixins/BlockBehaviourBlockStateBase_mixin.java`, `mixins/BuddingAmethystBlock_movableAmethystMixin.java` |
+| movableAmethyst | `mixins/BlockBehaviourBlockStateBase_mixin.java`, `mixins/BuddingAmethystBlock_movableAmethystMixin.java`. The port uses the common NeoForge budding block tag. |
 | silverFishDropGravel | `mixins/InfestedBlock_gravelMixin.java` |
 | missingTools | `mixins/PickaxeItem_missingToolsMixin.java` |
 | moreBlueSkulls | `mixins/WitherBoss_moreBlueMixin.java` |
@@ -92,6 +92,7 @@ Paths below are relative to upstream `src/main/java/carpet/`.
 | packets logger | `logging/logHelpers/PacketCounter.java`, `mixins/Connection_packetCounterMixin.java` |
 | tnt logger | `logging/logHelpers/TNTLogHelper.java`, primer mixins |
 | fallingBlocks / projectiles | `logging/logHelpers/TrajectoryLogHelper.java`, `mixins/FallingBlockEntityMixin.java`, `AbstractArrowMixin.java`, `ThrowableProjectileMixin.java` |
+| Scarpet explosion and lightning events | `mixins/Explosion_scarpetEventMixin.java` and `mixins/ServerLevel_scarpetMixin.java`. Explosion start uses NeoForge's `ExplosionEvent.Start`. |
 | Scarpet player events | `script/CarpetEventServer.java`, `mixins/ServerGamePacketListenerImpl_scarpetEventsMixin.java`, `ServerPlayer_scarpetEventMixin.java`, `ServerPlayerGameMode_scarpetEventsMixin.java`, `BlockItem_scarpetEventMixin.java`, `MerchantResultSlot_scarpetEventMixin.java`, `Inventory_scarpetEventMixin.java`, `PlayerList_scarpetEventsMixin.java` |
 
 ## Follow-up additions
@@ -120,9 +121,13 @@ Paths below are relative to upstream `src/main/java/carpet/`.
 | fillUpdates | `FillCommand_`, `CloneCommands_`, `SetBlockCommand_`, `BlockInput_`, `Level_`, `LevelChunk_`, `StructureBlockEntity_`, `StructureTemplate_fillUpdatesMixin` (no `/draw`) |
 | quasiConnectivity | `helpers.QuasiConnectivity` + `DispenserBlock_qcMixin` + `PistonBaseBlock_qcMixin` |
 
-## Deliberately not ported (Codex owns the hard items)
+## Final port backlog
 
-`/profile`, `/perimeterinfo`, `/draw`, `/track`, spawn tracking/controls, `explosions` and
-`pathfinding` loggers, client shape packets, deeper Scarpet world/entity events,
-`explosionNoBlockDamage` (merged from Codex's completed work), `stackableShulkerBoxes`,
-`compressedEggs`, `compressedPearl`, and `compressedBucket`.
+| Area | Upstream implementation |
+| --- | --- |
+| `lagFreeSpawning` | `mixins/NaturalSpawnerMixin.java`. This port uses a conservative fast path for the spawn block collision scan and keeps native spawning and entity creation. |
+| Scarpet chunk lifecycle | `mixins/ChunkMap_scarpetChunkCreationMixin.java` and `mixins/ServerLevel_scarpetMixin.java`. The port uses NeoForge chunk events and defers load callbacks until the chunk is ready. |
+| Scarpet damage, death, riding and contact | `mixins/LivingEntity_scarpetEventsMixin.java`, `mixins/Player_scarpetEventsMixin.java`, and `mixins/ServerGamePacketListenerImpl_scarpetEventsMixin.java`. |
+| Scarpet shapes | `script/utils/ShapesRenderer.java` and `script/utils/ShapeDispatcher.java`. This port sends the shape NBT over an optional NeoForge play payload and renders during the NeoForge world render stage. |
+
+See [the port status](REMAINING.md) for the remaining scope decisions.

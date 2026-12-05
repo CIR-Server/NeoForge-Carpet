@@ -9,6 +9,7 @@ import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.MetricsHud;
 import neoforge_carpet.metrics.VillagerTracking;
 import neoforge_carpet.mixin.ConnectionChannelAccessor;
+import neoforge_carpet.rules.commands.NaturalSpawnCollision;
 import neoforge_carpet.rules.commands.SpawnControls;
 import neoforge_carpet.rules.commands.SpawnTracking;
 import neoforge_carpet.settings.CarpetSettings;
@@ -320,6 +321,35 @@ public final class ServerDiagnosticsGameTests {
         test.succeed();
     }
 
+    @GameTest(template = "hopper_counter", batch = "spawn_collision")
+    public static void skipsOnlyProvenClearSpawnSpace(GameTestHelper test) {
+        var level = test.getLevel();
+        var chunk = new ChunkPos(test.absolutePos(BlockPos.ZERO));
+        BlockPos at = new BlockPos(chunk.getMinBlockX() + 8, 244, chunk.getMinBlockZ() + 8);
+        var box = EntityType.COW.getSpawnAABB(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        var originalGround = level.getBlockState(at.below());
+        var originalBody = level.getBlockState(at);
+        try {
+            level.setBlockAndUpdate(at.below(), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+            test.assertTrue(NaturalSpawnCollision.canSkipBlockScan(level, box) && level.noCollision(box),
+                    "The fast path should accept a clear box touching a full floor block");
+            level.setBlockAndUpdate(at, Blocks.STONE.defaultBlockState());
+            test.assertTrue(!NaturalSpawnCollision.canSkipBlockScan(level, box) && !level.noCollision(box),
+                    "The fast path would bypass a solid block");
+            level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(at.below(), Blocks.OAK_FENCE.defaultBlockState());
+            test.assertTrue(!NaturalSpawnCollision.canSkipBlockScan(level, box) && !level.noCollision(box),
+                    "The fast path would bypass a fence extending above the floor");
+            test.assertTrue(!NaturalSpawnCollision.canSkipBlockScan(level, box.move(7.5, 0, 0)),
+                    "The fast path accepted a box spanning multiple chunk sections");
+        } finally {
+            level.setBlockAndUpdate(at.below(), originalGround);
+            level.setBlockAndUpdate(at, originalBody);
+        }
+        test.succeed();
+    }
+
     @GameTest(template = "hopper_counter", batch = "mock_natural_spawns")
     public static void recordsMockedAndRealNaturalSpawns(GameTestHelper test) throws CommandSyntaxException {
         var level = test.getLevel();
@@ -348,6 +378,7 @@ public final class ServerDiagnosticsGameTests {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, cows);
         var output = new CommandOutput();
         var source = server.createCommandSourceStack().withSource(output);
+        boolean previous = CarpetSettings.lagFreeSpawning.value();
         try {
             String area = from.getX() + " " + from.getY() + " " + from.getZ() + " "
                     + to.getX() + " " + to.getY() + " " + to.getZ();
@@ -362,6 +393,9 @@ public final class ServerDiagnosticsGameTests {
                     "The natural spawn path did not record simulated cows without inserting them");
 
             run(source, "spawn mocking false");
+            test.assertTrue(run(source, "carpet lagFreeSpawning true") > 0
+                            && CarpetSettings.lagFreeSpawning.value(),
+                    "The natural spawn optimization rule could not be enabled");
             for (int attempt = 0; attempt < 4; attempt++) {
                 NaturalSpawner.spawnCategoryForPosition(MobCategory.CREATURE, level, center);
             }
@@ -371,6 +405,7 @@ public final class ServerDiagnosticsGameTests {
             run(source, "spawn tracking creature");
             test.assertTrue(output.has("Recent ") && output.lines.size() > 1, "No recent spawn positions were reported");
         } finally {
+            CarpetSettings.lagFreeSpawning.applyForSession(previous);
             NeoForge.EVENT_BUS.unregister(cows);
             SpawnTracking.clear();
             SpawnControls.clear();

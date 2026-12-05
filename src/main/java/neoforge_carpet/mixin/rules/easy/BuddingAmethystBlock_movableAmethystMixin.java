@@ -1,8 +1,5 @@
 // Ported from Carpet: NeoForged 1.0.8 (MIT); behaviour matches Fabric Carpet 1.4.147.
-// Only vanilla budding amethyst is handled here. Modded budding blocks (AE2, ExtendedAE, AE2LT,
-// applied generators, NeoEcoAE, extendedae_plus) ship their own loot tables and therefore need
-// only the piston reaction change in BlockBehaviourBlockStateBase_mixin; they have no block entity
-// (checked against the pack jars), so no movable-BE joint work is required for them.
+// Modded budding blocks retain their own loot tables under the shared piston rule.
 package neoforge_carpet.mixin.rules.easy;
 
 import neoforge_carpet.settings.CarpetSettings;

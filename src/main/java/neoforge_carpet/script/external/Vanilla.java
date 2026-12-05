@@ -1,6 +1,7 @@
 package neoforge_carpet.script.external;
 
 import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.network.ScarpetShapesPayload;
 import neoforge_carpet.player.CarpetPlayer;
 import neoforge_carpet.script.ScarpetRuntime;
 import neoforge_carpet.script.access.ScarpetServerAccess;
@@ -36,7 +37,8 @@ import net.minecraft.commands.arguments.blocks.BlockInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.ListTag;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkMap;
@@ -172,9 +174,10 @@ public class Vanilla
         return SKIP_GENERATION_CHECKS;
     }
 
-    public static void sendScarpetShapesDataToPlayer(ServerPlayer player, Tag data)
-    { // dont forget to add the packet to vanilla packed handler and call ShapesRenderer.addShape to handle on client
-        throw new UnsupportedOperationException("The client does not support the Scarpet shape payload");
+    public static void sendScarpetShapesDataToPlayer(ServerPlayer player, ListTag data) {
+        if (Carpet.isValidCarpetPlayer(player)) {
+            PacketDistributor.sendToPlayer(player, new ScarpetShapesPayload(data));
+        }
     }
 
     public static int MinecraftServer_getRunPermissionLevel(MinecraftServer server)

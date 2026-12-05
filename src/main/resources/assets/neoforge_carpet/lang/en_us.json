@@ -75,5 +75,13 @@
   "neoforge_carpet.player.ui.action.done.refill_on": "Refill enabled",
   "neoforge_carpet.player.ui.action.done.refill_off": "Refill disabled",
   "neoforge_carpet.player.ui.curios": "Curios",
-  "neoforge_carpet.player.ui.finish_transfer": "Place the held item in a slot before switching pages."
+  "neoforge_carpet.player.ui.finish_transfer": "Place the held item in a slot before switching pages.",
+  "neoforge_carpet.player.ui.action.jump": "Jump",
+  "neoforge_carpet.player.ui.action.terminate_all": "Stop all actions",
+  "neoforge_carpet.player.ui.action.terminate": "Stop all",
+  "neoforge_carpet.player.ui.action.done.jump_once": "Jumped once",
+  "neoforge_carpet.player.ui.action.done.jump_continuous": "Continuous jumping started",
+  "neoforge_carpet.player.ui.action.done.jump_interval": "Repeating jump started",
+  "neoforge_carpet.player.ui.action.done.jump_stop": "Jump stopped",
+  "neoforge_carpet.player.ui.action.done.stop_all": "All actions stopped"
 }

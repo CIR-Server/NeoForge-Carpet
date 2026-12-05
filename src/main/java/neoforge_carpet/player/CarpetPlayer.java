@@ -3,6 +3,7 @@ package neoforge_carpet.player;
 import com.mojang.authlib.GameProfile;
 import com.mojang.datafixers.util.Pair;
 import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.mixin.compat.CreateContraptionMotionAccess;
 import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.DisconnectionDetails;
@@ -45,6 +46,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 
+import java.lang.ref.WeakReference;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -61,6 +63,37 @@ public final class CarpetPlayer extends ServerPlayer {
     private Boolean refillOverride;
     private FishingCycle autoFishing;
     private boolean shadow;
+    private WeakReference<Entity> createDeck;
+
+    public void rememberCreateDeck(Entity carriage) {
+        if (createDeck == null || createDeck.get() != carriage) {
+            createDeck = new WeakReference<>(carriage);
+        }
+    }
+
+    public Entity createDeck() {
+        if (createDeck == null) {
+            return null;
+        }
+        Entity carriage = createDeck.get();
+        if (carriage instanceof CreateContraptionMotionAccess motion && carriage.isAlive()
+                && carriage.level() == level() && !isPassenger()
+                && carriage.getBoundingBox().inflate(1).intersects(getBoundingBox())) {
+            var contact = motion.neoforgeCarpet$deckContacts().get(this);
+            if (contact != null && contact.intValue() <= 1 && motion.neoforgeCarpet$canCollideWith(this)) {
+                return carriage;
+            }
+        }
+        forgetCreateDeck();
+        return null;
+    }
+
+    public void forgetCreateDeck() {
+        if (createDeck != null) {
+            createDeck = null;
+            CreatePlayerMotion.stopDeck(this);
+        }
+    }
 
     private CarpetPlayer(ServerLevel level, GameProfile profile, ClientInformation client) {
         super(level.getServer(), level, profile, client);
@@ -323,6 +356,13 @@ public final class CarpetPlayer extends ServerPlayer {
             SablePlayerTracking.resume(this, tracking);
         }
         doTick();
+        if (createDeck != null) {
+            if (isPassenger() || getDeltaMovement().y > 0.05) {
+                forgetCreateDeck();
+            } else {
+                createDeck();
+            }
+        }
         advanceFishing();
         SablePlayerTracking.update(this);
     }

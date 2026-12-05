@@ -3,6 +3,7 @@ package neoforge_carpet.script.external;
 import neoforge_carpet.NeoForgeCarpet;
 import neoforge_carpet.command.CarpetCommands;
 import neoforge_carpet.metrics.MetricsHud;
+import neoforge_carpet.network.ScarpetShapesPayload;
 import neoforge_carpet.player.CarpetPlayer;
 import neoforge_carpet.script.CarpetEventServer.Event;
 import neoforge_carpet.script.CarpetScriptHost;
@@ -72,7 +73,7 @@ public final class Carpet {
     }
 
     public static boolean isValidCarpetPlayer(ServerPlayer player) {
-        return false; // ShapeDispatcher uses vanilla particles when the Scarpet client protocol is absent.
+        return player.connection != null && player.connection.hasChannel(ScarpetShapesPayload.TYPE);
     }
 
     public static String getPlayerStatus(ServerPlayer player) {

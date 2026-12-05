@@ -9,6 +9,8 @@ import neoforge_carpet.metrics.PerimeterScans;
 import neoforge_carpet.metrics.ServerProfiles;
 import neoforge_carpet.metrics.VillagerTracking;
 import neoforge_carpet.metrics.lifetime.LifetimeTracker;
+import neoforge_carpet.network.CreateDeckMotionPayload;
+import neoforge_carpet.network.ScarpetShapesPayload;
 import neoforge_carpet.player.BotInventoryUi;
 import neoforge_carpet.player.BotRoster;
 import neoforge_carpet.rules.logging.ExplosionLogHelper;
@@ -55,6 +57,8 @@ public final class NeoForgeCarpet {
         container.registerConfig(ModConfig.Type.SERVER, CONFIG);
         CarpetLanguage.register(modBus);
         modBus.addListener(BotInventoryUi::register);
+        modBus.addListener(ScarpetShapesPayload::register);
+        modBus.addListener(CreateDeckMotionPayload::register);
         ScarpetRuntime.register(modBus);
         RuleHooks.init(modBus);
         neoforge_carpet.network.ClientRuleSync.register(modBus);
@@ -66,7 +70,7 @@ public final class NeoForgeCarpet {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, LifetimeTracker::mobFinalizing);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, LifetimeTracker::entityJoined);
         NeoForge.EVENT_BUS.addListener(LifetimeTracker::entityLeft);
-        // Codex's explosion seam: clear only the affected blocks, keep damage and knockback.
+        // Every native detonation can protect terrain while retaining damage and knockback.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ExplosionEvent.Detonate event) -> {
             if (!event.getLevel().isClientSide() && explosionNoBlockDamage()) {
                 event.getAffectedBlocks().clear();

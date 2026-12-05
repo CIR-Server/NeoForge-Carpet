@@ -164,6 +164,19 @@ public final class TntRulesGameTests {
                     "Optimized TNT changed the NeoForge event or terrain destruction path");
 
             assertRayRulesSkipped(test, EntityType.CREEPER.create(level), center);
+            assertRayRulesSkipped(test, EntityType.FIREBALL.create(level), center);
+            test.assertTrue(TntExplosionSources.supportsRayRules(EntityType.MARKER.create(level)),
+                    "A test entity added by the common primed TNT tag was missed");
+            var cart = EntityType.TNT_MINECART.create(level);
+            test.assertTrue(EntityType.TNT_MINECART.is(TntExplosionSources.PRIMED_TNT)
+                            && !TntExplosionSources.isDelayedTnt(cart),
+                    "The TNT entity tag classified an unprimed minecart as active TNT");
+            cart.primeFuse();
+            test.assertTrue(TntExplosionSources.supportsRayRules(cart),
+                    "A primed TNT minecart could not use the tagged TNT rules");
+            BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse("ae2:tiny_tnt_primed")).ifPresent(type ->
+                    test.assertTrue(type.is(TntExplosionSources.PRIMED_TNT),
+                            "AE2 Tiny TNT's primed entity was not included in the TNT tag"));
             if (overload.isPresent()) {
                 Entity overloadTnt = overload.orElseThrow().create(level);
                 test.assertTrue(TntExplosionSources.isDelayedTnt(overloadTnt), "Could not create AE2LT Overload TNT");

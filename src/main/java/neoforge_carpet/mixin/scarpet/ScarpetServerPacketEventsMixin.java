@@ -4,6 +4,7 @@ import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundChatCommandSignedPacket;
 import net.minecraft.network.protocol.game.ServerboundPlaceRecipePacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -17,6 +18,7 @@ import static neoforge_carpet.script.CarpetEventServer.Event.PLAYER_CHOOSES_RECI
 import static neoforge_carpet.script.CarpetEventServer.Event.PLAYER_COMMAND;
 import static neoforge_carpet.script.CarpetEventServer.Event.PLAYER_DEPLOYS_ELYTRA;
 import static neoforge_carpet.script.CarpetEventServer.Event.PLAYER_ESCAPES_SLEEP;
+import static neoforge_carpet.script.CarpetEventServer.Event.PLAYER_RIDES;
 import static neoforge_carpet.script.CarpetEventServer.Event.PLAYER_SWITCHES_SLOT;
 import static neoforge_carpet.script.CarpetEventServer.Event.PLAYER_WAKES_UP;
 
@@ -29,6 +31,15 @@ import static neoforge_carpet.script.CarpetEventServer.Event.PLAYER_WAKES_UP;
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class ScarpetServerPacketEventsMixin {
     @Shadow public ServerPlayer player;
+
+    @Inject(method = "handlePlayerInput", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerPlayer;setPlayerInput(FFZZ)V"))
+    private void neoforgeCarpet$mountControls(ServerboundPlayerInputPacket packet, CallbackInfo ci) {
+        if (PLAYER_RIDES.isNeeded()
+                && (packet.getXxa() != 0 || packet.getZza() != 0 || packet.isJumping() || packet.isShiftKeyDown())) {
+            PLAYER_RIDES.onMountControls(player, packet.getXxa(), packet.getZza(), packet.isJumping(), packet.isShiftKeyDown());
+        }
+    }
 
     @Inject(method = "handlePlayerCommand", at = @At(
             value = "INVOKE",

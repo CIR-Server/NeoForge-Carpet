@@ -10,6 +10,7 @@ import neoforge_carpet.rules.r1.R1InteractionRules;
 import neoforge_carpet.settings.CarpetSettings;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.mixin.ConnectionChannelAccessor;
+import neoforge_carpet.network.CreateDeckMotionPayload;
 import neoforge_carpet.client.BotEquipmentMenuView;
 import neoforge_carpet.player.BotInventoryMenu;
 import neoforge_carpet.player.BotInventoryAction;
@@ -104,7 +105,6 @@ import net.neoforged.neoforge.network.registration.ChannelAttributes;
 import net.neoforged.neoforge.network.registration.NetworkChannel;
 import net.neoforged.neoforge.network.registration.NetworkPayloadSetup;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import org.apache.commons.lang3.mutable.MutableInt;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -883,6 +883,12 @@ public final class PlayerGameTests {
                         && !action(menu, viewer, BotInventoryAction.ATTACK_INTERVAL, 32768, 0)
                         && action(menu, viewer, BotInventoryAction.USE_INTERVAL, 1, 0)
                         && action(menu, viewer, BotInventoryAction.ATTACK_INTERVAL, 32767, 0)
+                        && !action(menu, viewer, BotInventoryAction.JUMP_INTERVAL, 0, 0)
+                        && !action(menu, viewer, BotInventoryAction.JUMP_INTERVAL, 32768, 0)
+                        && action(menu, viewer, BotInventoryAction.JUMP_INTERVAL, 32767, 0)
+                        && action(menu, viewer, BotInventoryAction.JUMP_STOP, 0, 0)
+                        && action(menu, viewer, BotInventoryAction.JUMP_ONCE, 0, 0)
+                        && action(menu, viewer, BotInventoryAction.STOP_ALL, 0, 0)
                         && action(menu, viewer, BotInventoryAction.USE_STOP, 0, 0),
                 "The action form did not enforce the interval limits");
         test.assertTrue(!menu.applyAction(viewer, new BotInventoryUi(menu.containerId + 1, BotInventoryAction.YAW_ANGLE.ordinal(), 0, 60))
@@ -949,6 +955,8 @@ public final class PlayerGameTests {
             BlockPos wall = new BlockPos(x, 1, -1);
             blocks.put(wall, new StructureTemplate.StructureBlockInfo(wall, Blocks.STONE.defaultBlockState(), null));
         }
+        BlockPos tread = new BlockPos(5, 1, 0);
+        blocks.put(tread, new StructureTemplate.StructureBlockInfo(tread, Blocks.STONE_SLAB.defaultBlockState(), null));
         structure.getField("bounds").set(carriage, new AABB(-7, 0, -7, 8, 2, 8));
         Class<?> entityClass = Class.forName(root + "CarriageContraptionEntity");
         Entity entity = (Entity) entityClass.getMethod("create", Level.class, structure).invoke(null, level, carriage);
@@ -968,6 +976,7 @@ public final class PlayerGameTests {
             verifyCreateDriverSeat(test, bot, entity, carriage, localPos);
             verifyCreateDeckMotion(test, bot, entity, (Vec3) toGlobal.invoke(entity, new Vec3(1.5, .995, .5), 1f));
             verifyCreateTurningDeck(test, bot, entity);
+            verifyCreateDeckWall(test, bot, entity);
         } finally {
             bot.stopRiding();
             bot.kill();
@@ -1025,6 +1034,12 @@ public final class PlayerGameTests {
         ViewerConnection observer = new ViewerConnection(viewer);
         viewer.connection = observer;
         trackPlayer(bot, observer);
+        ServerPlayer moddedViewer = new ServerPlayer(bot.server, bot.serverLevel(),
+                profile("RelativeDeckViewer"), ClientInformation.createDefault());
+        ViewerConnection relativeObserver = new ViewerConnection(moddedViewer);
+        moddedViewer.connection = relativeObserver;
+        relativeObserver.enableChannel(CreateDeckMotionPayload.TYPE.id());
+        trackPlayer(bot, relativeObserver);
         var alignment = CreateAlignment.create(carriage.getClass());
         float yaw = carriage.getClass().getField("yaw").getFloat(carriage);
         alignment.move(carriage, carriage.position(), yaw, 0);
@@ -1039,6 +1054,20 @@ public final class PlayerGameTests {
             Class<?> packetClass = Class.forName(root + "sync.LimbSwingUpdatePacket");
             test.assertTrue(createLimbSwing(observer, packetClass) < 1.0E-4F,
                     "Riding a moving deck triggered a walking animation while the bot stood still");
+            Object payload = relativeObserver.packets.stream()
+                    .filter(ClientboundCustomPayloadPacket.class::isInstance)
+                    .map(ClientboundCustomPayloadPacket.class::cast).map(ClientboundCustomPayloadPacket::payload)
+                    .filter(CreateDeckMotionPayload.class::isInstance).findFirst().orElseThrow();
+            var deckMotion = (CreateDeckMotionPayload) payload;
+            test.assertTrue(deckMotion.carriageId() == carriage.getId() && deckMotion.playerId() == bot.getId()
+                            && deckMotion.feet().distanceToSqr(new Vec3(1.5, 1, .5)) < 1.0E-5
+                            && deckMotion.limbSwing() < 1.0E-4F,
+                    "The client attachment did not use the bot's actual Create carriage coordinates: " + deckMotion);
+            test.assertTrue(relativeObserver.packets.stream()
+                            .filter(ClientboundCustomPayloadPacket.class::isInstance)
+                            .map(ClientboundCustomPayloadPacket.class::cast).map(ClientboundCustomPayloadPacket::payload)
+                            .noneMatch(packetClass::isInstance),
+                    "The old position lerp was sent alongside the carriage-relative position");
             observer.packets.clear();
             bot.setOldPosAndRot();
             bot.setPos(bot.position().add(.075, -.005, 0));
@@ -1047,8 +1076,15 @@ public final class PlayerGameTests {
             alignment.move(carriage, carriage.position().add(.125, 0, 0), yaw, 0);
             test.assertTrue(Math.abs(createLimbSwing(observer, packetClass) - .3F) < 1.0E-4F,
                     "Walking along a moving deck did not retain the bot's relative walk animation");
+            bot.forgetCreateDeck();
+            test.assertTrue(relativeObserver.packets.stream()
+                            .filter(ClientboundCustomPayloadPacket.class::isInstance)
+                            .map(ClientboundCustomPayloadPacket.class::cast).map(ClientboundCustomPayloadPacket::payload)
+                            .anyMatch(packet -> packet instanceof CreateDeckMotionPayload update && update.carriageId() < 0),
+                    "Leaving the deck did not clear the client's carriage-relative position");
         } finally {
             ((EmbeddedChannel) observer.getConnection().channel()).finishAndReleaseAll();
+            ((EmbeddedChannel) relativeObserver.getConnection().channel()).finishAndReleaseAll();
         }
     }
 
@@ -1078,9 +1114,6 @@ public final class PlayerGameTests {
         ChunkPos startingChunk = bot.chunkPosition();
         double yaw = 0;
         for (int tick = 1; tick <= 48; tick++) {
-            if (contacts.get(bot) instanceof MutableInt age) {
-                age.increment();
-            }
             bot.setOldPosAndRot();
             bot.tick();
             Vec3 beforeCollision = bot.position();
@@ -1092,8 +1125,9 @@ public final class PlayerGameTests {
                 yaw += 1.25;
                 double pitch = tick <= 18 ? 0 : 4 * Math.sin((tick - 18) * Math.PI / 15);
                 double heading = Math.toRadians(yaw);
-                anchor = anchor.add(.22 * Math.cos(heading), -.22 * Math.tan(Math.toRadians(pitch)),
-                        .22 * Math.sin(heading));
+                double speed = .06 + .42 * (1 - Math.abs(tick % 16 - 8) / 8.0);
+                anchor = anchor.add(speed * Math.cos(heading), -speed * Math.tan(Math.toRadians(pitch)),
+                        speed * Math.sin(heading));
                 alignment.move(carriage, anchor, yaw, pitch);
             }
 
@@ -1113,6 +1147,59 @@ public final class PlayerGameTests {
         alignment.move(carriage, anchor.add(.22, 0, 0), yaw + 1.25, 0);
         test.assertTrue(bot.position().distanceToSqr(beforeJump) < 1.0E-8,
                 "A jumping bot was still moved as if its feet were on the deck");
+    }
+
+    private static void verifyCreateDeckWall(GameTestHelper test, CarpetPlayer bot, Entity carriage)
+            throws ReflectiveOperationException {
+        var alignment = CreateAlignment.create(carriage.getClass());
+        Vec3 center = new Vec3(Mth.floor(carriage.getX() / 16.0) * 16 + 8, carriage.getY(),
+                Mth.floor(carriage.getZ() / 16.0) * 16 + 8);
+        alignment.move(carriage, center, 0, 0);
+        bot.serverLevel().getChunkAt(BlockPos.containing(center));
+        var toGlobal = carriage.getClass().getMethod("toGlobalVector", Vec3.class, float.class);
+        var toLocal = carriage.getClass().getMethod("toLocalVector", Vec3.class, float.class);
+        Vec3 deck = new Vec3(3.5, .995, .5);
+        bot.setPos((Vec3) toGlobal.invoke(carriage, deck, 1f));
+        bot.setDeltaMovement(0, -.08, 0);
+
+        Class<?> contraptionClass = Class.forName("com.simibubi.create.content.contraptions.AbstractContraptionEntity");
+        var collide = Class.forName("com.simibubi.create.content.contraptions.ContraptionCollider")
+                .getDeclaredMethod("collideEntities", contraptionClass);
+        collide.setAccessible(true);
+        collide.invoke(null, carriage);
+        test.assertTrue(bot.onGround(), "The bot must be standing on the deck before testing its wall");
+
+        Vec3 beyondWall = (Vec3) toGlobal.invoke(carriage, new Vec3(3.95, 1, -1.5), 1f);
+        bot.move(MoverType.SELF, beyondWall.subtract(bot.position()));
+        Vec3 local = (Vec3) toLocal.invoke(carriage, bot.position(), 1f);
+        test.assertTrue(local.z >= bot.getBbWidth() / 2 - 1.0E-4 && local.x > deck.x + .2,
+                "Moving on a carriage crossed the wall or lost its parallel motion: " + local);
+
+        Vec3 boatPos = (Vec3) toGlobal.invoke(carriage, new Vec3(4.5, 1, .5), 1f);
+        // Load the entity section before adding the boat; adding it to an unloaded chunk leaves it pending.
+        bot.serverLevel().getChunkAt(BlockPos.containing(boatPos));
+        var boat = EntityType.BOAT.create(bot.serverLevel());
+        boat.setPos(boatPos);
+        test.assertTrue(bot.serverLevel().addFreshEntity(boat), "Could not place a solid entity on the deck");
+        try {
+            bot.setPos((Vec3) toGlobal.invoke(carriage, new Vec3(2.65, 1, .5), 1f));
+            Vec3 pastBoat = (Vec3) toGlobal.invoke(carriage, new Vec3(5.3, 1, .5), 1f);
+            bot.move(MoverType.SELF, pastBoat.subtract(bot.position()));
+            Vec3 stopped = (Vec3) toLocal.invoke(carriage, bot.position(), 1f);
+            test.assertTrue(stopped.x > 2.8 && stopped.x < 4 && !bot.getBoundingBox().intersects(boat.getBoundingBox()),
+                    "The carriage movement bypassed the boat's native entity collision: " + stopped);
+        } finally {
+            boat.discard();
+        }
+
+        bot.setPos((Vec3) toGlobal.invoke(carriage, new Vec3(4.55, .995, .5), 1f));
+        bot.setDeltaMovement(0, -.08, 0);
+        collide.invoke(null, carriage);
+        Vec3 stepForward = (Vec3) toGlobal.invoke(carriage, new Vec3(5.3, 1, .5), 1f);
+        bot.move(MoverType.SELF, stepForward.subtract(bot.position()).multiply(1, 0, 1));
+        Vec3 stepUp = (Vec3) toLocal.invoke(carriage, bot.position(), 1f);
+        test.assertTrue(stepUp.x > 5.2 && stepUp.y > 1.48,
+                "The standing bot could not step onto an ordinary carriage slab: " + stepUp);
     }
 
     private record CreateAlignment(Object dimension, Method align, Field positionAnchor, Field rotationAnchors,
@@ -1441,7 +1528,10 @@ public final class PlayerGameTests {
         }
 
         private void enableCustomPages() {
-            ResourceLocation id = BotInventoryUi.TYPE.id();
+            enableChannel(BotInventoryUi.TYPE.id());
+        }
+
+        private void enableChannel(ResourceLocation id) {
             ChannelAttributes.setPayloadSetup(getConnection(), new NetworkPayloadSetup(
                     Map.of(ConnectionProtocol.PLAY, Map.of(id, new NetworkChannel(id, NeoForgeCarpet.NETWORK_VERSION)))));
         }

@@ -390,7 +390,8 @@
   "rules.movable_shulker_box_description": "允许活塞连同内容物一起移动潜影盒。",
   "rules.more_lightning_description": "雷暴期间，真实玩家附近的自然闪电生成尝试频率提高至十倍。",
   "rules.fast_redstone_dust_description": "在普通世界区块中使用 Carpet 的广度优先红石粉更新算法。",
-  "rules.movable_amethyst_description": "允许活塞移动紫水晶母岩和已注册的 budding 方块。",
+  "rules.lag_free_spawning_description": "跳过自然刷怪时已确认无方块碰撞的空间扫描。",
+  "rules.movable_amethyst_description": "允许活塞移动母岩方块标签中符合条件的方块。",
   "rules.silverfish_drop_gravel_description": "蠹虫从被虫蚀方块钻出时掉落沙砾。",
   "rules.missing_tools_description": "玻璃可以用镐更快破坏。",
   "rules.more_blue_skulls_description": "提高凋灵发射蓝色头颅的概率（测试用）。",
@@ -509,5 +510,12 @@
   "rules.xp_from_explosions_description": "任何爆炸破坏的方块都会掉落经验。",
   "rules.anti_cheat_disabled_description": "更信任客户端移动：不再拉回或踢出飞行，挖掘距离放宽到 32 格。",
   "rules.fill_updates_description": "fill/clone/setblock 和结构方块会触发方块更新。",
-  "rules.quasi_connectivity_description": "准连接检查的范围（格）；0 表示关闭。"
+  "rules.quasi_connectivity_description": "准连接检查的范围（格）；0 表示关闭。",
+  "player.ui.action.done.jump_once": "已跳跃一次",
+  "player.ui.action.done.jump_continuous": "已开始持续跳跃",
+  "player.ui.action.done.jump_interval": "已开始间隔跳跃",
+  "player.ui.action.done.jump_stop": "已停止跳跃",
+  "player.ui.action.done.stop_all": "已终止一切动作",
+  "rules.announce_setting_changes": "Carpet 规则被修改时在聊天栏通报：true 全服可见，ops 权限等级 1 及以上，false 不通报。",
+  "rules.announce_change": "%1$s 将 %2$s 修改为 %3$s。"
 }

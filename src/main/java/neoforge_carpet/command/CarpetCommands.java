@@ -212,6 +212,7 @@ public final class CarpetCommands {
             return 0;
         }
         Carpet.ruleChanged(source, rule.name, value);
+        announceRuleChange(source, rule);
         refreshCommands(source, rule);
         return showRule(source, rule, true);
     }
@@ -226,6 +227,7 @@ public final class CarpetCommands {
             return 0;
         }
         Carpet.ruleChanged(source, rule.name, value);
+        announceRuleChange(source, rule);
         refreshCommands(source, rule);
         reply(source, language.text("rules.default_set", rule.name, rule.asString()));
         return showRule(source, rule, false);
@@ -241,9 +243,29 @@ public final class CarpetCommands {
             return 0;
         }
         Carpet.ruleChanged(source, rule.name, rule.formattedDefault());
+        announceRuleChange(source, rule);
         refreshCommands(source, rule);
         reply(source, language.text("rules.default_removed", rule.name));
         return showRule(source, rule, false);
+    }
+
+    private static void announceRuleChange(CommandSourceStack source, Setting<?> rule) {
+        String mode = CarpetSettings.announceSettingChanges.value();
+        if (mode.equals("false") || source.getServer() == null) {
+            return;
+        }
+        String actor = source.getTextName();
+        var author = source.getPlayer();
+        for (var player : source.getServer().getPlayerList().getPlayers()) {
+            if (player == author || mode.equals("ops") && !player.hasPermissions(1)) {
+                continue;
+            }
+            MutableComponent message = Component.literal("[Carpet] ").withStyle(ChatFormatting.GOLD)
+                    .append(CarpetLanguage.forPlayer(player)
+                            .text("rules.announce_change", actor, rule.name, rule.asString())
+                            .withStyle(ChatFormatting.YELLOW));
+            player.sendSystemMessage(message);
+        }
     }
 
     private static boolean tryApplyRule(CommandSourceStack source, Setting<?> rule, String value, boolean saveDefault) {

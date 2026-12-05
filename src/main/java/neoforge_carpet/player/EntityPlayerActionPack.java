@@ -518,7 +518,7 @@ public final class EntityPlayerActionPack
             @Override
             boolean execute(ServerPlayer player, Action action)
             {
-                if (action.limit == 1)
+                if (action.limit == 1 || !action.isContinuous)
                 {
                     if (player.onGround()) player.jumpFromGround(); // onGround
                 }

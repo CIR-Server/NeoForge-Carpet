@@ -1,5 +1,19 @@
 # Changelog / 更新日志
 
+## 0.4.0beta (2026-12-05)
+
+**Beta test build for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your world before upgrading. The network protocol remains compatible with `0.2.1`.
+
+**适用于 Minecraft 1.21.1 和 NeoForge 21.1.267+ 的 Beta 测试版。** 升级前请备份存档。网络协议继续兼容 `0.2.1`。
+
+- Fake player action page: attack/use, movement and jump buttons now toggle between run and stop for continuous or interval actions; one-shot actions grey out for 4 ticks; changing a preceding control force-stops the old action on the server. Added jump with once/continuous/interval modes and a red **Stop all actions** row that runs `/player <name> stop`. <br> 假人动作页：攻击/使用、移动和跳跃在持续/间隔模式下，执行按钮会在“执行/停止”间切换；单次动作按下后置灰 4 tick；修改前置控件时服务端强制停止旧动作。新增跳跃（单次/持续/间隔）以及红色“终止一切动作”，对应 `/player <name> stop`。
+- Added the `announceSettingChanges` rule (`true` / `ops` / `false`, default `false`) to broadcast `/carpet` rule changes to all players, permission level 1+ players, or nobody. <br> 新增 `announceSettingChanges` 规则（`true` / `ops` / `false`，默认 `false`），按全服、权限等级 1+ 或不通报来广播 `/carpet` 规则修改。
+- Added Create carriage collisions to standing fake players' movement. Clients with NeoForge Carpet interpolate the bot in carriage coordinates during acceleration and braking. <br> 站在 Create 车厢上的假人移动时会检查车厢碰撞体。装有 NeoForge Carpet 的客户端按车厢坐标插值，改善加减速时的显示位移。
+
+- Ported `lagFreeSpawning` using a native-compatible collision fast path. The rule defaults to off. <br> 补齐 `lagFreeSpawning`，通过碰撞快速路径减少自然刷怪扫描，默认关闭。
+- Completed Scarpet chunk, damage, death, riding and contact callbacks. Added client rendering for `draw_shape` and fixed vanilla particle fallback on Minecraft 1.21.1. <br> 补齐 Scarpet 区块、伤害、死亡、乘骑和接触回调，接入 `draw_shape` 客户端渲染并修复 1.21.1 的原版粒子回退。
+- Budding block piston movement and TNT-specific rules use data pack tags. Scarpet can observe native explosions and thunderstorm lightning. <br> 母岩活塞移动及 TNT 专用规则支持数据包标签，Scarpet 可监听原版爆炸与雷暴落雷。
+
 ## 0.3.4alpha (2026-12-05)
 
 **Alpha test build for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your world before upgrading.

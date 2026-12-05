@@ -56,6 +56,17 @@ abstract class CreateContraptionColliderMixin {
         contraptionMotion.set(onDeck ? Vec3.ZERO : railMotion.get());
     }
 
+    @Inject(method = "collideEntities", require = 1,
+            at = @At(value = "INVOKE",
+                    target = "Lcom/simibubi/create/content/contraptions/AbstractContraptionEntity;registerColliding(Lnet/minecraft/world/entity/Entity;)V"))
+    private static void neoforgeCarpet$rememberDeck(@Coerce Entity carrier, CallbackInfo ci,
+                                                    @Local(ordinal = 0) Entity entity,
+                                                    @Share("carriage") LocalRef<CreateContraptionMotionAccess> carriage) {
+        if (carriage.get() != null && entity instanceof CarpetPlayer bot) {
+            bot.rememberCreateDeck(carrier);
+        }
+    }
+
     @ModifyExpressionValue(method = "collideEntities", require = 1,
             at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/contraptions/AbstractContraptionEntity;getContactPointMotion(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"))
     private static Vec3 neoforgeCarpet$carryOnlyWhenTrainMoves(Vec3 motion, @Local(ordinal = 0) Entity entity,
