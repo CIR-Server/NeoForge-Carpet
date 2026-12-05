@@ -1,6 +1,6 @@
 {
   "login.create": "[Carpet]偵測到已安裝機械動力 Mod，自動啟用相關規則，並支援追蹤動態結構實體、列車時刻表保護等功能。/lifetime 現可追蹤因機械動力產生與消失的實體，詳情請見 %s。",
-  "login.cir_addition": "[Carpet]偵測到 Create CIR Addition，自動啟用相關規則的權限分級，支援回收垃圾桶多批次，/lifetime 可追蹤垃圾清理事件。",
+  "login.cir_addition": "[Carpet] 偵測到 Create CIR Addition，自動啟用相關規則權限等級劃分，\n啟用回收垃圾桶多批次，/lifetime 支援追蹤垃圾清理事件。",
   "profile.start_health": "開始取樣接下來 %s 刻的伺服器耗時。",
   "profile.start_entities": "開始取樣接下來 %s 刻的實體耗時。",
   "profile.average": "%s 刻的伺服器平均耗時 — %s",
@@ -568,5 +568,7 @@
   "player.ui.action.done.jump_stop": "已停止跳躍",
   "player.ui.action.done.stop_all": "已終止一切動作",
   "rules.announce_setting_changes": "Carpet 規則被修改時在聊天欄通報：true 全服可見，ops 權限等級 1 及以上，false 不通報。",
-  "rules.announce_change": "%1$s 將 %2$s 修改為 %3$s。"
+  "rules.announce_change": "%1$s 將 %2$s 修改為 %3$s。",
+  "login.create.body": "[Carpet] 偵測到已安裝機械動力 Mod，自動啟用相關規則，\n並支援追蹤動態結構實體與列車時刻表保護。",
+  "login.create.link": "詳情請訪問 %s。"
 }

@@ -1,6 +1,6 @@
 {
   "login.create": "[Carpet]检测到已安装机械动力Mod，自动激活相关规则，并支持追踪动态结构实体，列车时刻表保护等，/lifetime 现可追踪机械动力原因的实体产生与消失，详情请访问%s。",
-  "login.cir_addition": "[Carpet]检测到Create CIR Addition，自动激活相关规则权限等级划分，启用回收垃圾桶多批次，/lifetime支持追踪垃圾清理事件。",
+  "login.cir_addition": "[Carpet] 检测到 Create CIR Addition，自动激活相关规则权限等级划分，\n启用回收垃圾桶多批次，/lifetime 支持追踪垃圾清理事件。",
   "profile.start_health": "开始采样未来 %s 刻的服务端耗时。",
   "profile.start_entities": "开始采样未来 %s 刻的实体耗时。",
   "profile.average": "%s 刻的服务端平均耗时 — %s",
@@ -568,5 +568,7 @@
   "player.ui.action.done.jump_stop": "已停止跳跃",
   "player.ui.action.done.stop_all": "已终止一切动作",
   "rules.announce_setting_changes": "Carpet 规则被修改时在聊天栏通报：true 全服可见，ops 权限等级 1 及以上，false 不通报。",
-  "rules.announce_change": "%1$s 将 %2$s 修改为 %3$s。"
+  "rules.announce_change": "%1$s 将 %2$s 修改为 %3$s。",
+  "login.create.body": "[Carpet] 检测到已安装机械动力 Mod，自动激活相关规则，\n并支持追踪动态结构实体和列车时刻表保护。",
+  "login.create.link": "详情请访问 %s。"
 }

@@ -1,6 +1,6 @@
 {
   "login.create": "[Carpet] Create detected. Create integration rules are available, including contraption tracking and train schedule protection. /lifetime can identify Create-related entity spawns and removals. Learn more at %s.",
-  "login.cir_addition": "[Carpet] Create CIR Addition detected. Command permission levels and multi-batch item recovery are active. /lifetime can track item cleanup events.",
+  "login.cir_addition": "[Carpet] Detected Create CIR Addition. Rule permission tiers and multi-batch recovery bins are active.\n/lifetime can track item cleanup events.",
   "profile.start_health": "Sampling server tick health for %s ticks.",
   "profile.start_entities": "Sampling entity ticks for %s ticks.",
   "profile.average": "Average server tick over %s ticks — %s",
@@ -568,5 +568,7 @@
   "player.ui.action.done.jump_stop": "Jump stopped",
   "player.ui.action.done.stop_all": "All actions stopped",
   "rules.announce_setting_changes": "Announce Carpet rule changes in chat: true = everyone, ops = permission level 1 or higher, false = off.",
-  "rules.announce_change": "%1$s changed %2$s to %3$s."
+  "rules.announce_change": "%1$s changed %2$s to %3$s.",
+  "login.create.body": "[Carpet] Detected Create. Related rules are active, including dynamic structure tracking and train schedule protection.",
+  "login.create.link": "Details: %s"
 }

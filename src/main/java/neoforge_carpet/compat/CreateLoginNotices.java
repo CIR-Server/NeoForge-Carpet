@@ -75,14 +75,23 @@ public final class CreateLoginNotices {
     private void sendNotices(ServerPlayer player) {
         CarpetLanguage language = CarpetLanguage.forPlayer(player);
         if (createLoaded) {
+            for (String line : language.string("login.create.body").split("\n", -1)) {
+                if (!line.isBlank()) {
+                    player.sendSystemMessage(Component.literal(line));
+                }
+            }
             Component project = Component.literal(PROJECT_URL).withStyle(style -> style
                     .withColor(ChatFormatting.AQUA)
                     .withUnderlined(true)
                     .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, PROJECT_URL)));
-            player.sendSystemMessage(language.text("login.create", project));
+            player.sendSystemMessage(language.text("login.create.link", project));
         }
         if (cirAdditionLoaded) {
-            player.sendSystemMessage(language.text("login.cir_addition"));
+            for (String line : language.string("login.cir_addition").split("\n", -1)) {
+                if (!line.isBlank()) {
+                    player.sendSystemMessage(Component.literal(line));
+                }
+            }
         }
     }
 
