@@ -4,7 +4,7 @@
 [![NeoForge 21.1.267+](https://img.shields.io/badge/NeoForge-21.1.267%2B-orange)](https://neoforged.net/)
 [![MIT License](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
-[English](#english) · [简体中文](#中文) · [Rule tables / 规则表](#rules) · [Changelog](CHANGELOG.md)
+[English](#english) · [简体中文](#中文) · [Reference tables / 参考表](#rules) · [Changelog](CHANGELOG.md)
 
 <a id="english"></a>
 ## English
@@ -46,7 +46,7 @@ Scarpet apps can use Carpet's player, entity, chunk, damage, explosion and light
 
 ### Commands and rules
 
-Every command, rule, optional integration and Scarpet event is documented once in the shared bilingual [rule tables](#rules). Use `/carpet list <keyword>` to search rules in your language, `/carpet <rule>` to inspect a rule, and `/carpet setDefault <rule> <value>` to persist a startup value.
+Every mod/component, command, rule and Scarpet event is documented once in the shared bilingual [reference tables](#rules). Use `/carpet list <keyword>` to search rules in your language, `/carpet <rule>` to inspect a rule, and `/carpet setDefault <rule> <value>` to persist a startup value.
 
 ### Build and validation
 
@@ -96,7 +96,7 @@ Scarpet 应用可监听 Carpet 的玩家、实体、区块、伤害、爆炸和�
 
 ### 指令与规则
 
-所有指令、规则、可选联动和 Scarpet 事件都只列在共用的[双语规则表](#rules)中。用 `/carpet list <关键词>` 按当前语言搜索规则，用 `/carpet <规则>` 查看规则，用 `/carpet setDefault <规则> <数值>` 保存启动默认值。
+所有模组/组件、指令、规则和 Scarpet 事件都只列在共用的[双语参考表](#rules)中。用 `/carpet list <关键词>` 按当前语言搜索规则，用 `/carpet <规则>` 查看规则，用 `/carpet setDefault <规则> <数值>` 保存启动默认值。
 
 ### 构建与验证
 
@@ -107,18 +107,18 @@ Scarpet 应用可监听 Carpet 的玩家、实体、区块、伤害、爆炸和�
 本项目采用 [MIT 许可证](LICENSE)，与 Fabric Carpet 一致。上游致谢见 [NOTICE.md](NOTICE.md)。部分代码由 DeepSeek 和 OpenAI Codex（GPT-6）辅助生成。
 
 <a id="rules"></a>
-## Rules / 规则
+## Reference tables / 参考表
 
-The tables below are the single source of truth for rules, commands, integrations and Scarpet events. Both language sections link here; the tables keep English and Chinese side by side.
+The tables below are the single source of truth for mods/components, commands, rules and Scarpet events. Both language sections link here; each group uses category-appropriate headers.
 
-以下表格是规则、命令、联动和 Scarpet 事件的统一说明。英文区和中文区都指向这里，表格保留中英双语。
+以下表格是模组/组件、指令、规则和 Scarpet 事件的统一说明。英文区和中文区都指向这里，每组表格使用对应类型的表头。
 
 Source order: **原创 / Original** → **Fabric Carpet** → **Carpet TIS Addition** → **Rolling Gate**. <br> 来源顺序：**原创 / Original** → **Fabric Carpet** → **Carpet TIS Addition** → **Rolling Gate**。
 
 <a id="integrations"></a>
-### Optional integrations / 可选联动
+### Mods and components / 模组与组件
 
-| 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
+| 模组/组件 ID / Mod or Component ID | 介绍 / Description | 必需性 / Requirement | 来源 / Source |
 | --- | --- | --- | --- |
 | Create | Fake players can stand on moving trains and run schedules from valid conductor seats. Lifetime recognizes machine outputs and removals. Funnels support empty shulker box transfers with `stackableShulkerBoxes`. `movableBlockEntities=true` lets pistons move item vault parts with their inventories, using Create's connectivity rules to reform the vault. Tested with Create 6.0.10. <br> 假人可站在运行中的列车上，也可在符合条件的驾驶座上执行时刻表。Lifetime 可区分机器输出和移除原因。开启 `stackableShulkerBoxes` 后支持漏斗转移成堆的空潜影盒。开启 `movableBlockEntities` 后，活塞可连同库存移动物品保险库的组件，保险库按 Create 的规则重新连接。已测试 Create 6.0.10。 | Optional / 可选 | 原创 / Original |
 | Create Aeronautics and Sable | Supports fake players on physics structures. `/lifetime sable` reports existing, loaded, added and removed structures. <br> 支持假人在物理结构上活动。`/lifetime sable` 可查询现存、已加载、本次新增和移除的结构。 | Optional / 可选 | 原创 / Original |
@@ -141,7 +141,7 @@ Square brackets mark optional arguments. `/carpet <rule>` shows a rule. Operator
 
 方括号表示可选参数。`/carpet <规则>` 查看规则；有权限时用 `/carpet <规则> <数值>` 修改本次运行的值，或用 `/carpet setDefault <规则> <数值>` 保存启动默认值。输入部分名称后按 Tab 补全；`/carpet list <关键词>` 按当前语言搜索名称、分类和描述。
 
-| 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
+| 指令 ID / Command ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `/language` | 个人语言 — Chooses the user's saved language and refreshes the Tab text. <br> 保存个人语言选择并刷新 Tab 文案。 | `auto`, `en_us`, `zh_cn`, `zh_tw` | 原创 / Original |
 | `/carpet` | 规则菜单 — Opens the rules and diagnostics menu or filters the registered rules. <br> 打开规则和诊断菜单，或筛选已注册规则。 | `list`, `list defaults`, `list <category or keyword>` | Fabric Carpet |
@@ -181,13 +181,13 @@ Square brackets mark optional arguments. `/carpet <rule>` shows a rule. Operator
 | `/lifetime minecraft:item <item_id>` | 按物品 ID 查询掉落物 — Counts item entities by the item ID they carried on entry and identifies recognized vanilla, Create, and Enchantment Industry producers. For example, use `/lifetime minecraft:item minecraft:iron_ingot removal`. <br> 按实体加入时携带的物品 ID 统计，并区分已识别的原版、机械动力和附魔工业来源。例如 `/lifetime minecraft:item minecraft:iron_ingot removal`。 | Same report options / 同上 | Carpet TIS Addition |
 
 <a id="fake-players"></a>
-### Fake players / 假人
+### Fake player commands / 假人指令
 
 Operators can target bots. Players with the command permission can also target themselves for supported actions. On a dedicated server, `shadow` hands an online player's character to a bot until the player signs back in. Bots can interact with blocks, items and entities while interactive screens are suppressed.
 
 管理员可控制假人。具有指令权限的玩家也可对自己执行支持的动作。在专用服务器上，`shadow` 可用假人接替在线角色，玩家重新登录时接回控制。假人可与方块、物品和实体交互，交互界面会被拦截。
 
-| 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
+| 指令 ID / Command ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `/player <name> inventory` | 假人背包 — Opens the inventory. Whitelisted profiles are excluded from inventory access. <br> 打开假人背包。白名单档案的物品栏受保护。 | Command or right-click / 指令或右键 | 原创 / Original |
 | `/player <name> spawn` | 生成假人 — Spawns a bot using the allowed profile and location. Operators can set game mode. <br> 按允许的账号和位置生成假人，管理员也可设置游戏模式。 | `[at <pos> [facing <rotation> [in <dimension>]]]` | Fabric Carpet |
@@ -208,7 +208,7 @@ Use `/carpet list bot` to find these rules. The bot name prefix and suffix are a
 
 用 `/carpet list bot` 查看这些规则。`/player <名字> spawn` 生成假人时会补齐名称前后缀，之后用完整名称控制假人。
 
-| 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
+| 规则 ID / Rule ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `fakePlayerNamePrefix` and `fakePlayerNameSuffix` | 假人名前后缀 — Adds missing affixes when using `/player <name> spawn`. Use the resulting name to control the bot. The KubeJS API accepts the exact name supplied by the script. <br> 通过指令生成假人时补齐前后缀，用生成后的完整名称控制假人。KubeJS 接口按脚本明确传入的名称生成。 | `#none` (default / 默认), e.g. / 如 `bot_`, `_fake` | Carpet TIS Addition |
 | `openFakePlayerInventory` | 打开假人背包 — Allows right-click and `/player <name> inventory`. Whitelisted accounts remain protected. <br> 允许右键或用指令打开假人背包，白名单账号继续受保护。 | `true` / `false` (`true`) | Rolling Gate |
@@ -229,7 +229,7 @@ The default is shown in parentheses. Permission rules accept `true`, `false`, `o
 
 括号内为默认值。权限规则接受 `true`、`false`、`ops` 或 `0`–`4`，其中 `ops` 对应权限等级 2 及以上。规则保存在服务端配置或世界 `serverconfig/` 下的 `neoforge_carpet-server.toml`；配置中的 `locked` 会锁定修改。
 
-| 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
+| 规则 ID / Rule ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `announceSettingChanges` | 规则修改通报 — Broadcasts successful `/carpet` rule changes. `true` sends to every player, `ops` to permission level 1 or higher, and `false` disables announcements. <br> 广播成功的 `/carpet` 规则修改。`true` 全服可见，`ops` 权限等级 1 及以上，`false` 关闭。 | `true` / `ops` / `false` (`false`) | 原创 / Original |
 | `carpetCommandPermissionLevel` | 规则修改权限 — Controls who may change Carpet rules. <br> 控制谁可以修改 Carpet 规则。 | Permission / 权限 (`ops`) | Fabric Carpet |
@@ -265,7 +265,7 @@ The default is shown in parentheses. Permission rules accept `true`, `false`, `o
 <a id="rules-survival"></a>
 ### Survival, redstone and world behavior / 生存、红石与世界行为
 
-| 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
+| 规则 ID / Rule ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `limitedPVPDamage` | PvP 最终伤害上限 — Caps health damage dealt by one player to another after reductions and absorption. Values are health points. <br> 在减伤与吸收生命值结算后限制玩家之间的单次伤害，单位为生命值。 | `false`, `300`, `200`, `150`, `100`, `80`, `60`, `40` (`false`) | 原创 / Original |
 | `PVPcontrol` | PvP 管制 — Warns after three attacks against real survival players within five seconds. Another attack within five seconds of the warning disconnects the attacker. `ops` exempts operators. <br> 对生存模式真人玩家五秒内攻击三次后发出警告。警告后五秒内再攻击会被踢出。`ops` 豁免管理员。 | `false`, `ops`, `true` (`false`) | 原创 / Original |
@@ -323,7 +323,7 @@ TNT logging and ray rules recognize the `#neoforge_carpet:primed_tnt` entity typ
 
 TNT 日志和射线规则识别 `#neoforge_carpet:primed_tnt` 实体类型标签，以及已点燃 TNT 的 `#neoforge_carpet:tnt_blocks` 方块标签。存在时会合并共享标签 `#c:tnts` 和 `#c:tnt`。
 
-| 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
+| 规则 ID / Rule ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `explosionNoBlockDamage` | 爆炸保护方块 — Suppresses terrain damage from NeoForge detonation events, including TNT, creepers, ghast fireballs and AE2 Tiny TNT. The AE2LT integration protects terrain and keeps Overload TNT lightning. <br> 阻止 NeoForge 爆炸事件破坏地形，包括 TNT、苦力怕、恶魂火球和 AE2 迷你 TNT。AE2LT 联动保护地形并保留过载 TNT 的闪电。 | `true` / `false` (`false`) | 原创 / Original |
 | `optimizedTNT` | TNT 爆炸优化 — Reuses block and fluid reads within each delayed TNT explosion that uses Minecraft's ray tracing. Preserves NeoForge explosion events. <br> 复用单次延时 TNT 爆炸射线的方块与流体读取，保留 NeoForge 爆炸事件。 | `true` / `false` (`false`) | Fabric Carpet |
@@ -350,7 +350,7 @@ TNT 日志和射线规则识别 `#neoforge_carpet:primed_tnt` 实体类型标签
 Port coverage and deliberate exclusions are recorded in [the port status](docs/REMAINING.md).
 
 移植覆盖范围与已确定舍弃的内容见[移植状态](docs/REMAINING.md)。
-| 规则 ID / Rule ID | 规则介绍 / Description | 可选参数 / Optional arguments | 规则来源 / Source |
+| 事件/API ID / Event or API ID | 介绍 / Description | 参数 / Arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `draw_shape` | Scarpet 客户端形状 — A client with NeoForge Carpet renders temporary shapes in the world. Clients without shape support see vanilla particles for supported shapes. <br> 安装 NeoForge Carpet 的客户端在世界中渲染临时形状。未安装的客户端用原版粒子显示适用的形状。 | `line`, `box`, `sphere`, `cylinder`, `polygon`, `label`, `block`, `item` | 原创 / Original |
 | `__on_chunk_generated`, `__on_chunk_loaded`, `__on_chunk_unloaded` | 区块生命周期 — Receives the world block coordinates of the chunk origin. Load callbacks run after the chunk has completed loading. <br> 参数为区块原点的世界方块坐标。加载回调在区块加载完成后运行。 | `(x, z)` | Fabric Carpet |
@@ -361,8 +361,8 @@ Port coverage and deliberate exclusions are recorded in [the port status](docs/R
 
 ---
 
-Rule-table terminology follows the mod's existing translations. The tables are shared by both language sections.
+Table terminology follows the mod's existing translations. The tables are shared by both language sections.
 
-规则表术语沿用模组现有翻译；中英两种语言共用同一组表格。
+表格术语沿用模组现有翻译；中英两种语言共用同一组表格。
 
 
