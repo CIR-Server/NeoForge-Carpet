@@ -2,6 +2,7 @@
 
 ## 0.4.3beta (2026-12-05)
 
+- The attack/use selector on the fake-player Actions page displays its label once. <br> 假人动作页的攻击／使用切换按钮只显示一次当前动作名称。
 - Create CIR Addition's recovery bin retains successive batches with their original expiry. Open menus preserve slot positions, and a partial claim leaves the rest available. <br> Create CIR Addition 回收箱保留连续清理的各批次与原到期时间。已打开窗口保持槽位顺序，背包空间不足时可继续领取剩余物品。
 - Lifetime distinguishes CIR manual recovery, high-MSPT automatic recovery and forced deletion. <br> Lifetime 区分 CIR 手动回收、高 MSPT 自动回收和强制清除。
 - Added the level-four `cirRedstoneLinkOptimization` and `cirQuantumScan` permission rules and `/log cirStorageSync` for CIR mounted storage compression metrics. <br> 新增默认 4 级的 `cirRedstoneLinkOptimization`、`cirQuantumScan` 和用于显示 CIR 随车库存压缩统计的 `/log cirStorageSync`。

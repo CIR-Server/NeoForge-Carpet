@@ -499,7 +499,6 @@ public class BotInventoryScreen extends ContainerScreen {
         graphics.drawString(font, actionText("action"), 8, headerY, ACCENT, false);
         graphics.drawString(font, actionText("mode"), MODE_X, headerY, ACCENT, false);
         graphics.drawString(font, actionText("input"), INPUT_X, headerY, ACCENT, false);
-        graphics.drawString(font, actionText(interaction.getValue()), 8, rowY(ATTACK_ROW) + 4, TEXT, false);
         actionLabel(graphics, "move", MOVE_ROW);
         actionLabel(graphics, "jump", JUMP_ROW);
         actionLabel(graphics, "look_yaw", YAW_ROW);
