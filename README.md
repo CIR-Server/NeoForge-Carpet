@@ -122,7 +122,11 @@ Source order: **原创 / Original** → **Fabric Carpet** → **Carpet TIS Addit
 <a id="integrations"></a>
 ### Mods and components / 模组与组件
 
-| 模组/组件 ID / Mod or Component ID | 介绍 / Description | 必需性 / Requirement | 来源 / Source |
+>**Original Function means that this function is added to the certain mod/component for the first time. 原创功能意味着这个功能是首次被加在特定的模组或组件上**
+>
+>This does not mean to consider the functions themselves as original ones. 这不意味着将这些功能本身视为原创。
+
+| 模组/组件 ID / Mod or Component ID | 介绍 / Description | 必需性 / Requirement | 功能来源 /Function Source |
 | --- | --- | --- | --- |
 | Create | Fake players can stand on moving trains and run schedules from valid conductor seats. Lifetime recognizes machine outputs and removals. Funnels support empty shulker box transfers with `stackableShulkerBoxes`. `movableBlockEntities=true` lets pistons move item vault parts with their inventories, using Create's connectivity rules to reform the vault. Tested with Create 6.0.10. <br> 假人可站在运行中的列车上，也可在符合条件的驾驶座上执行时刻表。Lifetime 可区分机器输出和移除原因。开启 `stackableShulkerBoxes` 后支持漏斗转移成堆的空潜影盒。开启 `movableBlockEntities` 后，活塞可连同库存移动物品保险库的组件，保险库按 Create 的规则重新连接。已测试 Create 6.0.10。 | Optional / 可选 | 原创 / Original |
 | Create Aeronautics and Sable | Supports fake players on physics structures. `/lifetime sable` reports existing, loaded, added and removed structures. <br> 支持假人在物理结构上活动。`/lifetime sable` 可查询现存、已加载、本次新增和移除的结构。 | Optional / 可选 | 原创 / Original |
