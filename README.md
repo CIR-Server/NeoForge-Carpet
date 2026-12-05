@@ -122,9 +122,9 @@ Source order: **原创 / Original** → **Fabric Carpet** → **Carpet TIS Addit
 <a id="integrations"></a>
 ### Mods and components / 模组与组件
 
->**Original Function means that this function is added to the certain mod/component for the first time. 原创功能意味着这个功能是首次被加在特定的模组或组件上**
+> **Original** means the implementation was first written for this project. It does not claim that the underlying gameplay concept originated here.
 >
->This does not mean to consider the functions themselves as original ones. 这不意味着将这些功能本身视为原创。
+> **原创** 指该实现首次在本项目中编写，不表示底层玩法概念由本项目首创。
 
 | 模组/组件 ID / Mod or Component ID | 介绍 / Description | 必需性 / Requirement | 功能来源 /Function Source |
 | --- | --- | --- | --- |
