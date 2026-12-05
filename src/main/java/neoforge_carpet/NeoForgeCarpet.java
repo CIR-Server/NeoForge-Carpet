@@ -2,6 +2,7 @@ package neoforge_carpet;
 
 import com.mojang.logging.LogUtils;
 import neoforge_carpet.compat.CirRecoveryItems;
+import neoforge_carpet.compat.CreateLoginNotices;
 import neoforge_carpet.command.CarpetCommands;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.i18n.CarpetLanguage;
@@ -68,6 +69,7 @@ public final class NeoForgeCarpet {
         CarpetSettings.commandLifeTime.onChange(LifetimeTracker::permissionChanged);
         NeoForge.EVENT_BUS.addListener(CarpetCommands::register);
         NeoForge.EVENT_BUS.addListener(MetricsHud::tick);
+        CreateLoginNotices.register();
         if (ModList.get().isLoaded("create_cir_addition")) {
             NeoForge.EVENT_BUS.addListener(CirRecoveryItems::tick);
             NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> CirRecoveryItems.resetNativeBin());

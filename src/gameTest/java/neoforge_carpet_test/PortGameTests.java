@@ -110,6 +110,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 @Mod(PortGameTests.MOD_ID)
@@ -1281,6 +1282,67 @@ public final class PortGameTests {
         run(server, op, "carpet language auto");
         test.assertTrue(CarpetLanguage.forPlayer(englishClient).code().equals("en_us"),
                 "Auto language did not follow the client language again");
+    }
+
+    // GameTest ticks can run unthrottled. Allow two seconds of wall-clock time.
+    @GameTest(template = "hopper_counter", batch = "create_login_notices", timeoutTicks = 20_000)
+    public static void createLoginNoticesAreDelayedAndModScoped(GameTestHelper test) {
+        var level = test.getLevel();
+        var players = level.getServer().getPlayerList();
+        var profile = new GameProfile(UUID.randomUUID(), "CreateNoticeTest");
+        record Notice(Component text, long receivedAt) {}
+        List<Notice> notices = new ArrayList<>();
+
+        var viewer = new ServerPlayer(level.getServer(), level, profile, clientLanguage("zh_cn")) {
+            @Override
+            public void sendSystemMessage(Component message) {
+                if (message.getString().startsWith("[Carpet]检测到")) {
+                    notices.add(new Notice(message, System.nanoTime()));
+                }
+                super.sendSystemMessage(message);
+            }
+        };
+        var connection = new RecordingConnection();
+        var channel = new EmbeddedChannel();
+        ((ConnectionChannelAccessor) (Connection) connection).neoforgeCarpet$setChannel(channel);
+        NetworkRegistry.configureMockConnection(connection);
+        long joinedAt = System.nanoTime();
+        players.placeNewPlayer(connection, viewer,
+                new CommonListenerCookie(profile, 0, viewer.clientInformation(), false, ConnectionType.NEOFORGE));
+        CarpetLanguage.setPreference(viewer, CarpetLanguage.byCode("zh_cn"));
+        long loggedInAt = System.nanoTime();
+        long delay = TimeUnit.SECONDS.toNanos(2);
+        test.assertTrue(notices.isEmpty(), "Create integration notices were sent during login");
+
+        var mods = ModList.get();
+        boolean create = mods.isLoaded("create");
+        boolean cirAddition = mods.isLoaded("create_cir_addition");
+        int expectedCount = (create ? 1 : 0) + (cirAddition ? 1 : 0);
+        test.startSequence().thenWaitUntil(() ->
+                test.assertTrue(System.nanoTime() - loggedInAt >= delay, "Waiting for delayed Create notices"))
+                .thenExecuteAfter(4, () -> {
+                    try {
+                        test.assertTrue(notices.size() == expectedCount, "Wrong number of Create integration notices");
+                        test.assertTrue(notices.stream().allMatch(notice -> notice.receivedAt() - joinedAt >= delay),
+                                "A Create integration notice arrived before the delay elapsed");
+                        if (create) {
+                            Component message = notices.getFirst().text();
+                            test.assertTrue(message.getString().contains("列车时刻表保护"),
+                                    "Create integration notice was not localized");
+                            test.assertTrue(message.visit((style, text) -> Optional.ofNullable(style.getClickEvent())
+                                            .filter(click -> click.getAction() == ClickEvent.Action.OPEN_URL
+                                                    && click.getValue().equals("https://github.com/CIR-Server/NeoForge-Carpet")),
+                                    Style.EMPTY).isPresent(), "Create integration notice lost its GitHub link");
+                        }
+                        if (cirAddition) {
+                            test.assertTrue(notices.getLast().text().getString().contains("启用回收垃圾桶多批次"),
+                                    "Create CIR Addition integration notice was missing");
+                        }
+                    } finally {
+                        players.remove(viewer);
+                        channel.finishAndReleaseAll();
+                    }
+                }).thenSucceed();
     }
 
     private static ClientInformation clientLanguage(String language) {

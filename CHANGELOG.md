@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 1.0.0 (2026-12-06)
+
+- First stable release for Minecraft 1.21.1 and NeoForge 21.1.267+. <br> 面向 Minecraft 1.21.1 和 NeoForge 21.1.267+ 的首个正式版。
+- Players receive localized Create and Create CIR Addition integration notices two seconds after joining when the corresponding mods are installed. The Create notice links to the project repository. <br> 玩家进服两秒后会收到已安装的机械动力及 Create CIR Addition 联动提示。机械动力提示附带项目仓库链接。
+
 ## 0.4.3beta (2026-12-05)
 
 - The attack/use selector on the fake-player Actions page displays its label once. <br> 假人动作页的攻击／使用切换按钮只显示一次当前动作名称。

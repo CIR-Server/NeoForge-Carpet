@@ -1,4 +1,6 @@
 {
+  "login.create": "[Carpet]检测到已安装机械动力Mod，自动激活相关规则，并支持追踪动态结构实体，列车时刻表保护等，/lifetime 现可追踪机械动力原因的实体产生与消失，详情请访问%s。",
+  "login.cir_addition": "[Carpet]检测到Create CIR Addition，自动激活相关规则权限等级划分，启用回收垃圾桶多批次，/lifetime支持追踪垃圾清理事件。",
   "profile.start_health": "开始采样未来 %s 刻的服务端耗时。",
   "profile.start_entities": "开始采样未来 %s 刻的实体耗时。",
   "profile.average": "%s 刻的服务端平均耗时 — %s",

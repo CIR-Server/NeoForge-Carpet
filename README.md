@@ -12,7 +12,7 @@
 NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github.com/gnembon/fabric-carpet) for Minecraft 1.21.1. It brings Carpet's server-side rules, diagnostics, fake players and Scarpet to NeoForge, with optional client-side UI and rendering.
 
 > [!WARNING]
-> **Beta build.** Back up your world before installing or upgrading, and test on a copy of the save. Do not install it alongside Rolling Gate, Carpet Neoforged, Bedsheet or Curtain.
+> Back up your world before installing or upgrading, and test on a copy of the save. Do not install it alongside Rolling Gate, Carpet Neoforged, Bedsheet or Curtain.
 
 ### Requirements and installation
 
@@ -27,7 +27,9 @@ NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github
 
 Optional integrations and tested versions are listed in the shared [optional integrations table](#integrations).
 
-### What changed in 0.4.0beta
+When the server has Create or Create CIR Addition, players receive a localized notice about each installed integration two seconds after joining. The Create notice links to this repository.
+
+### Highlights
 
 - The fake-player **Actions** page now toggles attack/use, movement and jump actions between **Run** and **Stop** for continuous and interval modes. One-shot actions grey out for four ticks. Changing a preceding control force-stops the old action on the server.
 - **Jump** is a separate action with once, continuous and interval modes. A red **Stop all actions** row runs `/player <name> stop`.
@@ -62,7 +64,7 @@ The project is licensed under the [MIT License](LICENSE), the same license as Fa
 NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) 的非官方 NeoForge 移植版，面向 Minecraft 1.21.1。它把 Carpet 的服务端规则、诊断、假人和 Scarpet 带到 NeoForge，并提供可选的客户端界面与渲染。
 
 > [!WARNING]
-> **Beta 测试版。** 安装或升级前请备份存档，并在副本上测试。不要与 Rolling Gate、Carpet Neoforged、Bedsheet 或 Curtain 同时安装。
+> 安装或升级前请备份存档，并在副本上测试。不要与 Rolling Gate、Carpet Neoforged、Bedsheet 或 Curtain 同时安装。
 
 ### 环境与安装
 
@@ -77,7 +79,9 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 
 可选联动及已测试版本见共用[可选联动表](#integrations)。
 
-### 0.4.0beta 变更
+服务端安装机械动力或 Create CIR Addition 时，玩家进服两秒后会收到对应的联动说明。机械动力提示附有本项目仓库的链接。
+
+### 功能亮点
 
 - 假人**动作**页在持续/间隔模式下，把攻击/使用、移动和跳跃在执行与停止之间切换。单次动作按下后置灰 4 tick。修改前置控件时，服务端会强制停止旧动作。
 - **跳跃**是独立动作，支持单次、持续和间隔。最后一行红色“终止一切动作”会执行 `/player <名字> stop`。

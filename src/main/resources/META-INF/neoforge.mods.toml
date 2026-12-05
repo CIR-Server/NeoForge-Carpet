@@ -9,8 +9,8 @@ displayName = "NeoForge Carpet"
 authors = "Real_Infinistar"
 logoFile = "neoforge-carpet-logo.png"
 description = '''
-Beta test release. Back up your world save before using this build.
-Beta 测试版。使用前请先备份存档。
+Back up your world save before installing or upgrading.
+安装或升级前请先备份存档。
 
 An unofficial NeoForge port of Fabric Carpet. It includes the core diagnostics, fake players, Scarpet scripting and gameplay rules for Minecraft 1.21.1.
 Portions of the code were generated with AI assistance from DeepSeek and OpenAI Codex (GPT-6).

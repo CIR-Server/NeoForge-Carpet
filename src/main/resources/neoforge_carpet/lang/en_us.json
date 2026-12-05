@@ -1,4 +1,6 @@
 {
+  "login.create": "[Carpet] Create detected. Create integration rules are available, including contraption tracking and train schedule protection. /lifetime can identify Create-related entity spawns and removals. Learn more at %s.",
+  "login.cir_addition": "[Carpet] Create CIR Addition detected. Command permission levels and multi-batch item recovery are active. /lifetime can track item cleanup events.",
   "profile.start_health": "Sampling server tick health for %s ticks.",
   "profile.start_entities": "Sampling entity ticks for %s ticks.",
   "profile.average": "Average server tick over %s ticks — %s",
