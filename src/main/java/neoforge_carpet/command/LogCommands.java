@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import neoforge_carpet.compat.CirStorageSyncStats;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.MetricsHud;
 import neoforge_carpet.metrics.MetricsHud.Kind;
@@ -16,6 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.DyeColor;
+import net.neoforged.fml.ModList;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -157,6 +159,9 @@ final class LogCommands {
             MetricsHud.unsubscribe(player, kind);
             return reply(source, language.text("log.disabled", kind.commandName()));
         }
+        if (!canSubscribe(source, kind)) {
+            return 0;
+        }
         String option = inheritedMobcapsOption(player, kind);
         MetricsHud.subscribe(player, kind, option);
         return reply(source, enabledMessage(language, kind, option));
@@ -197,6 +202,9 @@ final class LogCommands {
             throws CommandSyntaxException {
         CarpetLanguage language = CarpetLanguage.forSource(source);
         Kind kind = requireLogger(source, loggerName);
+        if (!canSubscribe(source, kind)) {
+            return 0;
+        }
         String option = normalizeOption(language, kind, rawOption);
         MetricsHud.subscribe(player, kind, option);
         if (player == source.getPlayer()) {
@@ -206,6 +214,15 @@ final class LogCommands {
         return reply(source, kind.hasOptions()
                 ? language.text("log.subscribed_to_option", name, kind.commandName(), option)
                 : language.text("log.subscribed_to", name, kind.commandName()));
+    }
+
+    private static boolean canSubscribe(CommandSourceStack source, Kind kind) {
+        if (kind != Kind.CIR_STORAGE_SYNC || CirStorageSyncStats.available()) {
+            return true;
+        }
+        String key = ModList.get().isLoaded("create_cir_addition") ? "cir.storage_sync_unavailable" : "rules.cir_required";
+        source.sendFailure(CarpetLanguage.forSource(source).text(key));
+        return false;
     }
 
     private static int unsubscribe(CommandSourceStack source, ServerPlayer player, Kind kind) {

@@ -17,6 +17,7 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
@@ -53,7 +54,9 @@ public final class LifetimeCommands {
                 .requires(source -> CarpetSettings.allows(source, CarpetSettings.commandLifeTime))
                 .executes(context -> report(context.getSource(), null, null, "all", false))
                 .then(literal("realtime").executes(context -> report(context.getSource(), null, null, "all", true)))
-                .then(literal("sable").executes(context -> structureReport(context.getSource())))
+                .then(literal("sable").executes(context -> sableReport(context.getSource())))
+                .then(literal("create").executes(context -> createReport(context.getSource(), false)))
+                .then(literal("createTrains").executes(context -> createReport(context.getSource(), true)))
                 .then(LifetimeDiagnosticsCommands.filterCommand())
                 .then(LifetimeDiagnosticsCommands.recorderCommand())
                 .then(literal("tracking").executes(context -> trackingStatus(context.getSource()))
@@ -66,7 +69,7 @@ public final class LifetimeCommands {
                 .then(entity));
     }
 
-    private static int structureReport(CommandSourceStack source) {
+    private static int sableReport(CommandSourceStack source) {
         var language = CarpetLanguage.forSource(source);
         if (!ModList.get().isLoaded("sable")) {
             source.sendFailure(language.text("lifetime.sable_missing"));
@@ -82,12 +85,45 @@ public final class LifetimeCommands {
         tell(source, language.text("lifetime.sable_total", dimension.location().toString(),
                 population.existing(), population.loaded()));
         var run = LifetimeTracker.forServer(source.getServer());
-        if (run == null) {
-            return tell(source, language.text("lifetime.never_started"));
+        return tell(source, run == null ? language.text("lifetime.never_started")
+                : structureChanges(language, run.structures.get(dimension)));
+    }
+
+    private static int createReport(CommandSourceStack source, boolean trainsOnly) {
+        var language = CarpetLanguage.forSource(source);
+        if (!ModList.get().isLoaded("create")) {
+            source.sendFailure(language.text("lifetime.create_missing"));
+            return 0;
         }
-        var counts = run.structures.get(dimension);
-        return tell(source, language.text("lifetime.sable_changes", counts == null ? 0L : counts.added,
-                counts == null ? 0L : counts.removed));
+        var level = source.getLevel();
+        var trains = CreateStructureTracker.trainPopulation(level);
+        if (trains == null) {
+            source.sendFailure(language.text("lifetime.create_unavailable"));
+            return 0;
+        }
+        var dimension = level.dimension();
+        var run = LifetimeTracker.forServer(source.getServer());
+        tell(source, language.text(trainsOnly ? "lifetime.create_trains_title" : "lifetime.create_title",
+                dimension.location().toString()));
+        var trainLine = language.text("lifetime.create_trains_total", trains.existing(), trains.loaded());
+        if (run != null) {
+            trainLine.append(" · ").append(structureChanges(language, run.createTrains.get(dimension)));
+        }
+        tell(source, trainLine);
+        if (!trainsOnly) {
+            var contraptions = CreateStructureTracker.contraptionPopulation(level);
+            var line = language.text("lifetime.create_other_total", contraptions.existing(), contraptions.loaded());
+            if (run != null) {
+                line.append(" · ").append(structureChanges(language, run.createStructures.get(dimension)));
+            }
+            tell(source, line);
+        }
+        return run == null ? tell(source, language.text("lifetime.never_started")) : 1;
+    }
+
+    private static MutableComponent structureChanges(CarpetLanguage language, LifetimeTracker.StructureChanges counts) {
+        return language.text("lifetime.structure_changes", counts == null ? 0L : counts.added,
+                counts == null ? 0L : counts.removed);
     }
 
     private static int trackingStatus(CommandSourceStack source) {

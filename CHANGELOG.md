@@ -1,5 +1,23 @@
 # Changelog / 更新日志
 
+## 0.4.3beta (2026-12-05)
+
+- Create CIR Addition's recovery bin retains successive batches with their original expiry. Open menus preserve slot positions, and a partial claim leaves the rest available. <br> Create CIR Addition 回收箱保留连续清理的各批次与原到期时间。已打开窗口保持槽位顺序，背包空间不足时可继续领取剩余物品。
+- Lifetime distinguishes CIR manual recovery, high-MSPT automatic recovery and forced deletion. <br> Lifetime 区分 CIR 手动回收、高 MSPT 自动回收和强制清除。
+- Added the level-four `cirRedstoneLinkOptimization` and `cirQuantumScan` permission rules and `/log cirStorageSync` for CIR mounted storage compression metrics. <br> 新增默认 4 级的 `cirRedstoneLinkOptimization`、`cirQuantumScan` 和用于显示 CIR 随车库存压缩统计的 `/log cirStorageSync`。
+
+## 0.4.2beta (2026-12-05)
+
+- Added `createContraptionDrillStoneHardness`. When enabled, mechanical drills on Create contraptions use stone hardness for breakable blocks. The rule defaults to `false`. <br> 新增 `createContraptionDrillStoneHardness`，动态结构上的动力钻头可按石头硬度开采方块，默认关闭。
+- Added command permission controls for Create CIR Addition's cleanup, force cleanup, home setup and AE2 generators. Cleanup defaults to permission level `1`. The other three default to `4`. <br> 新增 Create CIR Addition 清理、强制清理、设置主城及 AE2 发电控制权限。普通清理默认 `1` 级，其余三项默认 `4` 级。
+- Added `commandDynamicQuery`, Create transfer counters for brass funnels and smart chutes, a full-storage pause mode for moving breakers, and train control permissions. <br> 新增结构查询权限、黄铜漏斗与智能溜槽吞吐计数、动态结构满仓暂停及列车操作权限。
+
+## 0.4.1beta (2026-12-05)
+
+- `/lifetime create` reports trains and other contraptions separately, and `/lifetime createTrains` counts whole trains in the current dimension. <br> `/lifetime create` 分开统计列车和其他动态结构，`/lifetime createTrains` 单独查看当前维度的列车，每列计一次。
+- `/dynamic create [dimension]` and `/dynamic sable [dimension]` list world coordinates for loaded and saved structures. <br> `/dynamic create [维度]` 和 `/dynamic sable [维度]` 列出已加载结构和存档中结构的世界坐标。
+- `/dynamic remove` removes one structure occupying the specified block. Train removal requires manual disassembly. The `commandDynamicRemove` rule defaults to `ops`. <br> `/dynamic remove` 清除占用指定坐标的一个结构。列车须手动拆解。权限规则 `commandDynamicRemove` 默认设为 `ops`。
+
 ## 0.4.0beta (2026-12-05)
 
 **Beta test build for Minecraft 1.21.1 and NeoForge 21.1.267+.** Back up your world before upgrading. The network protocol remains compatible with `0.2.1`.

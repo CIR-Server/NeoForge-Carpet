@@ -22,7 +22,7 @@ NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github
 
 1. Back up the world.
 2. Put the same NeoForge Carpet JAR in the `mods/` folder on the client and the server for the full fake-player UI and client-side rules. A vanilla client can still use server commands and the main fake-player inventory.
-3. Restart and confirm the log shows `NeoForge Carpet 0.4.0beta`.
+3. Restart and confirm the version in the log matches the installed NeoForge Carpet JAR.
 4. Remove older NeoForge Carpet JARs; do not run two versions side by side.
 
 Optional integrations and tested versions are listed in the shared [optional integrations table](#integrations).
@@ -72,7 +72,7 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 
 1. 备份存档。
 2. 客户端和服务端都要把同一份 NeoForge Carpet JAR 放进 `mods/`，才能获得完整的假人界面和客户端规则。原版客户端仍可使用服务端指令和假人主背包。
-3. 重启后确认日志显示 `NeoForge Carpet 0.4.0beta`。
+3. 重启后确认日志中的 NeoForge Carpet 版本与安装的 JAR 一致。
 4. 删除旧的 NeoForge Carpet JAR，不要同时运行两个版本。
 
 可选联动及已测试版本见共用[可选联动表](#integrations)。
@@ -122,6 +122,7 @@ Source order: **原创 / Original** → **Fabric Carpet** → **Carpet TIS Addit
 | --- | --- | --- | --- |
 | Create | Fake players can stand on moving trains and run schedules from valid conductor seats. Lifetime recognizes machine outputs and removals. Funnels support empty shulker box transfers with `stackableShulkerBoxes`. `movableBlockEntities=true` lets pistons move item vault parts with their inventories, using Create's connectivity rules to reform the vault. Tested with Create 6.0.10. <br> 假人可站在运行中的列车上，也可在符合条件的驾驶座上执行时刻表。Lifetime 可区分机器输出和移除原因。开启 `stackableShulkerBoxes` 后支持漏斗转移成堆的空潜影盒。开启 `movableBlockEntities` 后，活塞可连同库存移动物品保险库的组件，保险库按 Create 的规则重新连接。已测试 Create 6.0.10。 | Optional / 可选 | 原创 / Original |
 | Create Aeronautics and Sable | Supports fake players on physics structures. `/lifetime sable` reports existing, loaded, added and removed structures. <br> 支持假人在物理结构上活动。`/lifetime sable` 可查询现存、已加载、本次新增和移除的结构。 | Optional / 可选 | 原创 / Original |
+| Create CIR Addition | `/carpet` controls cleanup, home setup, AE2 generator, redstone link and quantum scan permissions. Lifetime tracks manual and automatic recovery and forced removal. The CIR recovery bin keeps unclaimed items from consecutive cleanups until each batch's original expiry. Reopen the bin to see newly added batches. Tested with 3.5.0fix. <br> 可用 `/carpet` 设置清理、设置主城、AE2 发电、红石链路优化与量子环扫描权限。Lifetime 会区分手动回收、自动回收与强制清除。CIR 回收箱保留连续清理中尚未领取的物品，各批次沿用原到期时间。重新打开回收箱即可查看新增批次。已测试 3.5.0fix。 | Optional / 可选 | 原创 / Original |
 | Create: Enchantment Industry (CEI) | Lifetime identifies experience orbs released from open fluid pipes. <br> Lifetime 可识别敞口流体管道释放的经验球。 | Optional / 可选 | 原创 / Original |
 | Inventory Profiles Next (IPN) | Sorting support for the fake player's main inventory. The equipment and action pages stay outside the sorting area. <br> 支持整理假人主背包，装备与动作页独立于整理范围。 | Optional / 可选 | 原创 / Original |
 | Curios API | The equipment page shows and edits the fake player's Curios slots. Equipping follows Curios slot rules and grants its effects. <br> 装备页可直接穿戴、取下假人的 Curios 饰品，槽位限制与饰品效果由 Curios 处理。 | Optional / 可选 | 原创 / Original |
@@ -144,6 +145,12 @@ Square brackets mark optional arguments. `/carpet <rule>` shows a rule. Operator
 | 指令 ID / Command ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `/language` | 个人语言 — Chooses the user's saved language and refreshes the Tab text. <br> 保存个人语言选择并刷新 Tab 文案。 | `auto`, `en_us`, `zh_cn`, `zh_tw` | 原创 / Original |
+| `/counter create [<x> <y> <z>]` | 机械动力吞吐计数 — Lists measurement points in the current dimension or reports the total and per-minute item rates at one point. Operators manage points. Bindings persist across restarts and counts reset. <br> 列出当前维度的计数点，或查看单点的总量及各物品每分钟通过量。管理员可管理计数点。重启后保留坐标，计数从零开始。 | `realtime`, `add`, `remove`, `reset` after the coordinates / 跟在坐标之后 | 原创 / Original |
+| `/log cirStorageSync` | Tab CIR 随车库存压缩 — Displays CIR's cumulative mounted storage compression count, bytes saved and average compression time per packet. <br> 在 Tab 页脚显示 CIR 随车库存同步的累计压缩包数、节省的数据量和每包平均压缩耗时。 | Toggle / 开关 | 原创 / Original |
+| `/lifetime create` | Create 动态结构统计 — Reports trains and other contraptions separately in this dimension. Ordinary contraptions count toward the existing total once observed on this server run. <br> 分别显示本维度列车和其他动态结构的现存、已加载及本次追踪加入和移除数量。其他结构在本次服务器运行中加载过后计入现存。 | — | 原创 / Original |
+| `/lifetime createTrains` | Create 列车统计 — Counts registered trains in this dimension. A train counts as loaded when at least one of its carriages is loaded here. <br> 单独统计本维度的列车，每列计一次。有至少一节车厢在本维度加载的列车计入已加载。 | — | 原创 / Original |
+| `/dynamic <create\|sable> [dimension]` | 结构坐标 — Lists world coordinates for Create contraptions and trains or Sable physics structures. Defaults to the command source's dimension. Unloaded entries show saved positions. <br> 列出机械动力动态结构与列车，或 Sable 物理结构的世界坐标。省略维度时使用指令所在维度，未加载的结构显示已保存的位置。 | Governed by `commandDynamicQuery` / 权限见 `commandDynamicQuery` | 原创 / Original |
+| `/dynamic remove <create\|sable> <x> <y> <z>` | 按坐标清除结构 — Removes one loaded structure occupying the specified block in the command source's dimension. Use Create's manual disassembly for trains. <br> 清除指令所在维度中占用指定方块坐标的一个已加载结构。列车请使用 Create 的手动拆解功能。 | Governed by `commandDynamicRemove` / 权限见 `commandDynamicRemove` | 原创 / Original |
 | `/carpet` | 规则菜单 — Opens the rules and diagnostics menu or filters the registered rules. <br> 打开规则和诊断菜单，或筛选已注册规则。 | `list`, `list defaults`, `list <category or keyword>` | Fabric Carpet |
 | `/carpet setDefault` and `removeDefault` | 设置与重置启动默认值 — Saves a startup value in `neoforge_carpet-server.toml` or restores the built-in default. `/carpet <rule> <value>` applies for the current session. <br> 在 `neoforge_carpet-server.toml` 保存启动默认值，或恢复内置默认值。`/carpet <规则> <值>` 在本次开服期间生效。 | `setDefault <rule> <value>`, `removeDefault <rule>` | Fabric Carpet |
 | `/carpet tps` | TPS / MSPT 查询 — Reports server tick rate and tick time. <br> 查询服务端刻速和每刻耗时。 | — | Fabric Carpet |
@@ -232,6 +239,18 @@ The default is shown in parentheses. Permission rules accept `true`, `false`, `o
 | 规则 ID / Rule ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `announceSettingChanges` | 规则修改通报 — Broadcasts successful `/carpet` rule changes. `true` sends to every player, `ops` to permission level 1 or higher, and `false` disables announcements. <br> 广播成功的 `/carpet` 规则修改。`true` 全服可见，`ops` 权限等级 1 及以上，`false` 关闭。 | `true` / `ops` / `false` (`false`) | 原创 / Original |
+| `commandDynamicQuery` | 结构查询权限 — Sets the minimum permission level for the Create and Sable coordinate queries. <br> 设置查询 Create 和 Sable 结构坐标的最低权限等级。 | `true` (default / 默认), `ops`, `1`, `2`, `3`, `4` | 原创 / Original |
+| `commandDynamicRemove` | 结构清除权限 — Controls access to `/dynamic remove`. <br> 控制 `/dynamic remove` 的使用权限。 | `true`, `ops` (default / 默认), `1`, `2`, `3`, `4` | 原创 / Original |
+| `createTransferCounters` | 机械动力吞吐计数 — Counts items actually transferred at registered brass funnels and smart chute outputs, including transfers into containers. Use `/counter create <x> <y> <z> add` to register a point. <br> 统计已登记黄铜漏斗及智能溜槽出口实际搬运的物品，包括转入容器的物品。用 `/counter create <x> <y> <z> add` 登记计数点。 | `true` / `false` (`false`) | 原创 / Original |
+| `createContraptionOverflow` | 动态结构满仓暂停 — With `pause`, a moving drill or saw waits before breaking a block when its mounted inventory is full, then retries when space frees up. Uses Create's stall behavior and requires mounted storage with native item collection enabled. `drop` uses Create's usual overflow drops. <br> `pause` 会在移动钻头或动力锯破坏方块前检查随车库存，满仓时使用 Create 的停机机制等候，有空位后重试。需要随车库存并开启 Create 的原生收集。`drop` 沿用 Create 的溢出掉落。 | `drop` (default / 默认), `pause` | 原创 / Original |
+| `createContraptionDrillStoneHardness` | 动态结构钻头统一硬度 — Mechanical drills mounted on Create contraptions calculate breaking time with stone hardness for all blocks they can break. Bedrock and other protected blocks retain Create's usual protection. <br> Create 动态结构上的动力钻头按石头硬度计算所有可破坏方块的钻掘耗时。基岩等方块沿用 Create 的破坏限制。 | `true` / `false` (`false`) | 原创 / Original |
+| `createTrainControlPermission` | 列车操作权限 — Controls manual driving and assigning or retrieving schedules. `owner` allows the train owner and operators. `ops` allows operators. Automated scheduling and seated fake conductors use their usual behavior. <br> 管理手动驾驶与交付、取回时刻表的权限。`owner` 允许所有者与管理员，`ops` 仅允许管理员。自动调度和就座的假人司机照常运行。 | `true` (default / 默认), `owner`, `ops` | 原创 / Original |
+| `cirCleanup` | CIR 清理权限 — Sets access to Create CIR Addition's `/cir cleanup`. <br> 设置 Create CIR Addition 的 `/cir cleanup` 执行权限。 | `true`, `ops`, `1` (default / 默认), `2`, `3`, `4` | 原创 / Original |
+| `cirForceCleanup` | CIR 强制清理权限 — Sets access to `/cir forceCleanup`. <br> 设置 `/cir forceCleanup` 执行权限。 | `true`, `ops`, `1`, `2`, `3`, `4` (default / 默认) | 原创 / Original |
+| `cirSetHome` | CIR 设置主城权限 — Sets access to `/cir setHome`. <br> 设置 `/cir setHome` 执行权限。 | `true`, `ops`, `1`, `2`, `3`, `4` (default / 默认) | 原创 / Original |
+| `ae2Generators` | CIR AE2 发电控制权限 — Sets access to `/cir ae2Generator` and its subcommands. <br> 设置 `/cir ae2Generator` 及其子命令的执行权限。 | `true`, `ops`, `1`, `2`, `3`, `4` (default / 默认) | 原创 / Original |
+| `cirRedstoneLinkOptimization` | CIR 红石链路优化权限 — Sets access to `/cir redstoneLinkOptimization`. <br> 设置 `/cir redstoneLinkOptimization` 执行权限。 | `true`, `ops`, `1`, `2`, `3`, `4` (default / 默认) | 原创 / Original |
+| `cirQuantumScan` | CIR 量子环扫描权限 — Sets access to `/cir quantum scan`. <br> 设置 `/cir quantum scan` 执行权限。 | `true`, `ops`, `1`, `2`, `3`, `4` (default / 默认) | 原创 / Original |
 | `carpetCommandPermissionLevel` | 规则修改权限 — Controls who may change Carpet rules. <br> 控制谁可以修改 Carpet 规则。 | Permission / 权限 (`ops`) | Fabric Carpet |
 | `commandDraw` | 绘制权限 — Controls operator access to `/draw`. <br> 控制管理员使用绘制指令的权限。 | Permission / 权限 (`ops`) | Fabric Carpet |
 | `commandDistance` | 距离指令权限 — Controls access to the distance command. <br> 控制使用距离指令的权限。 | Permission / 权限 (`true`) | Fabric Carpet |

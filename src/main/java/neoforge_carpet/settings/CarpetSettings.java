@@ -116,6 +116,35 @@ public final class CarpetSettings {
                     true, "true", "ops", "false");
     public static final Setting<String> commandLifeTime =
             Setting.permission("commandLifeTime", COMMAND, "rules.command_lifetime", "ops");
+    public static final Setting<String> commandDynamicRemove =
+            Setting.text("commandDynamicRemove", COMMAND, "rules.command_dynamic_remove", "ops",
+                    true, "true", "ops", "1", "2", "3", "4");
+    public static final Setting<String> commandDynamicQuery =
+            Setting.text("commandDynamicQuery", COMMAND, "rules.command_dynamic_query", "true",
+                    true, "true", "ops", "1", "2", "3", "4");
+    public static final Setting<Boolean> createTransferCounters =
+            Setting.bool("createTransferCounters", List.of("command", "create"), "rules.create_transfer_counters", false);
+    public static final Setting<String> createContraptionOverflow =
+            Setting.text("createContraptionOverflow", List.of("feature", "create"), "rules.create_contraption_overflow",
+                    "drop", true, "drop", "pause");
+    public static final Setting<Boolean> createContraptionDrillStoneHardness =
+            Setting.bool("createContraptionDrillStoneHardness", List.of("feature", "create"),
+                    "rules.create_contraption_drill_stone_hardness", false);
+    public static final Setting<String> createTrainControlPermission =
+            Setting.text("createTrainControlPermission", List.of("command", "create"), "rules.create_train_control_permission",
+                    "true", true, "true", "owner", "ops");
+    public static final Setting<String> cirCleanup =
+            cirPermission("cirCleanup", "rules.cir_cleanup", "1");
+    public static final Setting<String> cirForceCleanup =
+            cirPermission("cirForceCleanup", "rules.cir_force_cleanup", "4");
+    public static final Setting<String> cirSetHome =
+            cirPermission("cirSetHome", "rules.cir_set_home", "4");
+    public static final Setting<String> ae2Generators =
+            cirPermission("ae2Generators", "rules.cir_ae2_generators", "4");
+    public static final Setting<String> cirRedstoneLinkOptimization =
+            cirPermission("cirRedstoneLinkOptimization", "rules.cir_redstone_link_optimization", "4");
+    public static final Setting<String> cirQuantumScan =
+            cirPermission("cirQuantumScan", "rules.cir_quantum_scan", "4");
     public static final Setting<Boolean> lifeTimeTrackerConsidersMobcap =
             Setting.bool("lifeTimeTrackerConsidersMobcap", COMMAND, "rules.lifetime_considers_mobcap", false);
     public static final Setting<String> commandProfile =
@@ -322,6 +351,11 @@ public final class CarpetSettings {
     }
 
     private CarpetSettings() {
+    }
+
+    private static Setting<String> cirPermission(String name, String description, String defaultLevel) {
+        return Setting.text(name, List.of("command", "create", "cir"), description, defaultLevel, true,
+                "true", "ops", "1", "2", "3", "4");
     }
 
     private static String parseShulkerBoxLimit(String input) {

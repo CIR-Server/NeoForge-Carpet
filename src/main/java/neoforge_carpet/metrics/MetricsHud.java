@@ -1,5 +1,6 @@
 package neoforge_carpet.metrics;
 
+import neoforge_carpet.compat.CirStorageSyncStats;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.lifetime.LifetimePresentation;
@@ -58,6 +59,7 @@ public final class MetricsHud {
         TPS("tps", "", new String[0]),
         SERVER_LOAD("serverLoad", "", new String[0]),
         PACKETS("packets", "", new String[0]),
+        CIR_STORAGE_SYNC("cirStorageSync", "", new String[0]),
         LIFETIME("lifetime", "", new String[0]),
         MOBCAPS("mobcaps", "dynamic", new String[]{"dynamic", "overworld", "nether", "end"}),
         CARPET_LEGACY_MOBCAPS("carpetLegacyMobcaps", "dynamic",
@@ -98,7 +100,7 @@ public final class MetricsHud {
 
         /** True for loggers delivered through the Tab footer instead of chat. */
         public boolean isHud() {
-            return this == TPS || this == SERVER_LOAD || this == PACKETS || this == MOBCAPS
+            return this == TPS || this == SERVER_LOAD || this == PACKETS || this == CIR_STORAGE_SYNC || this == MOBCAPS
                     || this == CARPET_LEGACY_MOBCAPS || this == COUNTER || this == LIFETIME;
         }
     }
@@ -346,6 +348,9 @@ public final class MetricsHud {
         if (subscription.has(Kind.PACKETS)) {
             appendLine(footer, samples.packets());
         }
+        if (subscription.has(Kind.CIR_STORAGE_SYNC)) {
+            appendLine(footer, samples.cirStorageSync(language));
+        }
         if (subscription.has(Kind.LIFETIME)
                 && CarpetSettings.allows(player.createCommandSourceStack(), CarpetSettings.commandLifeTime)) {
             appendLine(footer, samples.lifetime(player.serverLevel(), language));
@@ -449,9 +454,11 @@ public final class MetricsHud {
         private final Map<CarpetLanguage, Map<ResourceKey<Level>, Component>> lifetimes = new HashMap<>();
         private final Map<CarpetLanguage, Map<DyeColor, Component>> counters = new HashMap<>();
         private final Map<CarpetLanguage, Component> loadLines = new HashMap<>();
+        private final Map<CarpetLanguage, Component> cirStorageSyncLines = new HashMap<>();
         private Component tps;
         private Component packets;
         private ServerMetrics.LoadSample load;
+        private CirStorageSyncStats cirStorageSync;
 
         private Samples(MinecraftServer server) {
             this.server = server;
@@ -477,6 +484,13 @@ public final class MetricsHud {
                         .withStyle(ChatFormatting.WHITE);
             }
             return packets;
+        }
+
+        private Component cirStorageSync(CarpetLanguage language) {
+            if (cirStorageSync == null) {
+                cirStorageSync = CirStorageSyncStats.read();
+            }
+            return cirStorageSyncLines.computeIfAbsent(language, cirStorageSync::format);
         }
 
         private Component mobcaps(ServerLevel level, boolean legacy, CarpetLanguage language) {

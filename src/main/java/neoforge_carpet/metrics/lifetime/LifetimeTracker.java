@@ -50,7 +50,8 @@ public final class LifetimeTracker {
         ITEM_EXPIRED(0xD7AA70), ITEM_MERGED(0x69CADE), PLAYER_PICKUP(0x8AF1B0), HOPPER(0x9AABBD),
         CREATE_BELT(0x54BFEA), CREATE_FUNNEL(0xEAB65A), CREATE_CHUTE(0x9EB6D5), CREATE_FAN(0xFF9F62),
         CREATE_CRUSHER(0xE584AB), CREATE_CRUSHER_NO_RECIPE(0xD99CFF), CREATE_CONTRAPTION(0x77DAA4), EXPLOSION(0xFF5555),
-        LAVA(0xDC4D28), FIRE(0xFFAA00), CACTUS(0x55FF55), VOID(0xAA00AA), COMMAND_CLEANUP(0x9893FF);
+        LAVA(0xDC4D28), FIRE(0xFFAA00), CACTUS(0x55FF55), VOID(0xAA00AA), COMMAND_CLEANUP(0x9893FF),
+        CIR_MANUAL_CLEANUP(0x71BFFA), CIR_AUTO_CLEANUP(0xF5BE62), CIR_FORCE_CLEANUP(0xFF5555);
 
         final int color;
 
@@ -87,6 +88,7 @@ public final class LifetimeTracker {
     }
 
     public static void clear(MinecraftServer server) {
+        CreateStructureTracker.clear(server);
         Run current = forServer(server);
         if (current != null) {
             current.stopRecording();
@@ -130,6 +132,7 @@ public final class LifetimeTracker {
     }
 
     public static void entityJoined(EntityJoinLevelEvent event) {
+        CreateStructureTracker.entityJoined(event);
         Run current = active(event.getLevel());
         if (current == null) {
             return;
@@ -204,6 +207,7 @@ public final class LifetimeTracker {
     }
 
     public static void entityLeft(EntityLeaveLevelEvent event) {
+        CreateStructureTracker.entityLeft(event);
         Run current = active(event.getLevel());
         if (current != null) {
             finishObservation(current, event.getLevel(), event.getEntity(), null);
@@ -331,12 +335,7 @@ public final class LifetimeTracker {
     public static void structureChanged(Level level, boolean added) {
         Run current = active(level);
         if (current != null) {
-            StructureChanges changes = current.structures.computeIfAbsent(level.dimension(), unused -> new StructureChanges());
-            if (added) {
-                changes.added++;
-            } else {
-                changes.removed++;
-            }
+            current.structures.computeIfAbsent(level.dimension(), unused -> new StructureChanges()).record(added);
         }
     }
 
@@ -365,6 +364,8 @@ public final class LifetimeTracker {
         final Map<ResourceKey<Level>, Map<EntityType<?>, Stats>> byDimension = new HashMap<>();
         final Map<ResourceKey<Level>, Map<Item, Stats>> itemsByDimension = new HashMap<>();
         final Map<ResourceKey<Level>, StructureChanges> structures = new HashMap<>();
+        final Map<ResourceKey<Level>, StructureChanges> createStructures = new HashMap<>();
+        final Map<ResourceKey<Level>, StructureChanges> createTrains = new HashMap<>();
         final Int2ObjectOpenHashMap<Observation> observations = new Int2ObjectOpenHashMap<>();
         // A spawn can be cancelled before the join event; the hint must not retain the entity.
         final Map<Entity, SpawnHint> spawnHints = new WeakHashMap<>();
@@ -429,6 +430,14 @@ public final class LifetimeTracker {
     static final class StructureChanges {
         long added;
         long removed;
+
+        void record(boolean addition) {
+            if (addition) {
+                added++;
+            } else {
+                removed++;
+            }
+        }
     }
 
     static final class Stats {

@@ -27,13 +27,17 @@ public final class HopperCounter {
         }
     }
 
-    private final DyeColor color;
+    private final Component label;
     private final Object2LongMap<Item> counter = new Object2LongLinkedOpenHashMap<>();
     private long startTick = -1;
     private long startNanos;
 
     private HopperCounter(DyeColor color) {
-        this.color = color;
+        this(Component.literal(color.getName()).withColor(color.getTextColor()));
+    }
+
+    HopperCounter(Component label) {
+        this.label = label;
     }
 
     public static HopperCounter getCounter(DyeColor color) {
@@ -41,12 +45,15 @@ public final class HopperCounter {
     }
 
     public void add(MinecraftServer server, ItemStack stack) {
+        add(server, stack.getItem(), stack.getCount());
+    }
+
+    void add(MinecraftServer server, Item item, int count) {
         if (startTick < 0) {
             startTick = server.overworld().getGameTime();
             startNanos = System.nanoTime();
         }
-        Item item = stack.getItem();
-        counter.put(item, counter.getLong(item) + stack.getCount());
+        counter.put(item, counter.getLong(item) + count);
     }
 
     public void reset(MinecraftServer server) {
@@ -86,32 +93,34 @@ public final class HopperCounter {
     }
 
     public List<Component> format(MinecraftServer server, boolean realtime, CarpetLanguage language) {
+        return format(server, realtime, language, false);
+    }
+
+    List<Component> format(MinecraftServer server, boolean realtime, CarpetLanguage language, boolean perMinute) {
         if (startTick < 0) {
-            return List.of(language.text("counter.not_started", colorLabel()));
+            return List.of(language.text("counter.not_started", label));
         }
         long ticks = elapsedTicks(server, realtime);
+        int rateInterval = perMinute ? TICKS_PER_MINUTE : TICKS_PER_HOUR;
         long total = getTotalItems();
         List<Component> lines = new ArrayList<>();
-        lines.add(language.text("counter.summary", colorLabel(), Long.toString(total),
-                String.format(Locale.ROOT, "%.1f", rate(total, ticks)),
+        lines.add(language.text(perMinute ? "counter.summary_per_minute" : "counter.summary", label, Long.toString(total),
+                String.format(Locale.ROOT, "%.1f", rate(total, ticks, rateInterval)),
                 String.format(Locale.ROOT, "%.2f", (double) ticks / TICKS_PER_MINUTE),
                 language.string(realtime ? "counter.realtime" : "counter.game_time")));
         counter.object2LongEntrySet().stream()
                 .sorted((a, b) -> Long.compare(b.getLongValue(), a.getLongValue()))
-                .map(entry -> language.text("counter.item", Component.translatable(entry.getKey().getDescriptionId()),
-                        Long.toString(entry.getLongValue()), String.format(Locale.ROOT, "%.1f", rate(entry.getLongValue(), ticks))))
+                .map(entry -> language.text(perMinute ? "counter.item_per_minute" : "counter.item",
+                        Component.translatable(entry.getKey().getDescriptionId()), Long.toString(entry.getLongValue()),
+                        String.format(Locale.ROOT, "%.1f", rate(entry.getLongValue(), ticks, rateInterval))))
                 .forEach(lines::add);
         return lines;
     }
 
     public Component formatBrief(MinecraftServer server, CarpetLanguage language) {
         long total = getTotalItems();
-        double perHour = startTick < 0 ? 0.0 : rate(total, elapsedTicks(server, false));
-        return language.text("counter.brief", colorLabel(), Long.toString(total), String.format(Locale.ROOT, "%.1f", perHour));
-    }
-
-    private Component colorLabel() {
-        return Component.literal(color.getName()).withColor(color.getTextColor());
+        double perHour = startTick < 0 ? 0.0 : rate(total, elapsedTicks(server, false), TICKS_PER_HOUR);
+        return language.text("counter.brief", label, Long.toString(total), String.format(Locale.ROOT, "%.1f", perHour));
     }
 
     private long elapsedTicks(MinecraftServer server, boolean realtime) {
@@ -121,7 +130,7 @@ public final class HopperCounter {
         return Math.max(elapsed, 1);
     }
 
-    private static double rate(long count, long ticks) {
-        return count * (double) TICKS_PER_HOUR / ticks;
+    private static double rate(long count, long ticks, int interval) {
+        return count * (double) interval / ticks;
     }
 }

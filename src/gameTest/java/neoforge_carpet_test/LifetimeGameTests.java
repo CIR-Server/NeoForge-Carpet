@@ -1,30 +1,49 @@
 package neoforge_carpet_test;
 
+import com.mojang.authlib.GameProfile;
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Stream;
 import neoforge_carpet.compat.SableSubLevels;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.MetricsHud;
 import neoforge_carpet.metrics.lifetime.LifetimePresentation;
 import neoforge_carpet.metrics.lifetime.LifetimeTracker;
+import neoforge_carpet.mixin.compat.CreateContraptionMotionAccess;
+import neoforge_carpet.script.external.Vanilla;
 import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.Container;
 import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -33,8 +52,13 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -44,12 +68,16 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.chunk.storage.RegionFile;
+import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -519,6 +547,9 @@ public final class LifetimeGameTests {
         var console = new TestConsole(test);
         if (!ModList.get().isLoaded("sable")) {
             test.assertTrue(console.run("lifetime sable").contains("Sable is not installed"), "Missing Sable feedback");
+            test.assertTrue(console.run("dynamic sable").contains("Cannot query structures"), "Missing Sable query feedback");
+            test.assertTrue(console.run("dynamic remove sable 0 0 0").contains("Cannot remove structures"),
+                    "Missing Sable removal feedback");
             test.succeed();
             return;
         }
@@ -542,6 +573,7 @@ public final class LifetimeGameTests {
         console.run("lifetime tracking restart");
         try {
             structure = assemble.invoke(null, level, pos, List.of(pos), bounds);
+            subLevelType.getMethod("setName", String.class).invoke(structure, "Sable Test Structure");
             String added = console.run("lifetime sable");
             test.assertTrue(added.contains("existing " + (before.existing() + 1))
                     && added.contains("loaded " + (before.loaded() + 1))
@@ -549,12 +581,38 @@ public final class LifetimeGameTests {
             if (ModList.get().isLoaded("create")) {
                 verifySablePhysicalOutput(test, console, subLevelType, structure, pos);
             }
-            remove.invoke(container, structure, reasons.getField("REMOVED").get(null));
+            String coordinates = commandCoordinates(pos);
+            String positions = console.run("dynamic sable " + level.dimension().location());
+            test.assertTrue(positions.contains("Sable Test Structure · " + coordinates + " · loaded"), positions);
+            String removal = console.run("dynamic remove sable " + coordinates);
+            test.assertTrue(removal.contains("Removed one structure"), removal);
             structure = null;
             String removed = console.run("lifetime sable");
             test.assertTrue(removed.contains("existing " + before.existing())
                     && removed.contains("loaded " + before.loaded())
                     && removed.contains("added 1 · removed 1"), removed);
+
+            BlockPos savedPos = test.absolutePos(new BlockPos(4, 2, 2));
+            level.setBlockAndUpdate(savedPos, Blocks.OAK_PLANKS.defaultBlockState());
+            Object savedBounds = bounds.getClass().getConstructor(BlockPos.class, BlockPos.class).newInstance(savedPos, savedPos);
+            Object saved = assemble.invoke(null, level, savedPos, List.of(savedPos), savedBounds);
+            subLevelType.getMethod("setName", String.class).invoke(saved, "Saved Sable Structure");
+            var holdingType = Class.forName("dev.ryanhcode.sable.sublevel.storage.holding.SubLevelHoldingChunkMap");
+            Object map = lookup.findVirtual(container.getClass(), "getHoldingChunkMap", MethodType.methodType(holdingType))
+                    .invoke(container);
+            var farChunk = new ChunkPos(12_801, 12_800);
+            map.getClass().getMethod("moveToUnloaded", saved.getClass(), ChunkPos.class).invoke(map, saved, farChunk);
+            String savedLine = "Saved Sable Structure · " + commandCoordinates(savedPos) + " · unloaded";
+            String holdingReport = console.run("dynamic sable");
+            test.assertTrue(holdingReport.contains(savedLine), holdingReport);
+            map.getClass().getMethod("updateChunkStatus", ChunkPos.class, boolean.class).invoke(map, farChunk, false);
+            map.getClass().getMethod("processChanges").invoke(map);
+            map.getClass().getMethod("saveAll").invoke(map);
+            UUID savedId = (UUID) subLevelType.getMethod("getUniqueId").invoke(saved);
+            Object held = map.getClass().getMethod("getHoldingSubLevel", UUID.class).invoke(map, savedId);
+            test.assertTrue(held == null, "The saved Sable fixture remained in memory");
+            String diskReport = console.run("dynamic sable");
+            test.assertTrue(diskReport.contains(savedLine) && !diskReport.contains("could not be read"), diskReport);
         } finally {
             if (structure != null) {
                 remove.invoke(container, structure, reasons.getField("REMOVED").get(null));
@@ -689,6 +747,693 @@ public final class LifetimeGameTests {
         test.succeed();
     }
 
+    @GameTest(template = "hopper_counter", batch = "dynamic_permissions")
+    public static void gatesDynamicQueriesIndependentlyOfRemoval(GameTestHelper test) {
+        var console = new TestConsole(test);
+        var query = CarpetSettings.commandDynamicQuery;
+        var remove = CarpetSettings.commandDynamicRemove;
+        String previousQuery = query.value();
+        String previousRemove = remove.value();
+        try {
+            console.run("carpet commandDynamicQuery true");
+            String publicCreate = console.run("dynamic create", 0);
+            String publicSable = console.run("dynamic sable", 0);
+            test.assertTrue(!publicCreate.isEmpty() && !publicSable.isEmpty(), "The public queries produced no output");
+            String removal = "dynamic remove create " + commandCoordinates(test.absolutePos(new BlockPos(2, 3, 2)));
+            console.run("carpet commandDynamicRemove true");
+            String publicRemoval = console.run(removal, 0);
+            console.run("carpet commandDynamicQuery 3");
+            test.assertTrue(!publicCreate.equals(console.run("dynamic create", 2))
+                    && !publicSable.equals(console.run("dynamic sable", 2)), "Level two bypassed query permission");
+            test.assertTrue(publicCreate.equals(console.run("dynamic create", 3))
+                    && publicSable.equals(console.run("dynamic sable", 3)), "Level three could not query structures");
+            test.assertTrue(publicRemoval.equals(console.run(removal, 0)), "Changing query permission altered removal");
+            if (!ModList.get().isLoaded("create")) {
+                for (String change : List.of("createTransferCounters true", "createContraptionOverflow pause",
+                        "createTrainControlPermission owner")) {
+                    test.assertTrue(console.run("carpet " + change).contains("Create is not installed!"), change);
+                }
+            }
+        } finally {
+            query.apply(previousQuery);
+            remove.apply(previousRemove);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "create_transfer_counters")
+    public static void countsOnlyCommittedBrassFunnelAndSmartChuteTransfers(GameTestHelper test) {
+        if (!ModList.get().isLoaded("create")) {
+            test.succeed();
+            return;
+        }
+        var level = test.getLevel();
+        BlockPos funnelPos = test.absolutePos(new BlockPos(3, 2, 2));
+        BlockPos chutePos = test.absolutePos(new BlockPos(5, 3, 2));
+        level.setBlockAndUpdate(funnelPos.west(), Blocks.CHEST.defaultBlockState());
+        level.setBlockAndUpdate(chutePos.below(), Blocks.CHEST.defaultBlockState());
+        var funnel = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "brass_funnel"));
+        var extracting = (BooleanProperty) funnel.getStateDefinition().getProperty("extracting");
+        level.setBlockAndUpdate(funnelPos, funnel.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST)
+                .setValue(extracting, false));
+        var chuteBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "smart_chute"));
+        level.setBlockAndUpdate(chutePos, chuteBlock.defaultBlockState().setValue(BlockStateProperties.POWERED, false));
+        test.runAfterDelay(12, () -> verifyTransferCounters(test, funnelPos, chutePos));
+    }
+
+    private static void verifyTransferCounters(GameTestHelper test, BlockPos funnelPos, BlockPos chutePos) {
+        var level = test.getLevel();
+        var console = new TestConsole(test);
+        String funnelCommand = "counter create " + commandCoordinates(funnelPos);
+        String chuteCommand = "counter create " + commandCoordinates(chutePos);
+        var rule = CarpetSettings.createTransferCounters;
+        boolean previous = rule.value();
+        boolean previousHopper = CarpetSettings.hopperCounters.value();
+        try {
+            console.run("carpet hopperCounters false");
+            console.run("carpet createTransferCounters true");
+            test.assertTrue(rule.value(), "Could not enable Create transfer counters");
+            test.assertTrue(console.run(funnelCommand + " add").contains("Registered a Create transfer counter")
+                    && console.run(chuteCommand + " add").contains("Registered a Create transfer counter"), "Registration failed");
+            var funnelChest = (Container) level.getBlockEntity(funnelPos.west());
+            var chuteChest = (Container) level.getBlockEntity(chutePos.below());
+            for (Container chest : List.of(funnelChest, chuteChest)) {
+                for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+                    chest.setItem(slot, new ItemStack(Items.IRON_INGOT, slot == 0 ? 63 : 64));
+                }
+            }
+            var insert = Class.forName("com.simibubi.create.content.logistics.funnel.AbstractFunnelBlock")
+                    .getMethod("tryInsert", Level.class, BlockPos.class, ItemStack.class, boolean.class);
+            var chuteType = Class.forName("com.simibubi.create.content.logistics.chute.ChuteBlockEntity");
+            var output = chuteType.getDeclaredMethod("handleDownwardOutput", boolean.class);
+            output.setAccessible(true);
+            var chute = level.getBlockEntity(chutePos);
+            chuteType.getMethod("setItem", ItemStack.class).invoke(chute, new ItemStack(Items.IRON_INGOT, 4));
+
+            var simulated = (ItemStack) insert.invoke(null, level, funnelPos, new ItemStack(Items.IRON_INGOT, 4), true);
+            test.assertTrue(simulated.getCount() == 3, "The brass funnel simulation found no free slot");
+            test.assertTrue((boolean) output.invoke(chute, true), "The smart chute simulation found no free slot");
+            test.assertTrue(funnelChest.getItem(0).getCount() == 63 && chuteChest.getItem(0).getCount() == 63,
+                    "A simulated transfer mutated an inventory");
+            test.assertTrue(console.run(funnelCommand).contains("Total 0") && console.run(chuteCommand).contains("Total 0"),
+                    "A simulated transfer was counted");
+
+            var remainder = (ItemStack) insert.invoke(null, level, funnelPos, new ItemStack(Items.IRON_INGOT, 4), false);
+            test.assertTrue(remainder.getCount() == 3 && (boolean) output.invoke(chute, false),
+                    "These fixtures must exercise a partial transfer");
+            test.assertTrue(funnelChest.getItem(0).getCount() == 64 && chuteChest.getItem(0).getCount() == 64,
+                    "A committed transfer did not reach its container");
+            insert.invoke(null, level, funnelPos, new ItemStack(Items.IRON_INGOT), false);
+            output.invoke(chute, false);
+            String funnelReport = console.run(funnelCommand + " realtime", 0);
+            String chuteReport = console.run(chuteCommand, 0);
+            test.assertTrue(funnelReport.contains("Total 1") && chuteReport.contains("Total 1")
+                    && chuteReport.contains("/min"), funnelReport + "\n" + chuteReport);
+            console.run(funnelCommand + " reset");
+            test.assertTrue(console.run(funnelCommand).contains("Total 0"), "Reset did not clear the count");
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("Could not exercise Create transfers", ex);
+        } finally {
+            console.run(funnelCommand + " remove");
+            console.run(chuteCommand + " remove");
+            rule.apply(previous);
+            CarpetSettings.hopperCounters.apply(previousHopper);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "create_overflow")
+    public static void movingDrillWaitsForStorageAndResumes(GameTestHelper test) throws ReflectiveOperationException {
+        if (!ModList.get().isLoaded("create")) {
+            test.succeed();
+            return;
+        }
+        String create = "com.simibubi.create.content.";
+        var contraptionType = Class.forName(create + "contraptions.Contraption");
+        var frame = Class.forName(create + "contraptions.bearing.BearingContraption")
+                .getConstructor(boolean.class, Direction.class).newInstance(false, Direction.UP);
+        Object storage = contraptionType.getMethod("getStorage").invoke(frame);
+        storage.getClass().getMethod("initialize").invoke(storage);
+        var inventory = new ItemStackHandler(1);
+        storage.getClass().getMethod("attachExternal", IItemHandlerModifiable.class).invoke(storage, inventory);
+        inventory.setStackInSlot(0, new ItemStack(Items.OAK_PLANKS, 64));
+
+        var contextType = Class.forName(create + "contraptions.behaviour.MovementContext");
+        var drillType = Class.forName(create + "kinetics.drill.DrillMovementBehaviour");
+        var drillBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "mechanical_drill"));
+        var level = test.getLevel();
+        BlockPos target = test.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(target, Blocks.OAK_PLANKS.defaultBlockState());
+        Object context = movingBreakerContext(level, frame, drillBlock, target, new Vec3(0.5, 0, 0));
+        var data = (CompoundTag) contextType.getField("data").get(context);
+        data.putInt("Progress", 9);
+        var stall = contextType.getField("stall");
+        var tickBreaker = drillType.getMethod("tickBreaker", contextType);
+        Object drill = drillType.getConstructor().newInstance();
+        var rule = CarpetSettings.createContraptionOverflow;
+        String previous = rule.value();
+        try {
+            new TestConsole(test).run("carpet createContraptionOverflow pause");
+            tickBreaker.invoke(drill, context);
+            test.assertTrue(stall.getBoolean(context) && level.getBlockState(target).is(Blocks.OAK_PLANKS),
+                    "The drill broke a block with a full inventory");
+            inventory.setStackInSlot(0, new ItemStack(Items.OAK_PLANKS, 63));
+            for (int tick = 0; tick < 6; tick++) {
+                tickBreaker.invoke(drill, context);
+            }
+            test.assertTrue(!stall.getBoolean(context) && level.getBlockState(target).isAir()
+                    && inventory.getStackInSlot(0).getCount() == 64, "The drill did not resume and collect the drop");
+        } finally {
+            rule.apply(previous);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "create_drill_hardness")
+    public static void movingDrillUsesStoneHardnessForBreakableBlocks(GameTestHelper test) throws ReflectiveOperationException {
+        var rule = CarpetSettings.createContraptionDrillStoneHardness;
+        var console = new TestConsole(test);
+        test.assertTrue(!rule.value(), "The moving drill rule should default to off");
+        if (!ModList.get().isLoaded("create")) {
+            test.assertTrue(console.run("carpet " + rule.name + " true").contains("Create is not installed!"),
+                    "The rule was available without Create");
+            test.succeed();
+            return;
+        }
+        String create = "com.simibubi.create.content.";
+        Object frame = Class.forName(create + "contraptions.bearing.BearingContraption")
+                .getConstructor(boolean.class, Direction.class).newInstance(false, Direction.UP);
+        Object drill = Class.forName(create + "kinetics.drill.DrillMovementBehaviour").getConstructor().newInstance();
+        Object saw = Class.forName(create + "kinetics.saw.SawMovementBehaviour").getConstructor().newInstance();
+        var drillBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "mechanical_drill"));
+        var sawBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "mechanical_saw"));
+        BreakStep stone = firstBreakerStep(test, frame, drill, drillBlock, Blocks.STONE);
+        BreakStep obsidian = firstBreakerStep(test, frame, drill, drillBlock, Blocks.OBSIDIAN);
+        BreakStep dirt = firstBreakerStep(test, frame, drill, drillBlock, Blocks.DIRT);
+        BreakStep sawLog = firstBreakerStep(test, frame, saw, sawBlock, Blocks.OAK_LOG);
+        test.assertTrue(stone.progress() > obsidian.progress() && dirt.progress() > stone.progress()
+                && obsidian.delay() > stone.delay() && sawLog.progress() > 0, "Unexpected native breaking progress");
+        try {
+            console.run("carpet " + rule.name + " true");
+            test.assertTrue(rule.value(), "The drill rule could not be enabled");
+            test.assertTrue(stone.equals(firstBreakerStep(test, frame, drill, drillBlock, Blocks.OBSIDIAN))
+                    && stone.equals(firstBreakerStep(test, frame, drill, drillBlock, Blocks.DIRT)),
+                    "Breakable blocks did not use the stone progress and delay");
+            test.assertTrue(firstBreakerStep(test, frame, drill, drillBlock, Blocks.BEDROCK).progress() == 0
+                    && firstBreakerStep(test, frame, drill, drillBlock, Blocks.END_PORTAL_FRAME).progress() == 0,
+                    "An unbreakable block started breaking");
+            test.assertTrue(sawLog.equals(firstBreakerStep(test, frame, saw, sawBlock, Blocks.OAK_LOG)),
+                    "The drill rule affected a moving saw");
+        } finally {
+            rule.apply(false);
+        }
+        test.succeed();
+    }
+
+    private static BreakStep firstBreakerStep(GameTestHelper test, Object frame, Object behaviour, Block machine,
+                                               Block targetBlock) throws ReflectiveOperationException {
+        var level = test.getLevel();
+        BlockPos target = test.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(target, targetBlock.defaultBlockState());
+        Object context = movingBreakerContext(level, frame, machine, target, new Vec3(1.6, 0, 0));
+        var contextType = context.getClass();
+        behaviour.getClass().getMethod("tickBreaker", contextType).invoke(behaviour, context);
+        var data = (CompoundTag) contextType.getField("data").get(context);
+        return new BreakStep(data.getInt("Progress"), data.getInt("TicksUntilNextProgress"));
+    }
+
+    private static Object movingBreakerContext(ServerLevel level, Object frame, Block machine, BlockPos target,
+                                               Vec3 motion) throws ReflectiveOperationException {
+        String contraptions = "com.simibubi.create.content.contraptions.";
+        var contraptionType = Class.forName(contraptions + "Contraption");
+        var contextType = Class.forName(contraptions + "behaviour.MovementContext");
+        var info = new StructureTemplate.StructureBlockInfo(BlockPos.ZERO, machine.defaultBlockState(), null);
+        Object context = contextType.getConstructor(Level.class, StructureTemplate.StructureBlockInfo.class, contraptionType)
+                .newInstance(level, info, frame);
+        contextType.getField("relativeMotion").set(context, motion);
+        contextType.getField("motion").set(context, motion);
+        contextType.getField("position").set(context, Vec3.atCenterOf(target));
+        ((CompoundTag) contextType.getField("data").get(context)).put("BreakingPos", NbtUtils.writeBlockPos(target));
+        return context;
+    }
+
+    private record BreakStep(int progress, int delay) {
+    }
+
+    @GameTest(template = "hopper_counter", batch = "cir_permissions")
+    public static void changesTheNativeCirCommandPermissions(GameTestHelper test) {
+        var console = new TestConsole(test);
+        var server = test.getLevel().getServer();
+        var dispatcher = server.getCommands().getDispatcher();
+        var source = server.createCommandSourceStack();
+        boolean installed = ModList.get().isLoaded("create_cir_addition");
+        var rules = Map.of("cleanup", CarpetSettings.cirCleanup, "forceCleanup", CarpetSettings.cirForceCleanup,
+                "setHome", CarpetSettings.cirSetHome, "ae2Generator", CarpetSettings.ae2Generators,
+                "redstoneLinkOptimization", CarpetSettings.cirRedstoneLinkOptimization, "quantum", CarpetSettings.cirQuantumScan);
+        for (var entry : rules.entrySet()) {
+            var rule = entry.getValue();
+            var node = dispatcher.findNode(List.of("cir", entry.getKey()));
+            String command = "carpet " + rule.name + " ";
+            if (!installed) {
+                test.assertTrue(node == null && console.run(command + "true").contains("Create CIR Addition is not installed!"),
+                        "The rule was active without the add-on: " + rule.name);
+                continue;
+            }
+            int defaultLevel = entry.getKey().equals("cleanup") ? 1 : 4;
+            test.assertTrue(rule.value().equals(Integer.toString(defaultLevel)) && node != null
+                    && !node.canUse(source.withPermission(defaultLevel - 1)) && node.canUse(source.withPermission(defaultLevel)),
+                    "Unexpected default CIR command permission: " + rule.name);
+            String previous = rule.value();
+            try {
+                List<String> choices = List.of("true", "1", "ops", "3", "4", "2");
+                int[] levels = {0, 1, 2, 3, 4, 2};
+                for (int option = 0; option < levels.length; option++) {
+                    String value = choices.get(option);
+                    console.run(command + value);
+                    test.assertTrue(rule.value().equals(value), "CIR rule rejected " + rule.name + " " + value);
+                    for (int level = 0; level <= 4; level++) {
+                        test.assertTrue(node.canUse(source.withPermission(level)) == (level >= levels[option]),
+                                "Wrong native command permission for " + rule.name + " " + value + " and level " + level);
+                    }
+                }
+                console.run(command + "false");
+                test.assertTrue(rule.value().equals("2"), "CIR rule accepted an unsupported value: " + rule.name);
+            } finally {
+                rule.apply(previous);
+            }
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "cir_cleanup_lifetime")
+    public static void recordsCirManualAutomaticAndForcedCleanup(GameTestHelper test) throws ReflectiveOperationException {
+        if (!ModList.get().isLoaded("create_cir_addition")) {
+            test.succeed();
+            return;
+        }
+        String cir = "com.cirserver.createciraddition.";
+        var binType = Class.forName(cir + "cleanup.TrashBin");
+        var clear = binType.getMethod("clear");
+        var auto = Class.forName(cir + "monitor.MsptMonitor").getDeclaredMethod("autoCleanup", MinecraftServer.class, float.class);
+        auto.setAccessible(true);
+        var config = (ModConfigSpec.BooleanValue) Class.forName(cir + "config.CirConfig")
+                .getField("CLEANUP_ON_HIGH_MSPT").get(null);
+        var force = Class.forName(cir + "cleanup.ItemCleaner").getMethod("forceCleanup", MinecraftServer.class);
+        var server = test.getLevel().getServer();
+        var position = Vec3.atCenterOf(test.absolutePos(new BlockPos(2, 3, 2)));
+        var console = new TestConsole(test);
+        boolean previous = config.get();
+
+        clear.invoke(null);
+        console.run("lifetime tracking restart");
+        try {
+            ItemEntity manual = drop(test, position, new ItemStack(Items.COBBLESTONE));
+            console.run("cir cleanup", 1);
+            test.assertTrue(manual.isRemoved(), "The level-one command did not complete ordinary cleanup");
+            assertSource(test, console, "minecraft:item minecraft:cobblestone removal", "CIR manual recovery ×1");
+
+            config.set(true);
+            ItemEntity automatic = drop(test, position, new ItemStack(Items.STICK));
+            auto.invoke(null, server, 75.0f);
+            test.assertTrue(automatic.isRemoved(), "CIR's MSPT cleanup did not run");
+            assertSource(test, console, "minecraft:item minecraft:stick removal", "CIR automatic recovery (MSPT) ×1");
+
+            ItemEntity forced = drop(test, position, new ItemStack(Items.DIRT));
+            force.invoke(null, server);
+            test.assertTrue(forced.isRemoved(), "The forced cleanup did not run");
+            assertSource(test, console, "minecraft:item minecraft:dirt removal", "CIR forced deletion ×1");
+            test.assertTrue(console.hasColor("CIR forced deletion", 0xFF5555), "Forced deletion did not use its removal color");
+        } finally {
+            config.set(previous);
+            console.run("lifetime tracking stop");
+            clear.invoke(null);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "cir_recovery_batches")
+    public static void retainsCirRecoveryBatchesWithoutRemappingOpenMenus(GameTestHelper test) throws ReflectiveOperationException {
+        if (!ModList.get().isLoaded("create_cir_addition")) {
+            test.succeed();
+            return;
+        }
+        String cleanup = "com.cirserver.createciraddition.cleanup.";
+        var binType = Class.forName(cleanup + "TrashBin");
+        var construct = binType.getConstructor(List.class, int.class);
+        var install = binType.getMethod("setInstance", binType);
+        var clear = binType.getMethod("clear");
+        var get = binType.getMethod("getItemAt", int.class);
+        var count = binType.getMethod("getTotalItems");
+        var createdAt = binType.getDeclaredField("createdAt");
+        createdAt.setAccessible(true);
+        var nativeItems = binType.getDeclaredField("items");
+        nativeItems.setAccessible(true);
+        var menu = Class.forName(cleanup + "TrashBinMenu").getConstructor(int.class, Inventory.class, Player.class);
+        var level = test.getLevel();
+        var player = new ServerPlayer(level.getServer(), level,
+                new GameProfile(UUID.randomUUID(), "CIRRecoveryTest"), ClientInformation.createDefault());
+        clear.invoke(null);
+
+        try {
+            Object first = construct.newInstance(List.of(new ItemStack(Items.IRON_INGOT, 5)), 60);
+            long deadline = createdAt.getLong(first) + 60_000;
+            install.invoke(null, first);
+            Object second = construct.newInstance(List.of(new ItemStack(Items.GOLD_INGOT, 2)), 300);
+            install.invoke(null, second);
+            test.assertTrue((int) count.invoke(second) == 2 && ((ItemStack) get.invoke(second, 0)).is(Items.IRON_INGOT)
+                    && ((ItemStack) get.invoke(second, 1)).is(Items.GOLD_INGOT), "The second batch replaced the first");
+            var opened = (AbstractContainerMenu) menu.newInstance(1, player.getInventory(), player);
+            for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
+                player.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
+            }
+            player.getInventory().setItem(0, new ItemStack(Items.IRON_INGOT, 63));
+            opened.clicked(0, 0, ClickType.PICKUP, player);
+            test.assertTrue(player.getInventory().getItem(0).getCount() == 64
+                    && opened.getSlot(0).getItem().getCount() == 4
+                    && ((ItemStack) get.invoke(first, 0)).getCount() == 4, "A partial claim lost the remainder");
+            player.getInventory().setItem(1, ItemStack.EMPTY);
+
+            Object combined = nativeItems.get(second);
+            var batches = combined.getClass().getDeclaredField("batches");
+            batches.setAccessible(true);
+            Object firstBatch = ((List<?>) batches.get(combined)).getFirst();
+            var expiresAt = firstBatch.getClass().getDeclaredField("expiresAt");
+            expiresAt.setAccessible(true);
+            test.assertTrue(expiresAt.getLong(firstBatch) == deadline, "The second cleanup extended the first batch's deadline");
+            // Expire the batch directly because the test server advances ticks faster than wall time.
+            expiresAt.setLong(firstBatch, System.currentTimeMillis() - 1);
+            test.assertTrue(((ItemStack) get.invoke(second, 0)).isEmpty()
+                    && ((ItemStack) get.invoke(second, 1)).is(Items.GOLD_INGOT),
+                    "Expiring one batch affected the wrong items");
+            Object third = construct.newInstance(List.of(new ItemStack(Items.DIAMOND)), 300);
+            install.invoke(null, third);
+            test.assertTrue((int) count.invoke(third) == 2 && ((ItemStack) get.invoke(third, 0)).is(Items.GOLD_INGOT),
+                    "The next bin did not omit the expired batch");
+
+            opened.clicked(0, 0, ClickType.PICKUP, player);
+            test.assertTrue(player.getInventory().getItem(1).isEmpty(), "An expired slot claimed a different batch");
+            opened.clicked(1, 0, ClickType.PICKUP, player);
+            test.assertTrue(player.getInventory().getItem(1).is(Items.GOLD_INGOT)
+                    && ((ItemStack) get.invoke(third, 0)).isEmpty(), "Two menus did not share the same claim");
+            var reopened = (AbstractContainerMenu) menu.newInstance(2, player.getInventory(), player);
+            test.assertTrue(reopened.getSlot(0).getItem().isEmpty() && reopened.getSlot(1).getItem().is(Items.DIAMOND),
+                    "Reopening did not show the surviving item in the new batch");
+        } finally {
+            clear.invoke(null);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "lifetime_create_structures")
+    public static void reportsCreateContraptionsAndTrains(GameTestHelper test) throws ReflectiveOperationException {
+        var console = new TestConsole(test);
+        if (!ModList.get().isLoaded("create")) {
+            test.assertTrue(console.run("lifetime create").contains("Create is not installed"), "Missing Create feedback");
+            test.assertTrue(console.run("lifetime createTrains").contains("Create is not installed"), "Missing train feedback");
+            test.assertTrue(console.run("dynamic create").contains("Cannot query structures"), "Missing Create query feedback");
+            test.assertTrue(console.run("dynamic remove create 0 0 0").contains("Cannot remove structures"),
+                    "Missing Create removal feedback");
+            test.succeed();
+            return;
+        }
+
+        ServerLevel level = test.getLevel();
+        var contraptionType = Class.forName("com.simibubi.create.content.contraptions.Contraption");
+        var frame = Class.forName("com.simibubi.create.content.contraptions.bearing.BearingContraption")
+                .getConstructor(boolean.class, Direction.class).newInstance(false, Direction.UP);
+        prepareContraption(contraptionType, frame);
+        var oriented = Class.forName("com.simibubi.create.content.contraptions.OrientedContraptionEntity");
+        var create = oriented.getMethod("create", Level.class, contraptionType, Direction.class);
+        Entity contraption = (Entity) create.invoke(null, level, frame, Direction.NORTH);
+        Vec3 position = Vec3.atCenterOf(test.absolutePos(new BlockPos(2, 3, 2)));
+        contraption.setPos(position);
+        Entity reloaded = (Entity) create.invoke(null, level, frame, Direction.NORTH);
+        reloaded.setUUID(contraption.getUUID());
+        reloaded.setPos(position);
+
+        var permission = CarpetSettings.commandDynamicRemove;
+        String previousPermission = permission.value();
+        permission.apply("ops");
+        console.run("lifetime tracking restart");
+        try {
+            test.assertTrue(level.addFreshEntity(contraption), "Could not add Create contraption");
+            assertOtherStructures(test, console, 1, 1, 1, 0);
+            contraption.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            assertOtherStructures(test, console, 1, 0, 1, 0);
+            level.addLegacyChunkEntities(Stream.of(reloaded));
+            assertOtherStructures(test, console, 1, 1, 1, 0);
+            BlockPos block = contraptionBlock(reloaded);
+            String command = "dynamic remove create " + commandCoordinates(block);
+            console.run(command, 0);
+            test.assertTrue(!reloaded.isRemoved(), "A non-op removed a contraption with the default permission");
+            console.run("carpet commandDynamicRemove 3");
+            console.run(command, 2);
+            test.assertTrue(!reloaded.isRemoved(), "An operator below the configured level removed a contraption");
+            String empty = console.run("dynamic remove create " + commandCoordinates(block.above(10)));
+            test.assertTrue(empty.contains("No removable dynamic or physics structure"), empty);
+            verifyCreateTrain(test, console, position.add(4, 0, 0));
+            assertOtherStructures(test, console, 1, 1, 1, 0);
+            console.run("carpet commandDynamicRemove true");
+            String removed = console.run(command, 0);
+            test.assertTrue(removed.contains("Removed one structure") && reloaded.isRemoved(), removed);
+            assertOtherStructures(test, console, 0, 0, 1, 1);
+            console.run("lifetime tracking restart");
+            assertOtherStructures(test, console, 0, 0, 0, 0);
+            assertTrains(test, console, 0, 0, 0, 0);
+        } finally {
+            contraption.discard();
+            reloaded.discard();
+            permission.apply(previousPermission);
+            console.run("lifetime tracking stop");
+        }
+        test.succeed();
+    }
+
+    private static void verifyCreateTrain(GameTestHelper test, TestConsole console, Vec3 position)
+            throws ReflectiveOperationException {
+        ServerLevel level = test.getLevel();
+        String root = "com.simibubi.create.content.trains.";
+        var trainType = Class.forName(root + "entity.Train");
+        var carriageType = Class.forName(root + "entity.Carriage");
+        var bogeyType = Class.forName(root + "entity.CarriageBogey");
+        var bogeyBlockType = Class.forName(root + "bogey.AbstractBogeyBlock");
+        var trackGraphType = Class.forName(root + "graph.TrackGraph");
+        var bogeyBlock = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", "small_bogey"));
+        var newBogey = bogeyType.getConstructor(bogeyBlockType, boolean.class, CompoundTag.class);
+        var newCarriage = carriageType.getConstructor(bogeyType, bogeyType, int.class);
+        Object first = newCarriage.newInstance(newBogey.newInstance(bogeyBlock, true, new CompoundTag()), null, 0);
+        Object second = newCarriage.newInstance(newBogey.newInstance(bogeyBlock, true, new CompoundTag()), null, 0);
+        var getDimensional = carriageType.getMethod("getDimensional", Level.class);
+        Object front = getDimensional.invoke(first, level);
+        Object rear = getDimensional.invoke(second, level);
+        UUID trainId = UUID.randomUUID();
+        Player owner = test.makeMockPlayer(GameType.SURVIVAL);
+        Object train = trainType.getConstructor(UUID.class, UUID.class, trackGraphType, List.class, List.class,
+                boolean.class, int.class).newInstance(trainId, owner.getUUID(), null, List.of(first, second), List.of(3), false, 0);
+        Object manager = Class.forName("com.simibubi.create.Create").getField("RAILWAYS").get(null);
+        var removeTrain = manager.getClass().getMethod("removeTrain", UUID.class);
+        var bodyType = Class.forName(root + "entity.CarriageContraption");
+        var carriageEntity = Class.forName(root + "entity.CarriageContraptionEntity");
+        Object body = bodyType.getConstructor(Direction.class).newInstance(Direction.NORTH);
+        prepareContraption(bodyType, body);
+        var makeEntity = carriageEntity.getMethod("create", Level.class, bodyType);
+        Entity firstEntity = (Entity) makeEntity.invoke(null, level, body);
+        Entity secondEntity = (Entity) makeEntity.invoke(null, level, body);
+        firstEntity.setPos(position);
+        secondEntity.setPos(position.add(0, 0, 3));
+        try {
+            manager.getClass().getMethod("addTrain", trainType).invoke(manager, train);
+            assertTrains(test, console, 1, 0, 1, 0);
+            front.getClass().getField("entity").set(front, new WeakReference<>(firstEntity));
+            rear.getClass().getField("entity").set(rear, new WeakReference<>(secondEntity));
+            test.assertTrue(level.addFreshEntity(firstEntity) && level.addFreshEntity(secondEntity), "Could not load both carriages");
+            assertTrains(test, console, 1, 1, 1, 0);
+            carriageEntity.getMethod("setCarriage", carriageType).invoke(firstEntity, first);
+            verifyTrainPermissions(test, console, firstEntity, body, train, owner);
+            String refused = console.run("dynamic remove create " + commandCoordinates(contraptionBlock(secondEntity)));
+            test.assertTrue(refused.contains("Disassemble the train manually") && !secondEntity.isRemoved(), refused);
+            firstEntity.discard();
+            assertTrains(test, console, 1, 1, 1, 0);
+            secondEntity.discard();
+            assertTrains(test, console, 1, 0, 1, 0);
+            removeTrain.invoke(manager, trainId);
+            assertTrains(test, console, 0, 0, 1, 1);
+        } finally {
+            firstEntity.discard();
+            secondEntity.discard();
+            removeTrain.invoke(manager, trainId);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void verifyTrainPermissions(GameTestHelper test, TestConsole console, Entity carriage, Object body,
+                                               Object train, Player owner) throws ReflectiveOperationException {
+        var level = test.getLevel();
+        Player outsider = test.makeMockPlayer(GameType.SURVIVAL);
+        var operator = new ServerPlayer(level.getServer(), level,
+                new GameProfile(UUID.randomUUID(), "TrainTestOp"), ClientInformation.createDefault()) {
+            @Override
+            protected int getPermissionLevel() {
+                return 2;
+            }
+        };
+        var start = carriage.getClass().getMethod("startControlling", BlockPos.class, Player.class);
+        var getDriver = carriage.getClass().getMethod("getControllingPlayer");
+        var bodyType = body.getClass();
+        ((List<BlockPos>) bodyType.getMethod("getSeats").invoke(body)).add(BlockPos.ZERO);
+        Object directions = Class.forName("net.createmod.catnip.data.Couple").getMethod("create", Object.class, Object.class)
+                .invoke(null, true, false);
+        ((Map<BlockPos, Object>) bodyType.getField("conductorSeats").get(body)).put(BlockPos.ZERO, directions);
+        var conductor = EntityType.PIG.create(level);
+        carriage.getClass().getMethod("addSittingPassenger", Entity.class, int.class).invoke(carriage, conductor, 0);
+        var rule = CarpetSettings.createTrainControlPermission;
+        String previous = rule.value();
+        try {
+            console.run("carpet createTrainControlPermission owner");
+            test.assertTrue(!(boolean) start.invoke(carriage, BlockPos.ZERO, outsider)
+                    && (boolean) start.invoke(carriage, BlockPos.ZERO, owner), "Owner mode did not protect manual driving");
+            carriage.getClass().getMethod("setControllingPlayer", UUID.class).invoke(carriage, owner.getUUID());
+            var controls = Class.forName("com.simibubi.create.content.contraptions.actors.trainControls.ControlsInteractionBehaviour");
+            var vehicle = Class.forName("com.simibubi.create.content.contraptions.AbstractContraptionEntity");
+            controls.getMethod("handlePlayerInteraction", Player.class, InteractionHand.class, BlockPos.class, vehicle)
+                    .invoke(controls.getConstructor().newInstance(), outsider, InteractionHand.MAIN_HAND, BlockPos.ZERO, carriage);
+            test.assertTrue(Optional.of(owner.getUUID()).equals(getDriver.invoke(carriage)),
+                    "An unauthorized click displaced the current driver");
+            var passenger = new ServerPlayer(level.getServer(), level, outsider.getGameProfile(), ClientInformation.createDefault());
+            var inputType = Class.forName("com.simibubi.create.content.contraptions.actors.trainControls.ControlsInputPacket");
+            Object stopInput = inputType.getConstructor(List.class, boolean.class, int.class, BlockPos.class, boolean.class)
+                    .newInstance(List.of(), false, carriage.getId(), BlockPos.ZERO, true);
+            inputType.getMethod("handle", ServerPlayer.class).invoke(stopInput, passenger);
+            test.assertTrue(Optional.of(owner.getUUID()).equals(getDriver.invoke(carriage)),
+                    "Input from an unauthorized passenger displaced the current driver");
+            console.run("carpet createTrainControlPermission ops");
+            test.assertTrue(!(boolean) start.invoke(carriage, BlockPos.ZERO, owner)
+                    && (boolean) start.invoke(carriage, BlockPos.ZERO, operator), "Operator mode allowed a non-op");
+            console.run("carpet createTrainControlPermission true");
+            test.assertTrue((boolean) start.invoke(carriage, BlockPos.ZERO, outsider), "The default was not unrestricted");
+            console.run("carpet createTrainControlPermission owner");
+            verifyConductorSchedule(test, train, conductor, owner, outsider);
+        } finally {
+            conductor.stopRiding();
+            conductor.discard();
+            rule.apply(previous);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void verifyConductorSchedule(GameTestHelper test, Object train, LivingEntity conductor,
+                                                Player owner, Player outsider) throws ReflectiveOperationException {
+        String schedulePackage = "com.simibubi.create.content.trains.schedule.";
+        var scheduleType = Class.forName(schedulePackage + "Schedule");
+        var entryType = Class.forName(schedulePackage + "ScheduleEntry");
+        var instructionType = Class.forName(schedulePackage + "destination.ScheduleInstruction");
+        Object destination = Class.forName(schedulePackage + "destination.DestinationInstruction").getConstructor().newInstance();
+        Object entry = entryType.getConstructor(instructionType, List.class).newInstance(destination, List.of());
+        Object schedule = scheduleType.getConstructor(List.class, boolean.class, int.class).newInstance(List.of(entry), true, 0);
+        Object runtime = train.getClass().getField("runtime").get(train);
+        var getSchedule = runtime.getClass().getMethod("getSchedule");
+        var scheduleItem = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("create", "schedule"));
+        var stack = new ItemStack(scheduleItem);
+        var component = (DataComponentType<CompoundTag>) Class.forName("com.simibubi.create.AllDataComponents")
+                .getField("TRAIN_SCHEDULE").get(null);
+        stack.set(component, (CompoundTag) scheduleType.getMethod("write", HolderLookup.Provider.class)
+                .invoke(schedule, test.getLevel().registryAccess()));
+        var give = scheduleItem.getClass().getMethod("handScheduleTo", ItemStack.class, Player.class, LivingEntity.class,
+                InteractionHand.class);
+        Object denial = give.invoke(scheduleItem, stack, outsider, conductor, InteractionHand.MAIN_HAND);
+        test.assertTrue(denial == InteractionResult.FAIL && getSchedule.invoke(runtime) == null && stack.getCount() == 1,
+                "An unauthorized player applied or consumed the schedule");
+        give.invoke(scheduleItem, stack, owner, conductor, InteractionHand.MAIN_HAND);
+        test.assertTrue(getSchedule.invoke(runtime) != null && stack.isEmpty(), "The owner could not apply a schedule");
+
+        var interaction = Class.forName(schedulePackage + "ScheduleItemEntityInteraction")
+                .getMethod("interactWithConductor", PlayerInteractEvent.EntityInteractSpecific.class);
+        var attempt = new PlayerInteractEvent.EntityInteractSpecific(outsider, InteractionHand.MAIN_HAND, conductor, Vec3.ZERO);
+        interaction.invoke(null, attempt);
+        test.assertTrue(attempt.isCanceled() && attempt.getCancellationResult() == InteractionResult.FAIL
+                && getSchedule.invoke(runtime) != null, "An unauthorized player removed the schedule");
+        var retrieval = new PlayerInteractEvent.EntityInteractSpecific(owner, InteractionHand.MAIN_HAND, conductor, Vec3.ZERO);
+        interaction.invoke(null, retrieval);
+        test.assertTrue(retrieval.isCanceled() && getSchedule.invoke(runtime) == null, "The owner could not retrieve a schedule");
+        runtime.getClass().getMethod("setSchedule", scheduleType, boolean.class).invoke(runtime, schedule, true);
+        test.assertTrue(getSchedule.invoke(runtime) == schedule, "Create's automated schedule assignment was blocked");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void prepareContraption(Class<?> type, Object contraption) throws ReflectiveOperationException {
+        type.getField("bounds").set(contraption, new AABB(0, 0, 0, 1, 1, 1));
+        var blocks = (Map<BlockPos, StructureTemplate.StructureBlockInfo>) type.getMethod("getBlocks").invoke(contraption);
+        blocks.put(BlockPos.ZERO, new StructureTemplate.StructureBlockInfo(BlockPos.ZERO, Blocks.STONE.defaultBlockState(), null));
+    }
+
+    private static BlockPos contraptionBlock(Entity entity) {
+        return BlockPos.containing(((CreateContraptionMotionAccess) entity).neoforgeCarpet$toGlobal(Vec3.atCenterOf(BlockPos.ZERO), 1));
+    }
+
+    private static String commandCoordinates(BlockPos position) {
+        return position.getX() + " " + position.getY() + " " + position.getZ();
+    }
+
+    private static void assertOtherStructures(GameTestHelper test, TestConsole console, int existing, int loaded,
+                                              int added, int removed) {
+        String reply = console.run("lifetime create");
+        test.assertTrue(reply.contains(structureLine("Other contraptions", existing, loaded, added, removed)), reply);
+    }
+
+    private static void assertTrains(GameTestHelper test, TestConsole console, int existing, int loaded,
+                                     int added, int removed) {
+        String count = structureLine("Trains", existing, loaded, added, removed);
+        String overview = console.run("lifetime create");
+        String trainOnly = console.run("lifetime createTrains");
+        test.assertTrue(overview.contains(count) && trainOnly.contains(count) && !trainOnly.contains("Other contraptions"),
+                overview + "\n" + trainOnly);
+    }
+
+    private static String structureLine(String kind, int existing, int loaded, int added, int removed) {
+        return kind + ": " + existing + " · loaded " + loaded + " · This tracking session · added " + added + " · removed " + removed;
+    }
+
+    @GameTest(template = "hopper_counter", batch = "dynamic_saved_create", timeoutTicks = 200)
+    public static void listsSavedCreateStructureInExplicitDimension(GameTestHelper test) throws IOException {
+        if (!ModList.get().isLoaded("create")) {
+            test.succeed();
+            return;
+        }
+        var server = test.getLevel().getServer();
+        var end = server.getLevel(Level.END);
+        var dimensionPath = Vanilla.MinecraftServer_storageSource(server).getDimensionPath(Level.END);
+        var directory = Files.createDirectories(dimensionPath.resolve("entities"));
+        var chunk = new ChunkPos(12_800, 12_800);
+        var anchor = new BlockPos(chunk.getMinBlockX(), 64, chunk.getMinBlockZ());
+        var entity = new CompoundTag();
+        entity.putString("id", "create:contraption");
+        entity.putUUID("UUID", UUID.randomUUID());
+        var pos = new ListTag();
+        pos.add(DoubleTag.valueOf(anchor.getX()));
+        pos.add(DoubleTag.valueOf(anchor.getY()));
+        pos.add(DoubleTag.valueOf(anchor.getZ()));
+        entity.put("Pos", pos);
+        var entities = new ListTag();
+        entities.add(entity);
+        var data = new CompoundTag();
+        data.put("Entities", entities);
+        data.putIntArray("Position", new int[] {chunk.x, chunk.z});
+        var regionPath = directory.resolve("r." + chunk.getRegionX() + "." + chunk.getRegionZ() + ".mca");
+        var info = new RegionStorageInfo("gametest", Level.END, "entities");
+        try (var region = new RegionFile(info, regionPath, directory, false);
+             var output = region.getChunkDataOutputStream(chunk)) {
+            NbtIo.write(data, output);
+        }
+        var console = new TestConsole(test);
+        console.run("dynamic create minecraft:the_end", 0);
+        test.succeedWhen(() -> {
+            String reply = console.output();
+            test.assertTrue(reply.contains("Create structures in minecraft:the_end")
+                    && reply.contains(commandCoordinates(anchor) + " · unloaded"), reply);
+            test.assertTrue(!end.areEntitiesLoaded(chunk.toLong()), "The position query loaded the saved chunk");
+        });
+    }
+
     @GameTest(template = "hopper_counter", batch = "lifetime_create_contraption")
     public static void reportsMovingFunnelIntakeAndOutput(GameTestHelper test) throws ReflectiveOperationException {
         if (!ModList.get().isLoaded("create")) {
@@ -787,10 +1532,18 @@ public final class LifetimeGameTests {
         }
 
         private String run(String command) {
+            return run(command, 4);
+        }
+
+        private String run(String command, int permission) {
             messages.clear();
             var server = test.getLevel().getServer();
-            var source = server.createCommandSourceStack().withSource(this).withLevel(test.getLevel());
+            var source = server.createCommandSourceStack().withSource(this).withLevel(test.getLevel()).withPermission(permission);
             server.getCommands().performPrefixedCommand(source, command);
+            return output();
+        }
+
+        private String output() {
             return String.join("\n", messages.stream().map(Component::getString).toList());
         }
 

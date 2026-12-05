@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 import io.netty.channel.embedded.EmbeddedChannel;
+import neoforge_carpet.compat.CirStorageSyncStats;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.MetricsHud;
@@ -25,6 +26,7 @@ import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundTabListPacket;
@@ -39,6 +41,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -50,6 +53,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -100,6 +104,80 @@ public final class ServerDiagnosticsGameTests {
                     "A player without rule permissions changed a rule");
         } finally {
             run(source, "carpet removeDefault fakePlayerClearInventory");
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "cir_storage_sync")
+    public static void cirCompressionUsesNativeCountersInTheTabFooter(GameTestHelper test)
+            throws ReflectiveOperationException, CommandSyntaxException {
+        var player = viewer(test, "CirSyncReader");
+        var wire = (CaptureConnection) player.connection;
+        var language = CarpetLanguage.byCode("en_us");
+        CarpetLanguage.setPreference(player, language);
+        var output = new CommandOutput();
+        var source = player.createCommandSourceStack().withSource(output);
+        try {
+            test.assertTrue(suggestions(source, "log cir").contains("cirStorageSync"), "The CIR logger did not complete");
+            if (!ModList.get().isLoaded("create_cir_addition")) {
+                run(source, "log cirStorageSync");
+                test.assertTrue(output.has("Create CIR Addition is not installed!")
+                        && !MetricsHud.isSubscribed(player, MetricsHud.Kind.CIR_STORAGE_SYNC),
+                        "The logger subscribed with the add-on missing");
+            } else {
+                var type = Class.forName("com.cirserver.createciraddition.stats.CompressionStats");
+                Object nativeStats = type.getMethod("get").invoke(null);
+                var before = CirStorageSyncStats.read();
+                type.getMethod("recordCompression", int.class, int.class, long.class, byte.class)
+                        .invoke(nativeStats, 4096, 2048, 4_000_000L, (byte) 1);
+                var sample = CirStorageSyncStats.read();
+                test.assertTrue(sample.packets() == before.packets() + 1 && sample.savedBytes() == before.savedBytes() + 2048,
+                        "The logger was not reading CIR's native compression counters");
+                run(source, "log tps");
+                run(source, "log cirStorageSync");
+                var footer = wire.packets.stream().filter(ClientboundTabListPacket.class::isInstance)
+                        .map(ClientboundTabListPacket.class::cast).reduce((first, last) -> last).orElseThrow().footer();
+                test.assertTrue(footer.getString().startsWith("TPS ")
+                        && footer.getString().contains(sample.format(language).getString())
+                        && footer.getString().contains("ms/packet"), "CIR's native sample did not appear in the Tab footer");
+            }
+        } finally {
+            MetricsHud.clearPlayer(player);
+            CarpetLanguage.setPreference(player, null);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "cir_recovery_sync")
+    public static void cirRecoverySynchronizesLaterPagesThroughTheMenu(GameTestHelper test)
+            throws ReflectiveOperationException, CommandSyntaxException {
+        if (!ModList.get().isLoaded("create_cir_addition")) {
+            test.succeed();
+            return;
+        }
+        var player = viewer(test, "CirRecoveryReader");
+        var wire = (CaptureConnection) player.connection;
+        var bin = Class.forName("com.cirserver.createciraddition.cleanup.TrashBin");
+        var clear = bin.getMethod("clear");
+        var set = bin.getMethod("setInstance", bin);
+        var make = bin.getConstructor(List.class, int.class);
+        clear.invoke(null);
+        try {
+            set.invoke(null, make.newInstance(Collections.nCopies(45, new ItemStack(Items.IRON_INGOT)), 300));
+            set.invoke(null, make.newInstance(List.of(new ItemStack(Items.GOLD_INGOT)), 300));
+            test.assertTrue(run(player.createCommandSourceStack(), "cir trashBin") > 0, "Could not open the native CIR bin");
+            Object payload = wire.packets.stream().filter(ClientboundCustomPayloadPacket.class::isInstance)
+                    .map(ClientboundCustomPayloadPacket.class::cast).map(ClientboundCustomPayloadPacket::payload)
+                    .filter(packet -> packet.getClass().getSimpleName().equals("TrashBinSyncPayload")).findFirst().orElseThrow();
+            List<?> firstPage = (List<?>) payload.getClass().getMethod("items").invoke(payload);
+            test.assertTrue(firstPage.size() == 45 && player.containerMenu.getSlot(0).getItem().is(Items.IRON_INGOT),
+                    "The opening packet included more than the first page");
+            player.containerMenu.clicked(53, 0, ClickType.PICKUP, player);
+            test.assertTrue(player.containerMenu.getSlot(0).getItem().is(Items.GOLD_INGOT),
+                    "The native second page did not contain the later recovery batch");
+        } finally {
+            player.closeContainer();
+            clear.invoke(null);
         }
         test.succeed();
     }

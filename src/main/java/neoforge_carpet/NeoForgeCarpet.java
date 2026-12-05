@@ -1,6 +1,7 @@
 package neoforge_carpet;
 
 import com.mojang.logging.LogUtils;
+import neoforge_carpet.compat.CirRecoveryItems;
 import neoforge_carpet.command.CarpetCommands;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.i18n.CarpetLanguage;
@@ -21,6 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -66,6 +68,11 @@ public final class NeoForgeCarpet {
         CarpetSettings.commandLifeTime.onChange(LifetimeTracker::permissionChanged);
         NeoForge.EVENT_BUS.addListener(CarpetCommands::register);
         NeoForge.EVENT_BUS.addListener(MetricsHud::tick);
+        if (ModList.get().isLoaded("create_cir_addition")) {
+            NeoForge.EVENT_BUS.addListener(CirRecoveryItems::tick);
+            NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> CirRecoveryItems.resetNativeBin());
+            NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> CirRecoveryItems.resetNativeBin());
+        }
         NeoForge.EVENT_BUS.addListener(PerimeterScans::tick);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, LifetimeTracker::mobFinalizing);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, LifetimeTracker::entityJoined);

@@ -7,9 +7,11 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.counter.CreateCounterCommands;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.ServerMetrics;
+import neoforge_carpet.metrics.lifetime.DynamicCommands;
 import neoforge_carpet.metrics.lifetime.LifetimeCommands;
 import neoforge_carpet.player.CarpetPlayer;
 import neoforge_carpet.rules.pvp.PvpRules;
@@ -43,7 +45,10 @@ import static net.minecraft.commands.Commands.literal;
 public final class CarpetCommands {
     private static final Set<String> REFRESHES_COMMANDS = Set.of(
             "commandSpawn", "commandLog", "commandProfile", "commandInfo", "commandPerimeterInfo",
-            "commandDraw", "commandTrackAI", "commandLifeTime", "commandBot", "commandTick");
+            "commandDraw", "commandTrackAI", "commandLifeTime", "commandDynamicRemove", "commandDynamicQuery",
+            "commandBot", "commandTick", "hopperCounters", "createTransferCounters",
+            "cirCleanup", "cirForceCleanup", "cirSetHome", "ae2Generators",
+            "cirRedstoneLinkOptimization", "cirQuantumScan");
 
     private CarpetCommands() {
     }
@@ -88,7 +93,7 @@ public final class CarpetCommands {
                                                 .map(key -> key.location().toString()), builder))
                                 .executes(context -> mobcaps(context.getSource(),
                                         DimensionArgument.getDimension(context, "dimension")))))
-                .then(counter())
+                .then(counter(true))
                 .then(argument("rule", StringArgumentType.word())
                         .suggests(CarpetCommands::suggestRoot)
                         .executes(CarpetCommands::inspectOrFindRule)
@@ -101,12 +106,14 @@ public final class CarpetCommands {
             carpet.then(ruleCommand(rule));
         }
         dispatcher.register(carpet);
-        dispatcher.register(counter().requires(source -> CarpetSettings.hopperCounters.value()));
+        dispatcher.register(counter(false).requires(source -> CarpetSettings.hopperCounters.value()
+                || CarpetSettings.createTransferCounters.value() && ModList.get().isLoaded("create")));
         LogCommands.register(dispatcher);
         ProfileCommands.register(dispatcher);
         PerimeterCommands.register(dispatcher, event.getBuildContext());
         TrackCommands.register(dispatcher, event.getBuildContext());
         LifetimeCommands.register(dispatcher);
+        DynamicCommands.register(dispatcher);
         LanguageCommands.register(dispatcher);
         PlayerCommands.register(dispatcher);
         BotCommands.register(dispatcher);
@@ -269,6 +276,18 @@ public final class CarpetCommands {
     }
 
     private static boolean tryApplyRule(CommandSourceStack source, Setting<?> rule, String value, boolean saveDefault) {
+        if ((rule == CarpetSettings.createTransferCounters || rule == CarpetSettings.createContraptionOverflow
+                || rule == CarpetSettings.createContraptionDrillStoneHardness
+                || rule == CarpetSettings.createTrainControlPermission) && !ModList.get().isLoaded("create")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.create_required"));
+            return false;
+        }
+        if ((rule == CarpetSettings.cirCleanup || rule == CarpetSettings.cirForceCleanup || rule == CarpetSettings.cirSetHome
+                || rule == CarpetSettings.ae2Generators || rule == CarpetSettings.cirRedstoneLinkOptimization
+                || rule == CarpetSettings.cirQuantumScan) && !ModList.get().isLoaded("create_cir_addition")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.cir_required"));
+            return false;
+        }
         try {
             if (rule == CarpetSettings.disablePVP) {
                 PvpRules.changeDisableSetting(source.getServer(), CarpetSettings.disablePVP.parse(value), saveDefault);
@@ -376,12 +395,15 @@ public final class CarpetCommands {
     }
 
     // Adapted from Carpet: NeoForged's CounterCommand.
-    private static LiteralArgumentBuilder<CommandSourceStack> counter() {
+    private static LiteralArgumentBuilder<CommandSourceStack> counter(boolean carpetSubcommand) {
         LiteralArgumentBuilder<CommandSourceStack> command = literal("counter")
-                .executes(context -> listCounters(context.getSource(), false))
-                .then(literal("realtime").executes(context -> listCounters(context.getSource(), true)))
+                .executes(context -> canUseHopperCounters(carpetSubcommand) ? listCounters(context.getSource(), false)
+                        : CreateCounterCommands.list(context.getSource()))
+                .then(CreateCounterCommands.create())
+                .then(literal("realtime").requires(source -> canUseHopperCounters(carpetSubcommand))
+                        .executes(context -> listCounters(context.getSource(), true)))
                 .then(literal("reset")
-                        .requires(source -> source.hasPermission(2))
+                        .requires(source -> canUseHopperCounters(carpetSubcommand) && source.hasPermission(2))
                         .executes(context -> {
                             HopperCounter.resetAll(context.getSource().getServer());
                             return reply(context.getSource(), CarpetLanguage.forSource(context.getSource()).text("counter.reset_all"));
@@ -389,6 +411,7 @@ public final class CarpetCommands {
 
         for (DyeColor color : DyeColor.values()) {
             command.then(literal(color.getName())
+                    .requires(source -> canUseHopperCounters(carpetSubcommand))
                     .executes(context -> displayCounter(context.getSource(), color, false))
                     .then(literal("realtime").executes(context -> displayCounter(context.getSource(), color, true)))
                     .then(literal("reset")
@@ -399,11 +422,16 @@ public final class CarpetCommands {
                                         .text("counter.reset_color", color.getName()));
                             })));
         }
-        return command.then(argument("colorSearch", StringArgumentType.word()).suggests((context, builder) -> {
+        return command.then(argument("colorSearch", StringArgumentType.word())
+                .requires(source -> canUseHopperCounters(carpetSubcommand)).suggests((context, builder) -> {
             Stream<String> actions = context.getSource().hasPermission(2)
                     ? Stream.of("realtime", "reset") : Stream.of("realtime");
             return suggestMatches(Stream.concat(actions, Arrays.stream(DyeColor.values()).map(DyeColor::getName)), builder);
         }));
+    }
+
+    private static boolean canUseHopperCounters(boolean carpetSubcommand) {
+        return carpetSubcommand || CarpetSettings.hopperCounters.value();
     }
 
     private static int mobcaps(CommandSourceStack source, ServerLevel level) {
