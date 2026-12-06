@@ -121,6 +121,19 @@ public final class Setting<T> {
                 }, true, 0, 0, 0, 0);
     }
 
+    public static Setting<String> permission(String name, List<String> categories, String description,
+                                             String defaultValue, String... options) {
+        List<String> allowed = List.of(options);
+        return new Setting<>(name, categories, description, defaultValue, allowed,
+                raw -> {
+                    String value = raw.strip().toLowerCase(Locale.ROOT);
+                    if (!allowed.contains(value)) {
+                        throw new IllegalArgumentException("value must be one of " + String.join(", ", allowed));
+                    }
+                    return value;
+                }, true, 0, 0, 0, 0);
+    }
+
     private static Boolean parseBoolean(String raw) {
         String value = raw.strip().toLowerCase(Locale.ROOT);
         if (value.equals("true") || value.equals("false")) {

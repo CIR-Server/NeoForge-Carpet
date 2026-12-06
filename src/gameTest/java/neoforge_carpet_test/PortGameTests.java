@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.command.ServerOwnerCommands;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.helpers.BlockRotator;
 import neoforge_carpet.i18n.CarpetLanguage;
@@ -51,6 +52,7 @@ import net.minecraft.world.LockCode;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
@@ -1021,6 +1023,8 @@ public final class PortGameTests {
             var playerSource = viewer.createCommandSourceStack();
             run(server, admin, "carpet explosionNoBlockDamage false");
             run(server, playerSource, "log explosions");
+            test.assertTrue(connection.chat.stream().anyMatch(line -> line.contains("in chat when the event occurs")),
+                    "The explosion subscription did not indicate where to read its output");
             test.assertTrue("brief".equals(MetricsHud.subscriptionOption(viewer, MetricsHud.Kind.EXPLOSIONS)),
                     "/log explosions did not default to brief output");
             run(server, playerSource, "log explosions full");
@@ -1296,7 +1300,12 @@ public final class PortGameTests {
         var viewer = new ServerPlayer(level.getServer(), level, profile, clientLanguage("zh_cn")) {
             @Override
             public void sendSystemMessage(Component message) {
-                if (message.getString().startsWith("[Carpet]检测到")) {
+                String text = message.getString();
+                if (text.startsWith("[Carpet] 检测到已安装机械动力")
+                        || text.startsWith("[Carpet] 检测到 Create CIR Addition")
+                        || text.startsWith("并支持追踪动态结构实体")
+                        || text.startsWith("详情请访问")
+                        || text.startsWith("启用回收垃圾桶多批次")) {
                     notices.add(new Notice(message, System.nanoTime()));
                 }
                 super.sendSystemMessage(message);
@@ -1317,7 +1326,7 @@ public final class PortGameTests {
         var mods = ModList.get();
         boolean create = mods.isLoaded("create");
         boolean cirAddition = mods.isLoaded("create_cir_addition");
-        int expectedCount = (create ? 1 : 0) + (cirAddition ? 1 : 0);
+        int expectedCount = (create ? 3 : 0) + (cirAddition ? 2 : 0);
         test.startSequence().thenWaitUntil(() ->
                 test.assertTrue(System.nanoTime() - loggedInAt >= delay, "Waiting for delayed Create notices"))
                 .thenExecuteAfter(4, () -> {
@@ -1326,9 +1335,9 @@ public final class PortGameTests {
                         test.assertTrue(notices.stream().allMatch(notice -> notice.receivedAt() - joinedAt >= delay),
                                 "A Create integration notice arrived before the delay elapsed");
                         if (create) {
-                            Component message = notices.getFirst().text();
-                            test.assertTrue(message.getString().contains("列车时刻表保护"),
+                            test.assertTrue(notices.get(1).text().getString().contains("列车时刻表保护"),
                                     "Create integration notice was not localized");
+                            Component message = notices.get(2).text();
                             test.assertTrue(message.visit((style, text) -> Optional.ofNullable(style.getClickEvent())
                                             .filter(click -> click.getAction() == ClickEvent.Action.OPEN_URL
                                                     && click.getValue().equals("https://github.com/CIR-Server/NeoForge-Carpet")),
@@ -1343,6 +1352,131 @@ public final class PortGameTests {
                         channel.finishAndReleaseAll();
                     }
                 }).thenSucceed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "cleanup_feedback")
+    public static void cleanupReportsLocalizedEntityCounts(GameTestHelper test) {
+        var level = test.getLevel();
+        var server = level.getServer();
+        var viewer = new ServerPlayer(server, level, new GameProfile(UUID.randomUUID(), "CleanupViewer"),
+                clientLanguage("zh_cn"));
+        CarpetLanguage.setPreference(viewer, CarpetLanguage.byCode("zh_cn"));
+        var output = new RecordingSource();
+        var source = viewer.createCommandSourceStack().withPermission(4).withSource(output);
+        Vec3 position = Vec3.atCenterOf(test.absolutePos(new BlockPos(2, 2, 2)));
+        var dropped = new ItemEntity(level, position.x, position.y, position.z, new ItemStack(Items.COBBLESTONE, 32));
+        test.assertTrue(level.addFreshEntity(dropped), "Could not spawn a dropped stack for cleanup");
+        int itemCount = countCleanupTargets(server, EntityType.ITEM);
+        run(server, source, "carpet itemCleanup");
+        if (ModList.get().isLoaded("create_cir_addition")) {
+            test.assertTrue(!dropped.isRemoved() && output.contains("/cir forceCleanup"), "CIR cleanup redirect failed");
+            dropped.discard();
+        } else {
+            test.assertTrue(dropped.isRemoved(), "Dropped stack survived cleanup");
+            assertCleanupReply(test, output, "[Carpet] 已清理 " + itemCount + " 个掉落物，本清理方式无法找回。");
+            output.clear();
+            run(server, source, "carpet itemCleanup");
+            assertCleanupReply(test, output, "[Carpet] 已清理 0 个掉落物，本清理方式无法找回。");
+        }
+
+        var orb = new ExperienceOrb(level, position.x, position.y, position.z, 7);
+        test.assertTrue(level.addFreshEntity(orb), "Could not spawn an orb for cleanup");
+        int orbCount = countCleanupTargets(server, EntityType.EXPERIENCE_ORB);
+        output.clear();
+        run(server, source, "carpet experienceCleanup");
+        test.assertTrue(orb.isRemoved(), "Experience orb survived cleanup");
+        assertCleanupReply(test, output, "[Carpet]已清理 " + orbCount + " 个经验球");
+        output.clear();
+        run(server, source, "carpet experienceCleanup");
+        assertCleanupReply(test, output, "[Carpet]已清理 0 个经验球");
+        test.succeed();
+    }
+
+    private static int countCleanupTargets(MinecraftServer server, EntityType<?> type) {
+        int count = 0;
+        for (ServerLevel level : server.getAllLevels()) {
+            count += level.getEntities(type, Entity::isAlive).size();
+        }
+        return count;
+    }
+
+    private static void assertCleanupReply(GameTestHelper test, RecordingSource output, String expected) {
+        test.assertTrue(output.messages.size() == 1, "Expected one cleanup message, got " + output.messages);
+        Component message = output.messages.getFirst();
+        test.assertTrue(message.getString().equals(expected)
+                        && TextColor.fromLegacyFormat(ChatFormatting.YELLOW).equals(message.getStyle().getColor()),
+                "Expected a yellow cleanup message with the correct count, got " + message);
+    }
+
+    @GameTest(template = "hopper_counter", batch = "server_owner")
+    public static void serverOwnerAssignmentAndReplacement(GameTestHelper test) {
+        var level = test.getLevel();
+        var server = level.getServer();
+        var players = server.getPlayerList();
+        var first = new ServerPlayer(server, level, new GameProfile(UUID.randomUUID(), "FirstOwner"),
+                clientLanguage("zh_cn"));
+        var second = new ServerPlayer(server, level, new GameProfile(UUID.randomUUID(), "SecondOwner"),
+                clientLanguage("zh_cn"));
+        var connection = new RecordingConnection();
+        var firstChannel = joinOwnerTestPlayer(first, connection);
+        var secondChannel = joinOwnerTestPlayer(second, new RecordingConnection());
+        CarpetLanguage.setPreference(first, CarpetLanguage.byCode("zh_cn"));
+
+        var output = new RecordingSource();
+        var firstSource = first.createCommandSourceStack().withPermission(0);
+        var secondSource = second.createCommandSourceStack().withPermission(0);
+        var reporter = firstSource.withSource(output);
+        var console = server.createCommandSourceStack();
+        String assignFirst = "carpet serverOwner FirstOwner";
+        String assignSecond = "carpet serverOwner SecondOwner";
+        var root = server.getCommands().getDispatcher().getRoot();
+        var moderation = List.of("kick", "ban", "ban-ip", "banlist", "pardon", "pardon-ip", "whitelist").stream()
+                .map(root::getChild).toList();
+        try {
+            run(server, reporter.withPermission(4), assignFirst);
+            test.assertTrue(output.contains("[Carpet]本指令用于设置服主，安全考量只能在服务端控制台执行"),
+                    "An operator client did not receive the console-only message");
+            run(server, console, assignFirst);
+            output.clear();
+            run(server, reporter, "owner");
+            test.assertTrue(output.contains("[Carpet] 尚未设定服主，请通过控制台设定"),
+                    "An unmarked command source set the owner");
+
+            ServerOwnerCommands.runConsoleInput(console, assignFirst, () -> run(server, console, assignFirst));
+            test.assertTrue(connection.chat.contains("[Carpet] FirstOwner 是本服务器的服主"),
+                    "The owner assignment was not broadcast");
+            test.assertTrue(moderation.stream().allMatch(node -> node != null && node.canUse(firstSource)),
+                    "The owner did not receive the moderation commands");
+            test.assertTrue(moderation.stream().noneMatch(node -> node.canUse(secondSource.withEntity(first))),
+                    "The acting player could borrow the owner's permissions");
+            output.clear();
+            run(server, reporter, "owner");
+            test.assertTrue(output.contains("[Carpet] 本服务器的服主是 FirstOwner"), "Owner query missed the assignment");
+
+            ServerOwnerCommands.runConsoleInput(console, assignSecond, () -> run(server, console, assignSecond));
+            test.assertTrue(moderation.stream().noneMatch(node -> node.canUse(firstSource)),
+                    "The previous owner kept their owner permissions");
+            test.assertTrue(moderation.stream().allMatch(node -> node.canUse(secondSource)),
+                    "The replacement owner did not receive the moderation commands");
+            output.clear();
+            run(server, reporter, "owner");
+            test.assertTrue(output.contains("[Carpet] 本服务器的服主是 SecondOwner"), "Owner query missed the replacement");
+        } finally {
+            players.remove(first);
+            players.remove(second);
+            firstChannel.finishAndReleaseAll();
+            secondChannel.finishAndReleaseAll();
+        }
+        test.succeed();
+    }
+
+    private static EmbeddedChannel joinOwnerTestPlayer(ServerPlayer player, RecordingConnection connection) {
+        var channel = new EmbeddedChannel();
+        ((ConnectionChannelAccessor) (Connection) connection).neoforgeCarpet$setChannel(channel);
+        NetworkRegistry.configureMockConnection(connection);
+        player.server.getPlayerList().placeNewPlayer(connection, player, new CommonListenerCookie(
+                player.getGameProfile(), 0, player.clientInformation(), false, ConnectionType.NEOFORGE));
+        return channel;
     }
 
     private static ClientInformation clientLanguage(String language) {

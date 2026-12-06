@@ -20,6 +20,7 @@ import neoforge_carpet.script.external.Carpet;
 import neoforge_carpet.settings.CarpetSettings;
 import neoforge_carpet.settings.Setting;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandResultCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.network.chat.ClickEvent;
@@ -94,6 +95,13 @@ public final class CarpetCommands {
                                 .executes(context -> mobcaps(context.getSource(),
                                         DimensionArgument.getDimension(context, "dimension")))))
                 .then(counter(true))
+                .then(literal("itemCleanup")
+                        .requires(source -> CarpetSettings.permits(source, CarpetSettings.commandItemCleanup.value()))
+                        .executes(context -> itemCleanup(context.getSource())))
+                .then(literal("experienceCleanup")
+                        .requires(source -> CarpetSettings.permits(source, CarpetSettings.commandExperienceCleanup.value()))
+                        .executes(context -> experienceCleanup(context.getSource())))
+                .then(ServerOwnerCommands.setOwner())
                 .then(argument("rule", StringArgumentType.word())
                         .suggests(CarpetCommands::suggestRoot)
                         .executes(CarpetCommands::inspectOrFindRule)
@@ -106,6 +114,7 @@ public final class CarpetCommands {
             carpet.then(ruleCommand(rule));
         }
         dispatcher.register(carpet);
+        dispatcher.register(ServerOwnerCommands.query());
         dispatcher.register(counter(false).requires(source -> CarpetSettings.hopperCounters.value()
                 || CarpetSettings.createTransferCounters.value() && ModList.get().isLoaded("create")));
         LogCommands.register(dispatcher);
@@ -276,6 +285,12 @@ public final class CarpetCommands {
     }
 
     private static boolean tryApplyRule(CommandSourceStack source, Setting<?> rule, String value, boolean saveDefault) {
+        if ((rule == CarpetSettings.allowWorldEditInSurvival || rule == CarpetSettings.allowCompassTp)
+                && !ModList.get().isLoaded("worldedit") && Boolean.parseBoolean(value.strip())) {
+            ((Setting<Boolean>) rule).apply(false);
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.worldedit_required"));
+            return false;
+        }
         if ((rule == CarpetSettings.createTransferCounters || rule == CarpetSettings.createContraptionOverflow
                 || rule == CarpetSettings.createContraptionDrillStoneHardness
                 || rule == CarpetSettings.createTrainControlPermission) && !ModList.get().isLoaded("create")) {
@@ -322,7 +337,8 @@ public final class CarpetCommands {
 
     private static CompletableFuture<Suggestions> suggestRoot(CommandContext<CommandSourceStack> context,
                                                                SuggestionsBuilder builder) {
-        Stream<String> subcommands = Stream.of("list", "tps", "mobcaps", "counter");
+        Stream<String> subcommands = Stream.of("list", "tps", "mobcaps", "counter",
+                "itemCleanup", "experienceCleanup");
         if (canEditRules(context.getSource())) {
             subcommands = Stream.concat(subcommands, Stream.of("setDefault", "removeDefault"));
         }
@@ -434,8 +450,28 @@ public final class CarpetCommands {
         return carpetSubcommand || CarpetSettings.hopperCounters.value();
     }
 
-    private static int mobcaps(CommandSourceStack source, ServerLevel level) {
-        for (Component line : ServerMetrics.mobcaps(level, CarpetLanguage.forSource(source))) {
+    private static int itemCleanup(CommandSourceStack source) {
+        if (ModList.get().isLoaded("create_cir_addition")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.item_cleanup_cir"));
+            return 0;
+        }
+        return cleanup(source, "item", "rules.item_cleanup_result");
+    }
+
+    private static int experienceCleanup(CommandSourceStack source) {
+        return cleanup(source, "experience_orb", "rules.experience_cleanup_result");
+    }
+
+    private static int cleanup(CommandSourceStack source, String entityType, String messageKey) {
+        var cleanupSource = source.withSuppressedOutput().withPermission(4)
+                .withCallback((success, count) -> reply(source, CarpetLanguage.forSource(source)
+                                .text(messageKey, success ? count : 0).withStyle(ChatFormatting.YELLOW)),
+                        CommandResultCallback::chain);
+        source.getServer().getCommands().performPrefixedCommand(cleanupSource, "kill @e[type=" + entityType + "]");
+        return 1;
+    }
+
+    private static int mobcaps(CommandSourceStack source, ServerLevel level) {        for (Component line : ServerMetrics.mobcaps(level, CarpetLanguage.forSource(source))) {
             reply(source, line);
         }
         return 1;

@@ -1,5 +1,16 @@
 # Changelog / 更新日志
 
+## 1.0.2 (2026-12-06)
+
+- Added `allowWorldEditInSurvival` and `allowCompassTp` to control WorldEdit commands and navigation compass teleportation for non-creative players. Both default to `false`. Attempting to enable either without WorldEdit resets it to `false` and shows a chat message. <br> 新增 `allowWorldEditInSurvival` 和 `allowCompassTp`，分别控制非创造模式玩家的 WorldEdit 指令与导航指南针传送。两项默认关闭。缺少 WorldEdit 时，启用规则会恢复默认值并在聊天栏提示。
+- Added `allowSpawningCreativePlayers` to control whether non-creative players can summon creative-mode fake players. This permission defaults to `false`. <br> 新增 `allowSpawningCreativePlayers`，用于控制非创造模式玩家召唤创造模式假人的权限，默认关闭。
+- Added configurable execution checks for direct `/tp`, `/tellraw`, `/title`, `/say`, `/playsound`, and `/stopsound` commands. Vanilla still requires permission level 2 during parsing, including when `commandStopsound` is set to `self`. <br> 为直接执行的 `/tp`、`/tellraw`、`/title`、`/say`、`/playsound` 和 `/stopsound` 加入可配置的执行权限检查。原版解析仍要求 2 级权限，`commandStopsound=self` 也受此门槛限制。
+- Added `/carpet itemCleanup` and `/carpet experienceCleanup` to clear dropped items and experience orbs. Both report the number of cleared entities in a yellow, localized message. Item cleanup warns that the items cannot be recovered. `commandItemCleanup` and `commandExperienceCleanup` default to permission level 2. With Create CIR Addition installed, `itemCleanup` points players to `/cir forceCleanup`. <br> 新增 `/carpet itemCleanup` 和 `/carpet experienceCleanup`，清理掉落物或经验球后，以玩家语言在黄色消息中回报数量。掉落物提示注明清理后无法找回。对应的 `commandItemCleanup` 和 `commandExperienceCleanup` 默认需要 2 级权限。安装 Create CIR Addition 时，`itemCleanup` 会提示使用 `/cir forceCleanup`。
+
+- Added the console-only `/carpet serverOwner <player>` command and the public `/owner` query. The world saves a single owner by UUID, and assigning a new owner replaces the previous one. The owner can use kick, ban, pardon, ban list, and whitelist commands through the native permission checks. The assignment is broadcast to players. <br> 新增仅专用服控制台可执行的 `/carpet serverOwner <玩家>` 与公开查询指令 `/owner`。存档按 UUID 保存唯一服主，重新设置会替换上一任。服主可使用踢出、封禁、解封、封禁列表和白名单指令，设置完成后会向玩家广播。
+
+- TNT, explosion, falling block, and projectile subscriptions now explain when their reports appear in chat. <br> TNT、爆炸、下落方块和投射物的订阅提示会说明事件触发后在聊天栏查看。
+
 ## 1.0.0 (2026-12-06)
 
 - First stable release for Minecraft 1.21.1 and NeoForge 21.1.267+. <br> 面向 Minecraft 1.21.1 和 NeoForge 21.1.267+ 的首个正式版。

@@ -52,6 +52,10 @@ public final class CarpetSettings {
             Setting.bool("scriptsAutoload", COMMAND, "rules.scripts_autoload_description", true);
     public static final Setting<Boolean> allowSpawningOfflinePlayers =
             Setting.bool("allowSpawningOfflinePlayers", COMMAND, "rules.offline_players_description", true);
+    public static final Setting<String> allowSpawningCreativePlayers =
+            Setting.permission("allowSpawningCreativePlayers", COMMAND,
+                    "rules.allow_spawning_creative_players", "false",
+                    "false", "ops", "4", "3", "2", "1");
     public static final Setting<Boolean> allowSpawningWhitelistedPlayers =
             Setting.bool("allowSpawningWhitelistedPlayers", COMMAND, "rules.whitelisted_players_description", false);
     public static final Setting<Boolean> allowListingFakePlayers =
@@ -111,6 +115,30 @@ public final class CarpetSettings {
             Setting.permission("commandSpawn", COMMAND, "rules.command_spawn_description", "ops");
     public static final Setting<String> commandLog =
             Setting.permission("commandLog", COMMAND, "rules.command_log_description", "true");
+    public static final Setting<String> commandTp =
+            Setting.permission("commandTp", COMMAND, "rules.command_tp_description", "2",
+                    "ops", "4", "3", "2", "1", "true");
+    public static final Setting<String> commandTellraw =
+            Setting.permission("commandTellraw", COMMAND, "rules.command_tellraw_description", "2",
+                    "ops", "4", "3", "2", "1", "true");
+    public static final Setting<String> commandTitle =
+            Setting.permission("commandTitle", COMMAND, "rules.command_title_description", "2",
+                    "ops", "4", "3", "2", "1", "true");
+    public static final Setting<String> commandSay =
+            Setting.permission("commandSay", COMMAND, "rules.command_say_description", "2",
+                    "ops", "4", "3", "2", "1", "true");
+    public static final Setting<String> commandPlaysound =
+            Setting.permission("commandPlaysound", COMMAND, "rules.command_playsound_description", "2",
+                    "ops", "4", "3", "2", "1", "true");
+    public static final Setting<String> commandStopsound =
+            Setting.permission("commandStopsound", COMMAND, "rules.command_stopsound_description", "self",
+                    "self", "true", "ops", "4", "3", "2", "1");
+    public static final Setting<String> commandItemCleanup =
+            Setting.permission("commandItemCleanup", COMMAND, "rules.command_item_cleanup_description", "2",
+                    "ops", "4", "3", "2", "1");
+    public static final Setting<String> commandExperienceCleanup =
+            Setting.permission("commandExperienceCleanup", COMMAND, "rules.command_experience_cleanup_description", "2",
+                    "ops", "4", "3", "2", "1");
     public static final Setting<String> announceSettingChanges =
             Setting.text("announceSettingChanges", COMMAND, "rules.announce_setting_changes", "false",
                     true, "true", "ops", "false");
@@ -171,6 +199,10 @@ public final class CarpetSettings {
                     "gnembon/scarpet/contents/programs", false);
     public static final Setting<Boolean> carpets =
             Setting.bool("carpets", SURVIVAL, "rules.carpets_description", false);
+    public static final Setting<Boolean> allowWorldEditInSurvival =
+            Setting.bool("allowWorldEditInSurvival", SURVIVAL, "rules.allow_worldedit_in_survival_description", false);
+    public static final Setting<Boolean> allowCompassTp =
+            Setting.bool("allowCompassTp", SURVIVAL, "rules.allow_compass_tp_description", false);
     public static final Setting<String> customMOTD =
             Setting.text("customMOTD", CREATIVE, "rules.custom_motd_description", "_", false, "_");
     public static final Setting<Integer> pingPlayerListLimit =

@@ -312,6 +312,12 @@ public final class PlayerCommands
             mode = GameModeArgument.getGameMode(context, "gamemode");
         } catch (IllegalArgumentException notPresent) {}
 
+        if (mode == GameType.CREATIVE && source.getEntity() instanceof ServerPlayer sender
+                && sender.gameMode.getGameModeForPlayer() != GameType.CREATIVE
+                && !CarpetSettings.allows(source, CarpetSettings.allowSpawningCreativePlayers)) {
+            return fail(source, "creative_mode_forbidden");
+        }
+
         if (mode == GameType.SPECTATOR)
         {
             // Force override flying to true for spectator players, or they will fell out of the world.

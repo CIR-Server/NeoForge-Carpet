@@ -245,8 +245,12 @@ final class LogCommands {
     }
 
     private static Component enabledMessage(CarpetLanguage language, Kind kind, String option) {
+        String optionKey = switch (kind) {
+            case TNT, EXPLOSIONS, FALLING_BLOCKS, PROJECTILES -> "log.enabled_chat_option";
+            default -> "log.enabled_option";
+        };
         return kind.hasOptions()
-                ? language.text("log.enabled_option", kind.commandName(), option)
+                ? language.text(optionKey, kind.commandName(), option)
                 : language.text("log.enabled", kind.commandName());
     }
 
