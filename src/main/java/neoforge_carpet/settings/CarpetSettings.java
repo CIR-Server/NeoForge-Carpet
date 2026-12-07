@@ -158,6 +158,9 @@ public final class CarpetSettings {
     public static final Setting<Boolean> createContraptionDrillStoneHardness =
             Setting.bool("createContraptionDrillStoneHardness", List.of("feature", "create"),
                     "rules.create_contraption_drill_stone_hardness", false);
+    public static final Setting<Boolean> createContraptionDrillRemovesLava =
+            Setting.bool("createContraptionDrillRemovesLava", List.of("feature", "create"),
+                    "rules.create_contraption_drill_removes_lava", false);
     public static final Setting<String> createTrainControlPermission =
             Setting.text("createTrainControlPermission", List.of("command", "create"), "rules.create_train_control_permission",
                     "true", true, "true", "owner", "ops");
@@ -277,6 +280,9 @@ public final class CarpetSettings {
                     "rules.anti_cheat_disabled_description", false);
     public static final Setting<Boolean> fillUpdates =
             Setting.bool("fillUpdates", CREATIVE, "rules.fill_updates_description", true);
+    public static final Setting<Integer> fillLimit =
+            Setting.integer("fillLimit", COMMAND, "rules.fill_limit_description", 32768, 1, 1_000_000,
+                    "32768", "100000", "1000000");
     public static final Setting<Integer> quasiConnectivity =
             Setting.integer("quasiConnectivity", CREATIVE, "rules.quasi_connectivity_description",
                     1, 0, 1024, "0", "1", "2");

@@ -596,5 +596,7 @@
   "owner.unknown_player": "[Carpet] 找不到玩家 %s 的檔案。",
   "owner.assigned": "[Carpet] %s 是本伺服器的服主",
   "owner.current": "[Carpet] 本伺服器的服主是 %s",
-  "owner.unset": "[Carpet] 尚未設定服主，請透過控制台設定"
+  "owner.unset": "[Carpet] 尚未設定服主，請透過控制台設定",
+  "rules.fill_limit_description": "單次 /fill 指令可修改的方塊上限。預設 32768，最高 1000000。",
+  "rules.create_contraption_drill_removes_lava": "動態結構動力鑽頭經過岩漿源時將其替換為空氣。預設關閉。"
 }

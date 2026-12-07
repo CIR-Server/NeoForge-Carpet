@@ -1,5 +1,17 @@
 # Changelog / 更新日志
 
+## 1.0.4 (2026-12-07) — 紧急修复 / Emergency Fix
+
+> 紧急修复：1.0.3 客户端启动时会因 `FillCommand_fillLimitMixin` 注入失败而无法加载任何存档。所有 1.0.3 客户端都应立即升级。 / Emergency fix: 1.0.3 clients could fail to load any world because of a failed `FillCommand_fillLimitMixin` injection. All 1.0.3 clients should update immediately.
+
+- Fixed the client-side startup crash caused by `FillCommand_fillLimitMixin`. The mixin is shared by both sides, but the client's `FillCommand` has no matching injection point; the optional injection now skips on the client instead of failing the whole world load. <br> 修复 `FillCommand_fillLimitMixin` 导致的客户端启动崩溃。该 mixin 由双端共用，但客户端没有对应注入点；现在客户端会跳过该注入，不再让整个世界加载失败。
+
+## 1.0.3 (2026-12-07)
+
+- Fixed `createContraptionDrillStoneHardness` treating air, zero-hardness, or unbreakable blocks as stone. Air and bedrock are excluded, and detecting bedrock disables the stone-hardness substitution for 10 seconds so contraption drills can return. <br> 修复 `createContraptionDrillStoneHardness` 将空气、零硬度或不可破坏方块视为石头的问题。空气与基岩不再参与替换；检测到基岩时，石头硬度替代会失效 10 秒，让动态结构钻头能够返回。
+- Added `fillLimit` for raising the maximum blocks a single `/fill` command may change; the vanilla gamerule still acts as a lower bound. Default `32768`, maximum `1000000`. <br> 新增 `fillLimit`，用于提高单次 `/fill` 指令可修改的方块上限；原版 gamerule 仍作为下限。默认 `32768`，最高 `1000000`。
+- Added `createContraptionDrillRemovesLava`: contraption drills replace source lava they pass through with air. Flowing lava is left alone. Default `false`. <br> 新增 `createContraptionDrillRemovesLava`：动态结构动力钻头经过岩浆源时将其替换为空气，流动岩浆不受影响。默认关闭。
+
 ## 1.0.2 (2026-12-06)
 
 - Added `allowWorldEditInSurvival` and `allowCompassTp` to control WorldEdit commands and navigation compass teleportation for non-creative players. Both default to `false`. Attempting to enable either without WorldEdit resets it to `false` and shows a chat message. <br> 新增 `allowWorldEditInSurvival` 和 `allowCompassTp`，分别控制非创造模式玩家的 WorldEdit 指令与导航指南针传送。两项默认关闭。缺少 WorldEdit 时，启用规则会恢复默认值并在聊天栏提示。

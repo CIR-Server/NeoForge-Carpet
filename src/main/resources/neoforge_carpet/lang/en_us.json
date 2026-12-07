@@ -596,5 +596,7 @@
   "owner.unknown_player": "[Carpet] No player profile found for %s.",
   "owner.assigned": "[Carpet] %s is the owner of this server.",
   "owner.current": "[Carpet] This server is owned by %s.",
-  "owner.unset": "[Carpet] No server owner is set. Set one from the server console."
+  "owner.unset": "[Carpet] No server owner is set. Set one from the server console.",
+  "rules.fill_limit_description": "Maximum blocks a single /fill may change. Default 32768, maximum 1000000.",
+  "rules.create_contraption_drill_removes_lava": "Contraption drill removes source lava it passes through, replacing it with air. Default false."
 }
