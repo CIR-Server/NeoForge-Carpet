@@ -4,6 +4,10 @@
 [![NeoForge 21.1.267+](https://img.shields.io/badge/NeoForge-21.1.267%2B-orange)](https://neoforged.net/)
 [![MIT License](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
+<p align="center">
+  <img src="docs/images/carpet-poster-white.png" alt="NeoForge Carpet" width="100%">
+</p>
+
 ### Language and Tables /语言与表格
 [English](#english) · [简体中文](#中文) · [Reference tables / 参考表](#rules) · [Changelog](CHANGELOG.md)
 
