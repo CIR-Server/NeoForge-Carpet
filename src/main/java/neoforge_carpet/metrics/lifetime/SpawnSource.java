@@ -2,6 +2,8 @@ package neoforge_carpet.metrics.lifetime;
 
 import java.lang.StackWalker.StackFrame;
 import java.util.Iterator;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
 
 /** Sources recorded in addition to the native mob spawn types. */
 public enum SpawnSource {
@@ -17,7 +19,20 @@ public enum SpawnSource {
     CREATE_CRAFTER(0xDCD17F), CREATE_ARM(0xC8DD90), CREATE_BASIN(0x7ADCDA), CREATE_EJECTOR(0x8FBDD5),
     CREATE_DEPOT(0xB4A0D9), CREATE_TUNNEL(0x70BDB5), CREATE_CHAIN(0x89CBAB), CREATE_DRAIN(0x7FB8EA),
     CREATE_PACKAGE(0xDDAD8F), CREATE_TRAIN(0xBBAC88), CREATE_XP_NUGGET(0xC3F073), CREATE_CONTRAPTION(0xA1BADD),
-    CREATE_OTHER(0xB5CED0), CEI_PIPE_XP(0x79EEA8), CEI_FLUID_XP(0x66D58A), CEI_OTHER(0x9BCCB7),
+    CREATE_OTHER(0xB5CED0), CREATE_SUPER_GLUE(0x8FD38F), CREATE_CONTRAPTION_ENTITY(0x7EC8C8),
+    CREATE_ADDITION(0xD6B36A), CREATE_ADDITION_MILL(0xC8A85A), CEI_PIPE_XP(0x79EEA8), CEI_FLUID_XP(0x66D58A),
+    CEI_SALVAGING(0x9FD8B8), CEI_GRINDSTONE(0xB8C8D8), CEI_CRUSHING_XP(0xA8E8C8), CEI_OTHER(0x9BCCB7),
+    AE2_TINY_TNT(0xD98A8A), AE2_OTHER(0x9AA7E8),
+    APOTHEOSIS_BOSS(0xE8A1C8), APOTHEOSIS_ELITE(0xC8A8E8), APOTHEOSIS_INVADER(0xD890B8),
+    APOTHEOSIS_SALVAGE(0xB8D8A8), APOTHEOSIS_OTHER(0xC8C8A8),
+    LIGHTNING_VILLAGER(0xC8A0E8), LIGHTNING_PIG(0xE8A0A0), VILLAGER_INFECTED(0xB8A0C8),
+    LIGHTNING_NATURAL(0xD8E070), LIGHTNING_COMMAND(0xB8A0FF), LIGHTNING_CEI(0x9FE8D8),
+    LIGHTNING_OVERLOAD_CRYSTAL(0xE8B860), LIGHTNING_AE2LT(0xD8B0E8), LIGHTNING_TRIDENT(0x80D8FF),
+    LIGHTNING_OTHER(0xC8C8C8),
+    CREATE_STRUCTURE_RESTORE(0x81D5AC), PAINTING_PLACE(0xD8C8A0), ITEM_FRAME_PLACE(0xB8C8A0),
+    BREEDING(0xEF8EAB), EGG_HATCH(0xF0D080), FROGSPAWN_HATCH(0x90C890), TADPOLE_GROWTH(0x70B890),
+    SLIME_SPLIT(0x90D070), MAGMA_CUBE_SPLIT(0xE07850), SLUDGE_SPLIT(0x8090A0),
+    OOZING_POTION(0xA0C860), INFESTED_POTION(0xB090C0),
     RAID(0xF5868D), ZOMBIE_REINFORCEMENT(0xE7AE69), INFESTED_BLOCK_BREAK(0xC6A179), SUMMONED(0xB59BFF),
     CREATE_PHYSICAL_STRUCTURE(0x81D5AC);
 
@@ -33,6 +48,135 @@ public enum SpawnSource {
 
     static SpawnSource forDrop(boolean experience) {
         return WALKER.walk(frames -> trace(frames.iterator(), experience));
+    }
+
+    static SpawnSource forContraptionRestore() {
+        return WALKER.walk(frames -> {
+            for (Iterator<StackFrame> iterator = frames.iterator(); iterator.hasNext(); ) {
+                StackFrame frame = iterator.next();
+                if (frame.getClassName().equals("com.simibubi.create.content.contraptions.Contraption")) {
+                    String method = frame.getMethodName();
+                    if (method.equals("addBlocksToWorld") || method.equals("addPassengersToWorld")) {
+                        return CREATE_STRUCTURE_RESTORE;
+                    }
+                }
+            }
+            return null;
+        });
+    }
+
+    static SpawnSource forLightningJoin() {        return WALKER.walk(frames -> {
+            boolean sawAe2lt = false;
+            for (Iterator<StackFrame> iterator = frames.iterator(); iterator.hasNext(); ) {
+                StackFrame frame = iterator.next();
+                String owner = frame.getClassName();
+                String method = frame.getMethodName();
+                if (owner.equals("net.minecraft.world.entity.projectile.ThrownTrident")) {
+                    return LIGHTNING_TRIDENT;
+                }
+                if (owner.equals("net.minecraft.server.commands.SummonCommand")) {
+                    return LIGHTNING_COMMAND;
+                }
+                if (owner.equals("net.minecraft.server.level.ServerLevel")
+                        && (method.equals("tickChunk") || method.equals("tickWeather") || method.equals("advanceWeatherCycle"))) {
+                    return LIGHTNING_NATURAL;
+                }
+                if (owner.equals("plus.dragons.createenchantmentindustry.util.BlazeLightningHelper")
+                        || owner.equals("plus.dragons.createenchantmentindustry.common.fluids.experience.BlazeExperienceBlockEntity")) {
+                    return LIGHTNING_CEI;
+                }
+                if (owner.startsWith("com.moakiee.ae2lt.")) {
+                    sawAe2lt = true;
+                    if (owner.equals("com.moakiee.ae2lt.event.ArtificialLightningHandler")
+                            || owner.equals("com.moakiee.ae2lt.entity.OverloadTntEntity")) {
+                        return LIGHTNING_OVERLOAD_CRYSTAL;
+                    }
+                }
+            }
+            return sawAe2lt ? LIGHTNING_AE2LT : LIGHTNING_OTHER;
+        });
+    }
+
+    /** Identifies mod-spawned mobs that bypass FinalizeSpawnEvent, such as Apotheosis invaders. */
+    static SpawnSource forMobJoin(Entity entity) {
+        return WALKER.walk(frames -> {
+            for (Iterator<StackFrame> iterator = frames.iterator(); iterator.hasNext(); ) {
+                StackFrame frame = iterator.next();
+                String owner = frame.getClassName();
+                String method = frame.getMethodName();
+                if (owner.equals("net.minecraft.world.effect.OozingMobEffect")) {
+                    return OOZING_POTION;
+                }
+                if (owner.equals("net.minecraft.world.effect.InfestedMobEffect")) {
+                    return INFESTED_POTION;
+                }
+                if (owner.equals("net.minecraft.world.entity.animal.Animal")
+                        && (method.equals("spawnChildFromBreeding") || method.equals("finalizeSpawnChildFromBreeding"))) {
+                    return BREEDING;
+                }
+                if (owner.equals("net.minecraft.world.entity.projectile.ThrownEgg")
+                        && (method.equals("onHit") || method.equals("handleEntityEvent"))) {
+                    return EGG_HATCH;
+                }
+                if (owner.equals("net.minecraft.world.level.block.FrogspawnBlock")
+                        && (method.equals("spawnTadpoles") || method.equals("hatchFrogspawn"))) {
+                    return FROGSPAWN_HATCH;
+                }
+                if (owner.equals("net.minecraft.world.entity.animal.frog.Tadpole") && method.equals("ageUp")) {
+                    return TADPOLE_GROWTH;
+                }
+                if (owner.equals("net.minecraft.world.entity.monster.Slime") && method.equals("remove")) {
+                    String className = entity.getClass().getName();
+                    if (className.equals("com.kyanite.deeperdarker.content.entities.Sludge")) {
+                        return SLUDGE_SPLIT;
+                    }
+                    if (className.equals("net.minecraft.world.entity.monster.MagmaCube")) {
+                        return MAGMA_CUBE_SPLIT;
+                    }
+                    String type = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
+                    if (type.equals("deeperdarker:sludge")) {
+                        return SLUDGE_SPLIT;
+                    }
+                    if (type.equals("minecraft:magma_cube")) {
+                        return MAGMA_CUBE_SPLIT;
+                    }
+                    return SLIME_SPLIT;
+                }
+                if (owner.equals("dev.shadowsoffire.apotheosis.mobs.ApothMobEvents")) {
+                    String lower = method.toLowerCase(java.util.Locale.ROOT);
+                    if (lower.contains("invader")) {
+                        return APOTHEOSIS_INVADER;
+                    }
+                    if (lower.contains("elite")) {
+                        return APOTHEOSIS_ELITE;
+                    }
+                }
+                if (owner.equals("dev.shadowsoffire.apotheosis.mobs.types.Invader")) {
+                    return APOTHEOSIS_INVADER;
+                }
+                if (owner.equals("dev.shadowsoffire.apotheosis.mobs.types.Elite")) {
+                    return APOTHEOSIS_ELITE;
+                }
+                if (owner.equals("dev.shadowsoffire.apotheosis.mobs.BossSpawnerBlock$BossSpawnerTile")
+                        || owner.equals("dev.shadowsoffire.apotheosis.item.BossSummonerItem")
+                        || owner.equals("dev.shadowsoffire.apotheosis.commands.BossCommand")) {
+                    return APOTHEOSIS_BOSS;
+                }
+                if (owner.equals("net.minecraft.world.entity.npc.Villager") && method.equals("thunderHit")) {
+                    return LIGHTNING_VILLAGER;
+                }
+                if (owner.equals("net.minecraft.world.entity.animal.Pig") && method.equals("thunderHit")) {
+                    return LIGHTNING_PIG;
+                }
+                if (owner.equals("net.minecraft.world.entity.monster.Zombie") && method.equals("killedEntity")) {
+                    return VILLAGER_INFECTED;
+                }
+                if (owner.equals("net.minecraft.world.entity.npc.Villager") && method.equals("convertTo")) {
+                    return VILLAGER_INFECTED;
+                }
+            }
+            return null;
+        });
     }
 
     private static SpawnSource trace(Iterator<StackFrame> frames, boolean experience) {
@@ -98,11 +242,33 @@ public enum SpawnSource {
         if (owner.startsWith(CREATE)) {
             return createSource(owner);
         }
+        if (owner.startsWith("com.mrh0.createaddition.")) {
+            return owner.contains(".rolling_mill.") ? CREATE_ADDITION_MILL : CREATE_ADDITION;
+        }
+        if (owner.equals("appeng.entity.TinyTNTPrimedEntity")) {
+            return AE2_TINY_TNT;
+        }
+        if (owner.startsWith("appeng.")) {
+            return AE2_OTHER;
+        }
+        if (owner.startsWith("dev.shadowsoffire.apotheosis.")) {
+            return apotheosisSource(owner);
+        }
         if (owner.startsWith(CEI)) {
-            return switch (owner.substring(CEI.length())) {
+            String path = owner.substring(CEI.length());
+            if (path.contains(".kinetics.fan.salvaging.")) {
+                return CEI_SALVAGING;
+            }
+            if (path.contains(".kinetics.grindstone.")) {
+                return CEI_GRINDSTONE;
+            }
+            if (path.equals("common.kinetics.crusher.CrushingWheelExperience")) {
+                return CEI_CRUSHING_XP;
+            }
+            return switch (path) {
                 case "common.fluids.experience.ExperienceEffectHandler" -> experience ? CEI_PIPE_XP : null;
                 case "common.fluids.experience.ExperienceFluidType" -> experience ? CEI_FLUID_XP : null;
-                default -> owner.startsWith("common.", CEI.length()) ? CEI_OTHER : null;
+                default -> path.startsWith("common.") ? CEI_OTHER : null;
             };
         }
         return switch (owner) {
@@ -171,6 +337,25 @@ public enum SpawnSource {
                     method.equals("lambda$dump$1") ? CREATE_CONTRAPTION : null;
             default -> null;
         };
+    }
+
+    private static SpawnSource apotheosisSource(String owner) {
+        if (owner.equals("dev.shadowsoffire.apotheosis.mobs.BossSpawnerBlock$BossSpawnerTile")
+                || owner.equals("dev.shadowsoffire.apotheosis.item.BossSummonerItem")
+                || owner.equals("dev.shadowsoffire.apotheosis.commands.BossCommand")) {
+            return APOTHEOSIS_BOSS;
+        }
+        if (owner.equals("dev.shadowsoffire.apotheosis.mobs.types.Invader")) {
+            return APOTHEOSIS_INVADER;
+        }
+        if (owner.equals("dev.shadowsoffire.apotheosis.mobs.types.Elite")
+                || owner.equals("dev.shadowsoffire.apotheosis.mobs.ApothMobEvents")) {
+            return APOTHEOSIS_ELITE;
+        }
+        if (owner.equals("dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingMenu")) {
+            return APOTHEOSIS_SALVAGE;
+        }
+        return APOTHEOSIS_OTHER;
     }
 
     private static SpawnSource createSource(String owner) {

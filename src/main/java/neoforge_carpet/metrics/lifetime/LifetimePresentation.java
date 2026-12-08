@@ -14,6 +14,12 @@ public final class LifetimePresentation {
     }
 
     static Component removal(CarpetLanguage language, LifetimeTracker.Removal reason) {
+        if (reason == LifetimeTracker.Removal.CREEPER_EXPLOSION) {
+            return language.text("lifetime.event.creeper")
+                    .withStyle(style -> style.withColor(0xAAFF3C))
+                    .append(language.text("lifetime.event.explosion")
+                            .withStyle(style -> style.withColor(0xFF5555)));
+        }
         return language.text("lifetime.cause." + lower(reason)).withStyle(style -> style.withColor(reason.color));
     }
 

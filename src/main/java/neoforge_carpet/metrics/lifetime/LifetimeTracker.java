@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
@@ -46,12 +47,24 @@ public final class LifetimeTracker {
     }
 
     public enum Removal {
-        KILLED(0xF25C75), DISCARDED(0xAAAAAA), UNLOADED(0x7F8C9D), DIMENSION_CHANGE(0xB18CFF),
-        ITEM_EXPIRED(0xD7AA70), ITEM_MERGED(0x69CADE), PLAYER_PICKUP(0x8AF1B0), HOPPER(0x9AABBD),
+        KILLED(0xF25C75), PLAYER_KILL(0xE8D45C), COMMAND_KILL(0xB8A0FF), DEATH(0xD8D8D8),
+        CREEPER_EXPLOSION(0xFF5555), STRUCK_BY_LIGHTNING(0x8FD8FF),
+        LIGHTNING_STRIKE_END(0xD8E070), CREATE_STRUCTURE_CAPTURE(0x81D5AC),
+        DISCARDED(0xAAAAAA), UNLOADED(0x7F8C9D), DIMENSION_CHANGE(0xB18CFF),
+        ITEM_EXPIRED(0xD7AA70), ITEM_MERGED(0x69CADE), PLAYER_PICKUP(0x8AF1B0), XP_PICKUP(0x9BF7C8),
+        XP_MERGED(0x76D7C4), DESPAWN(0xB8B8B8), CONVERSION(0xD8A6E8), HOPPER(0x9AABBD),
+        HOPPER_MINECART(0xA9B8C8),
         CREATE_BELT(0x54BFEA), CREATE_FUNNEL(0xEAB65A), CREATE_CHUTE(0x9EB6D5), CREATE_FAN(0xFF9F62),
-        CREATE_CRUSHER(0xE584AB), CREATE_CRUSHER_NO_RECIPE(0xD99CFF), CREATE_CONTRAPTION(0x77DAA4), EXPLOSION(0xFF5555),
-        LAVA(0xDC4D28), FIRE(0xFFAA00), CACTUS(0x55FF55), VOID(0xAA00AA), COMMAND_CLEANUP(0x9893FF),
-        CIR_MANUAL_CLEANUP(0x71BFFA), CIR_AUTO_CLEANUP(0xF5BE62), CIR_FORCE_CLEANUP(0xFF5555);
+        CREATE_CRUSHER(0xE584AB), CREATE_CRUSHER_NO_RECIPE(0xD99CFF), CREATE_CONTRAPTION(0x77DAA4),
+        CREATE_PRESS(0xC4B5E3), CREATE_DEPLOYER(0xC49AEC), CREATE_MILLSTONE(0xB4BFCC),
+        CREATE_CRAFTER(0xDCD17F), CREATE_BASIN(0x7ADCDA), CREATE_MACHINE(0xA7C7C7),
+        CREATE_ADDITION(0xD6B36A), CREATE_ADDITION_MILL(0xC8A85A),
+        CREATE_SUPER_GLUE(0x8FD38F), CREATE_CONTRAPTION_ENTITY(0x7EC8C8),
+        CEI_SALVAGING(0x9FD8B8), CEI_GRINDSTONE(0xB8C8D8), CEI_OTHER(0x9BCCB7),
+        AE2_MATTER_CANNON(0xB86A8A), AE2_OTHER(0x9AA7E8),
+        EXPLOSION(0xFF5555), LAVA(0xDC4D28), FIRE(0xFFAA00), CACTUS(0x55FF55), VOID(0xAA00AA),
+        COMMAND_CLEANUP(0x9893FF), CIR_MANUAL_CLEANUP(0x71BFFA), CIR_AUTO_CLEANUP(0xF5BE62),
+        CIR_FORCE_CLEANUP(0xFF5555);
 
         final int color;
 
@@ -151,6 +164,9 @@ public final class LifetimeTracker {
 
             MobSpawnType type = hint == null ? mob.getSpawnType() : hint.type();
             SpawnSource source = hint == null ? null : hint.source();
+            if (source == null && (type == null || type != MobSpawnType.NATURAL)) {
+                source = SpawnSource.forMobJoin(mob);
+            }
             if (type == MobSpawnType.EVENT && mob instanceof Raider raider && raider.getCurrentRaid() != null) {
                 source = SpawnSource.RAID;
             } else if (type == MobSpawnType.REINFORCEMENT && mob instanceof Zombie) {
@@ -160,6 +176,22 @@ public final class LifetimeTracker {
         } else if (entity instanceof ItemEntity || entity instanceof ExperienceOrb
                 || entity instanceof Boat || entity instanceof AbstractMinecart) {
             observe(current, event.getLevel(), entity, null, hint == null ? null : hint.source());
+        } else if (entity instanceof LightningBolt) {
+            observe(current, event.getLevel(), entity, null, SpawnSource.forLightningJoin());
+        } else if (isSuperGlue(entity)) {
+            SpawnSource restore = SpawnSource.forContraptionRestore();
+            observe(current, event.getLevel(), entity, null,
+                    restore == null ? SpawnSource.CREATE_SUPER_GLUE : restore);
+        } else if (entity instanceof net.minecraft.world.entity.decoration.Painting) {
+            SpawnSource restore = SpawnSource.forContraptionRestore();
+            observe(current, event.getLevel(), entity, null,
+                    restore == null ? SpawnSource.PAINTING_PLACE : restore);
+        } else if (entity instanceof net.minecraft.world.entity.decoration.ItemFrame) {
+            SpawnSource restore = SpawnSource.forContraptionRestore();
+            observe(current, event.getLevel(), entity, null,
+                    restore == null ? SpawnSource.ITEM_FRAME_PLACE : restore);
+        } else if (isContraptionEntity(entity)) {
+            observe(current, event.getLevel(), entity, null, SpawnSource.CREATE_CONTRAPTION_ENTITY);
         }
     }
 
@@ -237,6 +269,18 @@ public final class LifetimeTracker {
         markObservation(entity, reason);
     }
 
+    public static void markRemovalIfAbsent(Entity entity, Removal reason) {
+        Run current = active(entity.level());
+        if (current == null) {
+            return;
+        }
+        Observation observation = current.observations.get(entity.getId());
+        if (observation != null && observation.dimension.equals(entity.level().dimension())
+                && observation.reason == null) {
+            observation.reason = reason;
+        }
+    }
+
     public static void markCreateIntake(Entity entity, BlockPos collector, Removal stationaryReason) {
         Observation observation = markObservation(entity, stationaryReason);
         if (observation != null) {
@@ -256,17 +300,90 @@ public final class LifetimeTracker {
      */
     public static void classifyDiscard(Entity entity) {
         Run current = active(entity.level());
-        if (current == null || !(entity instanceof ItemEntity item)) {
+        if (current == null) {
             return;
         }
-        Observation observation = current.observations.get(item.getId());
-        if (observation == null || observation.reason != null || item.getAge() >= item.lifespan) {
+        Observation observation = current.observations.get(entity.getId());
+        if (observation == null || observation.reason != null) {
             return;
         }
-        Removal reason = discardCaller();
+        if (capturedByContraption()) {
+            observation.reason = Removal.CREATE_STRUCTURE_CAPTURE;
+            return;
+        }
+        Removal reason;
+        if (entity instanceof ExperienceOrb) {
+            reason = discardXpCaller();
+        } else if (entity instanceof Mob) {
+            reason = discardMobCaller();
+        } else if (entity instanceof ItemEntity item) {
+            if (item.getAge() >= item.lifespan) {
+                return;
+            }
+            reason = discardCaller();
+        } else {
+            reason = null;
+        }
         if (reason != null) {
             observation.reason = reason;
         }
+    }
+
+    private static boolean capturedByContraption() {
+        return DISCARD_WALKER.walk(frames -> {
+            for (Iterator<StackFrame> iterator = frames.iterator(); iterator.hasNext(); ) {
+                StackFrame frame = iterator.next();
+                if (frame.getClassName().equals("com.simibubi.create.content.contraptions.Contraption")
+                        && frame.getMethodName().contains("removeBlocksFromWorld")) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
+    private static Removal discardXpCaller() {        return DISCARD_WALKER.walk(frames -> {
+            for (Iterator<StackFrame> iterator = frames.iterator(); iterator.hasNext(); ) {
+                StackFrame frame = iterator.next();
+                if (frame.getClassName().equals("net.minecraft.world.entity.ExperienceOrb")) {
+                    return switch (frame.getMethodName()) {
+                        case "playerTouch" -> Removal.XP_PICKUP;
+                        case "merge", "tryMergeToExisting" -> Removal.XP_MERGED;
+                        default -> null;
+                    };
+                }
+            }
+            return null;
+        });
+    }
+
+    private static Removal discardMobCaller() {
+        return DISCARD_WALKER.walk(frames -> {
+            for (Iterator<StackFrame> iterator = frames.iterator(); iterator.hasNext(); ) {
+                StackFrame frame = iterator.next();
+                String owner = frame.getClassName();
+                String method = frame.getMethodName();
+                if (owner.equals("net.minecraft.world.entity.Mob") && method.equals("checkDespawn")) {
+                    return Removal.DESPAWN;
+                }
+                if (owner.startsWith("net.minecraft.world.entity.") && method.startsWith("convert")) {
+                    return Removal.CONVERSION;
+                }
+                if (owner.equals("net.minecraft.world.entity.npc.Villager") && method.equals("thunderHit")) {
+                    return Removal.STRUCK_BY_LIGHTNING;
+                }
+                if (owner.equals("net.minecraft.world.entity.animal.Pig") && method.equals("thunderHit")) {
+                    return Removal.STRUCK_BY_LIGHTNING;
+                }
+                if (owner.equals("net.minecraft.world.entity.monster.Zombie") && method.equals("killedEntity")) {
+                    return Removal.DEATH;
+                }
+                if (owner.equals("net.minecraft.world.entity.npc.Villager") && method.equals("convertTo")) {
+                    return Removal.DEATH;
+                }
+            }
+            return null;
+        });
     }
 
     private static Removal discardCaller() {
@@ -282,9 +399,44 @@ public final class LifetimeTracker {
                 if (owner.startsWith("com.cirserver.createciraddition.cleanup.")) {
                     return Removal.COMMAND_CLEANUP;
                 }
+                if (owner.startsWith("com.mrh0.createaddition.")) {
+                    return owner.contains(".rolling_mill.")
+                            ? Removal.CREATE_ADDITION_MILL : Removal.CREATE_ADDITION;
+                }
+                if (owner.startsWith("plus.dragons.createenchantmentindustry.")) {
+                    if (owner.contains(".kinetics.fan.salvaging.")) {
+                        return Removal.CEI_SALVAGING;
+                    }
+                    if (owner.contains(".kinetics.grindstone.")) {
+                        return Removal.CEI_GRINDSTONE;
+                    }
+                    return Removal.CEI_OTHER;
+                }
+                if (owner.startsWith("appeng.")) {
+                    if (owner.equals("appeng.items.tools.powered.MatterCannonItem")) {
+                        return Removal.AE2_MATTER_CANNON;
+                    }
+                    return Removal.AE2_OTHER;
+                }
                 if (owner.startsWith("com.simibubi.create.")) {
                     // Specific Create mixins mark their own reasons before discard.
-                    return null;
+                    // This fallback covers machines that consume an item entity directly.
+                    if (owner.contains(".kinetics.press.")) {
+                        return Removal.CREATE_PRESS;
+                    }
+                    if (owner.contains(".kinetics.deployer.")) {
+                        return Removal.CREATE_DEPLOYER;
+                    }
+                    if (owner.contains(".kinetics.millstone.")) {
+                        return Removal.CREATE_MILLSTONE;
+                    }
+                    if (owner.contains(".kinetics.crafter.")) {
+                        return Removal.CREATE_CRAFTER;
+                    }
+                    if (owner.contains(".processing.basin.")) {
+                        return Removal.CREATE_BASIN;
+                    }
+                    return Removal.CREATE_MACHINE;
                 }
             }
             return null;
@@ -344,13 +496,52 @@ public final class LifetimeTracker {
         if (reason == null) {
             return Removal.UNLOADED;
         }
+        if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK
+                || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
+            return Removal.UNLOADED;
+        }
+        if (reason == Entity.RemovalReason.CHANGED_DIMENSION) {
+            return Removal.DIMENSION_CHANGE;
+        }
+        if (entity instanceof LightningBolt) {
+            return Removal.LIGHTNING_STRIKE_END;
+        }
+        if (isSuperGlue(entity)) {
+            return Removal.CREATE_SUPER_GLUE;
+        }
+        if (isContraptionEntity(entity)) {
+            return Removal.CREATE_CONTRAPTION_ENTITY;
+        }
         return switch (reason) {
-            case KILLED -> Removal.KILLED;
+            case KILLED -> Removal.DEATH;
             case CHANGED_DIMENSION -> Removal.DIMENSION_CHANGE;
             case UNLOADED_TO_CHUNK, UNLOADED_WITH_PLAYER -> Removal.UNLOADED;
             case DISCARDED -> entity instanceof ItemEntity item && item.getAge() >= item.lifespan
                     ? Removal.ITEM_EXPIRED : Removal.DISCARDED;
         };
+    }
+
+    private static boolean isSuperGlue(Entity entity) {
+        return entity.getClass().getName().equals(
+                "com.simibubi.create.content.contraptions.glue.SuperGlueEntity");
+    }
+
+    private static boolean isContraptionEntity(Entity entity) {
+        String type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
+        if (type.equals("create:contraption")
+                || type.equals("create:stationary_contraption")
+                || type.equals("create:gantry_contraption")
+                || type.equals("create:carriage_contraption")) {
+            return true;
+        }
+        Class<?> typeClass = entity.getClass();
+        while (typeClass != null) {
+            if (typeClass.getName().equals("com.simibubi.create.content.contraptions.AbstractContraptionEntity")) {
+                return true;
+            }
+            typeClass = typeClass.getSuperclass();
+        }
+        return false;
     }
 
     private record SpawnHint(MobSpawnType type, SpawnSource source) {}

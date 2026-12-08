@@ -80,6 +80,8 @@
     "compat.CreateFanLifetimeMixin",
     "compat.CreateCrusherLifetimeMixin",
     "rules.lifetime.ItemEntityLifetimeMixin",
+    "rules.lifetime.LivingEntityLifetimeMixin",
+    "rules.lifetime.CreeperLifetimeMixin",
     "rules.lifetime.EntityDiscardLifetimeMixin",
     "rules.lifetime.KillCommandLifetimeMixin",
     "rules.lifetime.LifetimeEntitySelectorAccess",

@@ -1,5 +1,17 @@
 # Changelog / 更新日志
 
+## 1.0.5beta (2026-12-08)
+
+**简要更新 / Summary**
+
+- Expanded `/lifetime` with more spawn and removal causes: death types, lightning, breeding, eggs, frogspawn/tadpoles, slime-family splits, potion spawns, Create contraption capture/restore, and Apotheosis/CEI additions. <br> 扩展 `/lifetime` 的生成与移除原因：死亡类型、闪电、繁殖、鸡蛋、青蛙卵/蝌蚪、史莱姆系分裂、药水生成、机械动力结构捕获/还原，以及神化/附魔工业补充。
+- Corrected several Chinese names (石磨、动力合成器、动力砂轮、批量回收、轧机、回收台、迷你TNT) and keeps all three language files complete. <br> 修正石磨、动力合成器、动力砂轮、批量回收、轧机、回收台、迷你TNT 等中文名，三套语言文件保持完整。
+- This is a pre-release build for testing; no server deployment was performed. <br> 这是用于测试的预发布版本，没有部署到服务器。
+
+- Expanded `/lifetime` coverage: experience orb pickup/merge, mob despawn/conversion, hopper minecart collection, Create press/deployer/millstone/crafter/basin input consumption, Create Crafts & Additions rolling mill intake, CEI bulk salvaging/mechanical grindstone/crushing XP, AE2 Matter Cannon destruction and Tiny TNT drops, Create Super Glue/contraption entity spawn and removal, and Apotheosis boss/elite/invader/salvaging spawn sources. <br> 扩展 `/lifetime` 统计：经验球拾取/合并、生物自然消失/转化、漏斗矿车收集、机械动力冲压机/机械手/石磨/动力合成器/工作盆输入消耗、创想附加轧机收取、附魔工业批量回收/动力砂轮/粉碎经验颗粒、AE2 物质炮销毁与迷你TNT 掉落、强力胶实体和动态结构实体的生成/移除，以及神化 Boss/精英/入侵者/回收台生成来源。
+- Split mob deaths into player kill, command kill (`genericKill` only), and other death; added the creeper explosion event with a two-color label, villager/pig lightning transformation removal/spawn sources, a zombie villager spawn source for villager infection (villagers themselves count as a death), and lightning spawn sources for natural, command, CEI super-enchant, overload crystal, AE2LT, channeling trident, and other lightning. Lightning removal is reported as one reason: strike ended. Super glue/paintings/item frames captured by a Create contraption are marked as captured, and restored entities as contraption blockification. <br> 将生物死亡细分为玩家击杀、指令击杀（仅 `genericKill`）和其他死亡；新增苦力怕爆炸事件（双色文字）、村民/猪被雷击转化的移除与生成来源、村民被感染的僵尸村民生成来源（村民本身统一记为死亡），以及自然、召唤、超越附魔、过载水晶、AE2LT、引雷三叉戟和其他闪电的生成来源。闪电结束统一记为“雷击事件结束”；强力胶/画/物品展示框被 Create 结构捕获时记为“被转化为机械动力结构”，还原时记为“机械动力实体方块化”。
+- Added breeding, egg-hatching, frogspawn/tadpole growth, slime/magma cube/sludge split, oozing and infested potion spawn sources. <br> 新增生物繁殖、鸡蛋砸出鸡、青蛙卵孵化、蝌蚪成长、史莱姆/岩浆怪/污泥分裂，以及渗浆/寄生药水的生成来源。
+
 ## 1.0.4 (2026-12-07) — 紧急修复 / Emergency Fix
 
 > 紧急修复：1.0.3 客户端启动时会因 `FillCommand_fillLimitMixin` 注入失败而无法加载任何存档。所有 1.0.3 客户端都应立即升级。 / Emergency fix: 1.0.3 clients could fail to load any world because of a failed `FillCommand_fillLimitMixin` injection. All 1.0.3 clients should update immediately.
