@@ -28,7 +28,7 @@ public final class HopperCounter {
     }
 
     private final Component label;
-    private final Object2LongMap<Item> counter = new Object2LongLinkedOpenHashMap<>();
+    private final Object2LongMap<CounterColors.Key> counter = new Object2LongLinkedOpenHashMap<>();
     private long startTick = -1;
     private long startNanos;
 
@@ -45,15 +45,20 @@ public final class HopperCounter {
     }
 
     public void add(MinecraftServer server, ItemStack stack) {
-        add(server, stack.getItem(), stack.getCount());
+        add(server, stack, stack.getCount());
     }
 
-    void add(MinecraftServer server, Item item, int count) {
+    void add(MinecraftServer server, ItemStack stack, int count) {
+        CounterColors.Key key = CounterColors.key(stack);
         if (startTick < 0) {
             startTick = server.overworld().getGameTime();
             startNanos = System.nanoTime();
         }
-        counter.put(item, counter.getLong(item) + count);
+        counter.put(key, counter.getLong(key) + count);
+    }
+
+    void add(MinecraftServer server, Item item, int count) {
+        add(server, new ItemStack(item), count);
     }
 
     public void reset(MinecraftServer server) {
@@ -111,7 +116,9 @@ public final class HopperCounter {
         counter.object2LongEntrySet().stream()
                 .sorted((a, b) -> Long.compare(b.getLongValue(), a.getLongValue()))
                 .map(entry -> language.text(perMinute ? "counter.item_per_minute" : "counter.item",
-                        Component.translatable(entry.getKey().getDescriptionId()), Long.toString(entry.getLongValue()),
+                        Component.translatable(entry.getKey().item().getDescriptionId())
+                                .withStyle(style -> style.withColor(entry.getKey().color())),
+                        Long.toString(entry.getLongValue()),
                         String.format(Locale.ROOT, "%.1f", rate(entry.getLongValue(), ticks, rateInterval))))
                 .forEach(lines::add);
         return lines;
@@ -123,14 +130,24 @@ public final class HopperCounter {
         return language.text("counter.brief", label, Long.toString(total), String.format(Locale.ROOT, "%.1f", perHour));
     }
 
-    private long elapsedTicks(MinecraftServer server, boolean realtime) {
+    boolean hasData() {
+        return startTick >= 0;
+    }
+
+    long elapsedTicks(MinecraftServer server, boolean realtime) {
         long elapsed = realtime
                 ? (System.nanoTime() - startNanos) / 50_000_000L
                 : server.overworld().getGameTime() - startTick;
         return Math.max(elapsed, 1);
     }
 
+    double perHour(MinecraftServer server) {
+        return rate(getTotalItems(), elapsedTicks(server, false), TICKS_PER_HOUR);
+    }
+
     private static double rate(long count, long ticks, int interval) {
         return count * (double) interval / ticks;
     }
 }
+
+

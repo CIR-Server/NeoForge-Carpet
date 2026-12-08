@@ -93,6 +93,10 @@ public final class CreateTransferCounters extends SavedData {
     }
 
     public static void record(Level level, BlockPos pos, Item item, int transferred) {
+        record(level, pos, new ItemStack(item), transferred);
+    }
+
+    public static void record(Level level, BlockPos pos, ItemStack stack, int transferred) {
         if (transferred <= 0 || !CarpetSettings.createTransferCounters.value()
                 || !(level instanceof ServerLevel serverLevel) || !serverLevel.getServer().isSameThread()) {
             return;
@@ -100,14 +104,14 @@ public final class CreateTransferCounters extends SavedData {
         MinecraftServer server = serverLevel.getServer();
         HopperCounter counter = get(server).points.get(GlobalPos.of(serverLevel.dimension(), pos));
         if (counter != null && supports(serverLevel.getBlockState(pos))) {
-            counter.add(server, item, transferred);
+            counter.add(server, stack, transferred);
         }
     }
 
     public static void recordOutput(Level level, BlockPos pos, Entity output, boolean spawned) {
         if (spawned && output instanceof ItemEntity item) {
             ItemStack stack = item.getItem();
-            record(level, pos, stack.getItem(), stack.getCount());
+            record(level, pos, stack, stack.getCount());
         }
     }
 

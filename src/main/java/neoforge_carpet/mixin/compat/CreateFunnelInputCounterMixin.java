@@ -16,12 +16,12 @@ abstract class CreateFunnelInputCounterMixin {
     @WrapMethod(method = "tryInsert", require = 0)
     private static ItemStack neoforgeCarpet$countPickup(Level level, BlockPos pos, ItemStack stack,
                                                        boolean simulate, Operation<ItemStack> original) {
-        Item item = stack.getItem();
         int offered = stack.getCount();
         ItemStack remaining = original.call(level, pos, stack, simulate);
         if (!simulate) {
-            CreateTransferCounters.record(level, pos, item, offered - remaining.getCount());
+            CreateTransferCounters.record(level, pos, stack, offered - remaining.getCount());
         }
         return remaining;
     }
 }
+

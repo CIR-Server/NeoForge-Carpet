@@ -30,12 +30,11 @@ abstract class CreateFunnelTransferCounterMixin {
             at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/kinetics/belt/behaviour/DirectBeltInputBehaviour;handleInsertion(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/Direction;Z)Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack neoforgeCarpet$countBeltOutput(@Coerce Object behaviour, ItemStack stack, Direction side,
                                                     boolean simulate, Operation<ItemStack> original) {
-        Item item = stack.getItem();
         int offered = stack.getCount();
         ItemStack remaining = original.call(behaviour, stack, side, simulate);
         if (!simulate) {
             BlockEntity funnel = (BlockEntity) (Object) this;
-            CreateTransferCounters.record(funnel.getLevel(), funnel.getBlockPos(), item, offered - remaining.getCount());
+            CreateTransferCounters.record(funnel.getLevel(), funnel.getBlockPos(), stack, offered - remaining.getCount());
         }
         return remaining;
     }
@@ -44,13 +43,13 @@ abstract class CreateFunnelTransferCounterMixin {
             at = @At(value = "INVOKE", target = "Lcom/simibubi/create/foundation/blockEntity/behaviour/inventory/InvManipulationBehaviour;insert(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack neoforgeCarpet$countBeltInput(@Coerce Object behaviour, ItemStack stack,
                                                    Operation<ItemStack> original, @Local(argsOnly = true) boolean simulate) {
-        Item item = stack.getItem();
         int offered = stack.getCount();
         ItemStack remaining = original.call(behaviour, stack);
         if (!simulate) {
             BlockEntity funnel = (BlockEntity) (Object) this;
-            CreateTransferCounters.record(funnel.getLevel(), funnel.getBlockPos(), item, offered - remaining.getCount());
+            CreateTransferCounters.record(funnel.getLevel(), funnel.getBlockPos(), stack, offered - remaining.getCount());
         }
         return remaining;
     }
 }
+

@@ -21,12 +21,11 @@ abstract class CreateChuteTransferCounterMixin {
             at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/items/ItemHandlerHelper;insertItemStacked(Lnet/neoforged/neoforge/items/IItemHandler;Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack neoforgeCarpet$countInventoryOutput(IItemHandler inventory, ItemStack stack,
                                                          boolean simulate, Operation<ItemStack> original) {
-        Item item = stack.getItem();
         int offered = stack.getCount();
         ItemStack remaining = original.call(inventory, stack, simulate);
         if (!simulate) {
             BlockEntity chute = (BlockEntity) (Object) this;
-            CreateTransferCounters.record(chute.getLevel(), chute.getBlockPos(), item, offered - remaining.getCount());
+            CreateTransferCounters.record(chute.getLevel(), chute.getBlockPos(), stack, offered - remaining.getCount());
         }
         return remaining;
     }
@@ -35,12 +34,11 @@ abstract class CreateChuteTransferCounterMixin {
             at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/logistics/chute/ChuteBlockEntity;setItem(Lnet/minecraft/world/item/ItemStack;F)V"))
     private void neoforgeCarpet$countChuteOutput(@Coerce Object destination, ItemStack stack, float itemPosition,
                                                 Operation<Void> original) {
-        Item item = stack.getItem();
         int transferred = stack.getCount();
         original.call(destination, stack, itemPosition);
         if (destination != (Object) this) {
             BlockEntity chute = (BlockEntity) (Object) this;
-            CreateTransferCounters.record(chute.getLevel(), chute.getBlockPos(), item, transferred);
+            CreateTransferCounters.record(chute.getLevel(), chute.getBlockPos(), stack, transferred);
         }
     }
 
@@ -52,3 +50,4 @@ abstract class CreateChuteTransferCounterMixin {
         return spawned;
     }
 }
+

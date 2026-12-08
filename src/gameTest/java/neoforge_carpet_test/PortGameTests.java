@@ -808,6 +808,29 @@ public final class PortGameTests {
         }).thenSucceed();
     }
 
+    @GameTest(template = "hopper_counter", batch = "yield_calculator", timeoutTicks = 20)
+    public static void yieldCalculatorTotalsAndFractions(GameTestHelper test) {
+        MinecraftServer server = test.getLevel().getServer();
+        RecordingSource output = new RecordingSource();
+        CommandSourceStack source = server.createCommandSourceStack().withSource(output);
+        run(server, source, "carpet hopperCounters true");
+        HopperCounter counter = HopperCounter.getCounter(DyeColor.MAGENTA);
+        counter.reset(server);
+        counter.add(server, new ItemStack(Items.IRON_INGOT, 9));
+        run(server, source, "counter yield manual 1 magenta 9");
+        test.assertTrue(output.contains("Yield: 100.00%"), "Yield multiplier was not applied: " + output.messages);
+        output.messages.clear();
+        run(server, source, "counter yield manual 1 magenta 1/3");
+        test.assertTrue(output.contains("Yield: 2700.00%"), "Fractional multiplier was not parsed: " + output.messages);
+        output.messages.clear();
+        run(server, source, "counter yield");
+        test.assertTrue(output.contains("Yield = output total"), "Yield tutorial missing: " + output.messages);
+        output.messages.clear();
+        run(server, source, "counter");
+        test.assertTrue(output.contains("Each wool colour"), "Counter tutorial missing: " + output.messages);
+        run(server, source, "carpet hopperCounters false");
+        test.succeed();
+    }
     @GameTest(template = "hopper_counter", timeoutTicks = 20)
     public static void clientRulePayloadRoundTrip(GameTestHelper test) {
         var payload = new neoforge_carpet.network.ClientRulesPayload(
@@ -1771,3 +1794,4 @@ public final class PortGameTests {
         }
     }
 }
+

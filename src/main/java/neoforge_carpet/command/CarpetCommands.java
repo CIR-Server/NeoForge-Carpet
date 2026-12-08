@@ -1,5 +1,6 @@
 package neoforge_carpet.command;
 
+import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -9,6 +10,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import neoforge_carpet.NeoForgeCarpet;
 import neoforge_carpet.counter.CreateCounterCommands;
 import neoforge_carpet.counter.HopperCounter;
+import neoforge_carpet.counter.YieldCalculator;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.ServerMetrics;
 import neoforge_carpet.metrics.lifetime.DynamicCommands;
@@ -23,6 +25,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandResultCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.DimensionArgument;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -413,11 +416,13 @@ public final class CarpetCommands {
     // Adapted from Carpet: NeoForged's CounterCommand.
     private static LiteralArgumentBuilder<CommandSourceStack> counter(boolean carpetSubcommand) {
         LiteralArgumentBuilder<CommandSourceStack> command = literal("counter")
-                .executes(context -> canUseHopperCounters(carpetSubcommand) ? listCounters(context.getSource(), false)
-                        : CreateCounterCommands.list(context.getSource()))
-                .then(CreateCounterCommands.create())
+                .executes(context -> YieldCalculator.counterTutorial(context.getSource()))
+                .then(literal("list").requires(source -> canUseHopperCounters(carpetSubcommand))
+                        .executes(context -> listCounters(context.getSource(), false)))
                 .then(literal("realtime").requires(source -> canUseHopperCounters(carpetSubcommand))
                         .executes(context -> listCounters(context.getSource(), true)))
+                .then(CreateCounterCommands.create())
+                .then(yieldCommand(carpetSubcommand))
                 .then(literal("reset")
                         .requires(source -> canUseHopperCounters(carpetSubcommand) && source.hasPermission(2))
                         .executes(context -> {
@@ -448,6 +453,38 @@ public final class CarpetCommands {
 
     private static boolean canUseHopperCounters(boolean carpetSubcommand) {
         return carpetSubcommand || CarpetSettings.hopperCounters.value();
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> yieldCommand(boolean carpetSubcommand) {
+        return literal("yield")
+                .requires(source -> canUseHopperCounters(carpetSubcommand))
+                .executes(context -> YieldCalculator.yieldTutorial(context.getSource()))
+                .then(literal("create")
+                        .then(argument("position", BlockPosArgument.blockPos())
+                                .then(argument("color", StringArgumentType.word())
+                                        .suggests((context, builder) -> suggestMatches(
+                                                Arrays.stream(DyeColor.values()).map(DyeColor::getName), builder))
+                                        .executes(context -> YieldCalculator.create(context.getSource(),
+                                                BlockPosArgument.getBlockPos(context, "position"),
+                                                StringArgumentType.getString(context, "color"), "1"))
+                                        .then(argument("multiplier", StringArgumentType.greedyString())
+                                                .executes(context -> YieldCalculator.create(context.getSource(),
+                                                        BlockPosArgument.getBlockPos(context, "position"),
+                                                        StringArgumentType.getString(context, "color"),
+                                                        StringArgumentType.getString(context, "multiplier")))))))
+                .then(literal("manual")
+                        .then(argument("input", LongArgumentType.longArg(1))
+                                .then(argument("color", StringArgumentType.word())
+                                        .suggests((context, builder) -> suggestMatches(
+                                                Arrays.stream(DyeColor.values()).map(DyeColor::getName), builder))
+                                        .executes(context -> YieldCalculator.manual(context.getSource(),
+                                                LongArgumentType.getLong(context, "input"),
+                                                StringArgumentType.getString(context, "color"), "1"))
+                                        .then(argument("multiplier", StringArgumentType.greedyString())
+                                                .executes(context -> YieldCalculator.manual(context.getSource(),
+                                                        LongArgumentType.getLong(context, "input"),
+                                                        StringArgumentType.getString(context, "color"),
+                                                        StringArgumentType.getString(context, "multiplier")))))));
     }
 
     private static int itemCleanup(CommandSourceStack source) {
@@ -496,3 +533,4 @@ public final class CarpetCommands {
         return 1;
     }
 }
+
