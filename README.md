@@ -1,4 +1,4 @@
-# NeoForge Carpet for 1.21.1
+# NeoForge Carpet for 1.21.1 地毯NeoForge版
 
 [![Minecraft 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-green)](https://www.minecraft.net/)
 [![NeoForge 21.1.267+](https://img.shields.io/badge/NeoForge-21.1.267%2B-orange)](https://neoforged.net/)
