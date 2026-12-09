@@ -16,6 +16,8 @@ import neoforge_carpet.metrics.ServerMetrics;
 import neoforge_carpet.metrics.lifetime.DynamicCommands;
 import neoforge_carpet.metrics.lifetime.LifetimeCommands;
 import neoforge_carpet.player.CarpetPlayer;
+import neoforge_carpet.rules.compat.LimitedCreativeFlyRules;
+import neoforge_carpet.rules.compat.SpectatorRules;
 import neoforge_carpet.rules.pvp.PvpRules;
 import neoforge_carpet.script.ScriptCommand;
 import neoforge_carpet.script.external.Carpet;
@@ -47,6 +49,9 @@ import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 public final class CarpetCommands {
+    private static final Set<String> HIGHLY_DISCOURAGED_RULES = Set.of(
+            "createDeployerKeepsGantryScaffolding", "ceiPrinterNoExperienceCost", "createHosePulleyInfiniteFluids");
+    private static final Set<String> YELLOW_WARNING_RULES = Set.of("physicsStructureBedsDisabled");
     private static final Set<String> REFRESHES_COMMANDS = Set.of(
             "commandSpawn", "commandLog", "commandProfile", "commandInfo", "commandPerimeterInfo",
             "commandDraw", "commandTrackAI", "commandLifeTime", "commandDynamicRemove", "commandDynamicQuery",
@@ -132,6 +137,8 @@ public final class CarpetCommands {
         DrawCommands.register(dispatcher, event.getBuildContext());
         new DistanceCommands().register(dispatcher);
         ScriptCommand.register(dispatcher, event.getBuildContext());
+        LimitedCreativeFlyRules.register(dispatcher);
+        SpectatorRules.register(dispatcher);
     }
 
     private static boolean canUseCarpet(CommandSourceStack source) {
@@ -140,6 +147,10 @@ public final class CarpetCommands {
 
     private static boolean canEditRules(CommandSourceStack source) {
         return canUseCarpet(source) && !CarpetSettings.locked();
+    }
+
+    private static boolean canEditRule(CommandSourceStack source, Setting<?> rule) {
+        return canEditRules(source) && source.hasPermission(rule.minimumPermission());
     }
     public static Map<String, String> ruleValues() {
         Map<String, String> values = new java.util.LinkedHashMap<>();
@@ -287,7 +298,43 @@ public final class CarpetCommands {
         }
     }
 
+    private static boolean applyInvaderModEquipment(CommandSourceStack source, Setting<String> rule,
+                                                    String value, boolean saveDefault) {
+        CarpetLanguage language = CarpetLanguage.forSource(source);
+        String raw = value.strip();
+        if (!raw.equals("false") && !raw.equals("true")) {
+            if (raw.contains(":") || !raw.matches("[a-z0-9_.-]+")
+                    || !ModList.get().isLoaded(raw)) {
+                rule.setFromString("false", saveDefault);
+                source.sendFailure(language.text("rules.invader_no_mod_invalid", raw));
+                return false;
+            }
+            String current = rule.value();
+            if (current.equals("true")) {
+                source.sendFailure(language.text("rules.invader_no_mod_duplicate", raw));
+                return false;
+            }
+            if (neoforge_carpet.rules.compat.InvaderEquipmentRules.contains(current, raw)) {
+                source.sendFailure(language.text("rules.invader_no_mod_duplicate", raw));
+                return false;
+            }
+            raw = neoforge_carpet.rules.compat.InvaderEquipmentRules.append(current, raw);
+        }
+        try {
+            rule.setFromString(raw, saveDefault);
+            return true;
+        } catch (RuntimeException ex) {
+            source.sendFailure(language.text("rules.invalid_value", rule.name, value));
+            return false;
+        }
+    }
+
     private static boolean tryApplyRule(CommandSourceStack source, Setting<?> rule, String value, boolean saveDefault) {
+        String before = rule.asString();
+        if (!canEditRule(source, rule)) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.rule_permission_denied", rule.name));
+            return false;
+        }
         if ((rule == CarpetSettings.allowWorldEditInSurvival || rule == CarpetSettings.allowCompassTp)
                 && !ModList.get().isLoaded("worldedit") && Boolean.parseBoolean(value.strip())) {
             ((Setting<Boolean>) rule).apply(false);
@@ -296,8 +343,74 @@ public final class CarpetCommands {
         }
         if ((rule == CarpetSettings.createTransferCounters || rule == CarpetSettings.createContraptionOverflow
                 || rule == CarpetSettings.createContraptionDrillStoneHardness
+                || rule == CarpetSettings.createContraptionDrillRemovesLava
+                || rule == CarpetSettings.createDeployerKeepsGantryScaffolding
+                || rule == CarpetSettings.createHosePulleyInfiniteFluids
                 || rule == CarpetSettings.createTrainControlPermission) && !ModList.get().isLoaded("create")) {
             source.sendFailure(CarpetLanguage.forSource(source).text("rules.create_required"));
+            return false;
+        }
+        if (rule == CarpetSettings.apotheosisBossSpawnerBreakable
+                && !ModList.get().isLoaded("apotheosis")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apotheosis_required"));
+            return false;
+        }
+        if (rule == CarpetSettings.apotheosisBossDungeonDisabled
+                && !ModList.get().isLoaded("apotheosis")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apotheosis_required"));
+            return false;
+        }
+        if (rule == CarpetSettings.apotheosisInvaderSpawnDisabled
+                && !ModList.get().isLoaded("apotheosis")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apotheosis_required"));
+            return false;
+        }
+        if (rule == CarpetSettings.apotheosisInvaderCataclysmDisabled
+                && (!ModList.get().isLoaded("apotheosis") || !ModList.get().isLoaded("cataclysm"))) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.cataclysm_invader_required"));
+            return false;
+        }
+        if ((rule == CarpetSettings.apothInvaderNoModWeapon
+                || rule == CarpetSettings.apothInvaderNoModArmor)
+                && !ModList.get().isLoaded("apotheosis")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apotheosis_required"));
+            return false;
+        }
+        if (rule == CarpetSettings.apotheosisInvaderExtraMaterial
+                && !ModList.get().isLoaded("apotheosis")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apotheosis_required"));
+            return false;
+        }
+        if (rule == CarpetSettings.carryOnSpectatorNoCarry
+                && !ModList.get().isLoaded("carryon")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.carryon_required"));
+            return false;
+        }
+        if (rule == CarpetSettings.physicsStructureBedsDisabled
+                && !ModList.get().isLoaded("sable")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.sable_required"));
+            return false;
+        }
+        if ((rule == CarpetSettings.ccaBlazeExtinguishAfterSuperheat
+                || rule == CarpetSettings.ccaBlazeClearFluidOnExtinguish)
+                && !ModList.get().isLoaded("createaddition")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.createaddition_required"));
+            return false;
+        }
+        if ((rule == CarpetSettings.createDieselUndergroundOilInfinite
+                || rule == CarpetSettings.createDieselDistillationEfficiency)
+                && !ModList.get().isLoaded("createdieselgenerators")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.createdieselgenerators_required"));
+            return false;
+        }
+        if (rule == CarpetSettings.ceiLightningMoreSuperExperienceBlocks
+                && !ModList.get().isLoaded("create_enchantment_industry")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.cei_required"));
+            return false;
+        }
+        if (rule == CarpetSettings.ceiPrinterNoExperienceCost
+                && !ModList.get().isLoaded("create_enchantment_industry")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.cei_required"));
             return false;
         }
         if ((rule == CarpetSettings.cirCleanup || rule == CarpetSettings.cirForceCleanup || rule == CarpetSettings.cirSetHome
@@ -305,6 +418,10 @@ public final class CarpetCommands {
                 || rule == CarpetSettings.cirQuantumScan) && !ModList.get().isLoaded("create_cir_addition")) {
             source.sendFailure(CarpetLanguage.forSource(source).text("rules.cir_required"));
             return false;
+        }
+        if (rule == CarpetSettings.apothInvaderNoModWeapon
+                || rule == CarpetSettings.apothInvaderNoModArmor) {
+            return applyInvaderModEquipment(source, (Setting<String>) rule, value, saveDefault);
         }
         try {
             if (rule == CarpetSettings.disablePVP) {
@@ -315,6 +432,13 @@ public final class CarpetCommands {
                 return false;
             } else {
                 rule.setFromString(value, saveDefault);
+            }
+            if (!before.equals(rule.asString()) && HIGHLY_DISCOURAGED_RULES.contains(rule.name)) {
+                source.sendSuccess(() -> CarpetLanguage.forSource(source).text("rules.survival_warning")
+                        .withStyle(net.minecraft.ChatFormatting.RED, net.minecraft.ChatFormatting.BOLD), false);
+            } else if (!before.equals(rule.asString()) && YELLOW_WARNING_RULES.contains(rule.name)) {
+                source.sendSuccess(() -> CarpetLanguage.forSource(source).text("rules.physics_structure_bed_warning")
+                        .withStyle(net.minecraft.ChatFormatting.YELLOW, net.minecraft.ChatFormatting.BOLD), false);
             }
             return true;
         } catch (IOException ex) {

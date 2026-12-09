@@ -1,5 +1,22 @@
 # Changelog / 更新日志
 
+## 1.0.7beta (2026-12-10)
+
+- Added `mobSpawnNetheriteGear`: newly spawned mobs have netherite equipment replaced with diamond equivalents; `false`, `exceptNether`, or `true`. Default false. <br> 新增 `mobSpawnNetheriteGear`：新生成生物的下界合金装备替换为钻石装备；可选 false/exceptNether/true。默认关闭。
+- Added Apotheosis invader controls: disable invader spawns; prevent Cataclysm mobs from becoming invaders; pothInvaderNoModWeapon/Armor replace modded equipment with vanilla gear scaled by invader rarity, using a JSON namespace array (false/true/array); true exempts Apotheosis items and Curios trinkets. All default false. <br> 新增神化入侵者控制：禁止入侵者生成、禁止选择灾变生物；apothInvaderNoModWeapon/Armor 按入侵者稀有度把模组武器/护甲替换为原版装备，值为 false/true/JSON 命名空间数组；true 时豁免神化本体物品和 Curios 饰品。
+- Added Create Diesel Generators rules: underground crude oil is infinite; crude oil distillation speed can be scaled to 0.5x/1x/2x/4x/8x (default 1x). The infinite oil rule defaults false. <br> 新增机械动力：柴油动力规则：地下原油视为无限；原油分馏速率可调为 0.5x/1x/2x/4x/8x（默认 1x）；地下原油无限默认关闭。
+- Added CEI lightning rule: a 5x5x5 area around the charge target is also converted into CEI super experience blocks. Default false. <br> 新增附魔工业闪电规则：落雷目标周围 5×5×5 区域也转化为超经验方块。默认关闭。
+- `createDeployerKeepsGantryScaffolding` now uses the normal `/carpet` permission instead of a fixed level-4 requirement. <br> `createDeployerKeepsGantryScaffolding` 改为普通 `/carpet` 权限，不再固定要求 4 级。
+- Fixed CarryOn BLOCK carry handling when switching to spectator, and added a second no-drop guard for gantry shafts/scaffolding broken through Create's `BlockHelper` path. <br> 修复 CarryOn 搬运方块时切旁观不自动放回，并为 Create `BlockHelper` 破坏路径补上起重机杆/脚手架无掉落兜底。
+
+## 1.0.6 (2026-12-10)
+
+**简要更新 / Summary**
+
+- Added Create/Apotheosis/CEI/CC&A/Sable/CarryOn compatibility rules: gantry scaffolding, CEI printer XP, hose pulley infinite fluids, liquid blaze burner shutdown/clearing, physical-structure beds, limited creative flight, spectator mode, CarryOn spectator handling, invader rarity materials, extended max health, random iron-golem armor and rage damage scaling, Apotheosis boss-dungeon/spawner controls, and chest loot overflow prevention with guaranteed-loot priority. <br> 新增机械动力/神化/附魔工业/CC&A/Sable/CarryOn 兼容规则：起重机脚手架、CEI 打印机经验、软管滑轮无限流体、带吸管烈焰人燃烧室熄灭/清空、物理结构床、受限创造飞行、旁观模式、CarryOn 旁观处理、入侵者稀有材料、扩展最大生命值、铁傀儡随机护甲与受伤加攻、神化 Boss 地牢/生成器控制，以及带必给优先级的宝箱战利品爆箱限制。
+- Chest loot limits cover music discs, enchanted books, Apotheosis gems, vanilla equipment and modded namespace slots; stackable duplicates count as one logical slot, Create/Farmer's Delight get four slots, and guaranteed single-entry loot is exempt. <br> 宝箱限制覆盖唱片、附魔书、神化宝石、原版装备和模组命名空间槽位；同种可堆叠物品算一个逻辑槽，机械动力/农夫乐事 4 槽，单入口必给战利品豁免。
+- Added GameTests for end city, buried treasure, woodland mansion and bastion treasure loot tables. <br> 新增末地城、埋藏的宝藏、林地府邸和堡垒遗迹宝箱表的 GameTest。
+
 ## 1.0.5 (2026-12-08)
 
 **简要更新 / Summary**

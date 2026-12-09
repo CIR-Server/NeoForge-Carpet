@@ -17,6 +17,7 @@ import java.util.function.Supplier;
  */
 public final class Setting<T> {
     private static final List<Setting<?>> REGISTRY = new ArrayList<>();
+    private int minimumPermission;
 
     public final String name;
     public final List<String> categories;
@@ -57,6 +58,16 @@ public final class Setting<T> {
     public static Setting<Boolean> bool(String name, List<String> categories, String description, boolean defaultValue) {
         return new Setting<>(name, categories, description, defaultValue, List.of("true", "false"),
                 Setting::parseBoolean, true, 0, 0, 0, 0);
+    }
+
+    /** Fixes the minimum permission level needed to edit this rule; not exposed as a rule option. */
+    public Setting<T> requirePermission(int level) {
+        this.minimumPermission = level;
+        return this;
+    }
+
+    public int minimumPermission() {
+        return minimumPermission;
     }
 
     public static Setting<Integer> integer(String name, List<String> categories, String description,

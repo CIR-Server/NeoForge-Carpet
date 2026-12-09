@@ -161,6 +161,80 @@ public final class CarpetSettings {
     public static final Setting<Boolean> createContraptionDrillRemovesLava =
             Setting.bool("createContraptionDrillRemovesLava", List.of("feature", "create"),
                     "rules.create_contraption_drill_removes_lava", false);
+    public static final Setting<Boolean> createDeployerKeepsGantryScaffolding =
+            Setting.bool("createDeployerKeepsGantryScaffolding", List.of("feature", "create"),
+                    "rules.create_deployer_keeps_gantry_scaffolding", false);
+    public static final Setting<Boolean> ceiPrinterNoExperienceCost =
+            Setting.bool("ceiPrinterNoExperienceCost", List.of("feature", "create"),
+                    "rules.cei_printer_no_experience_cost", false).requirePermission(4);
+    public static final Setting<Boolean> ceiLightningMoreSuperExperienceBlocks =
+            Setting.bool("ceiLightningMoreSuperExperienceBlocks", List.of("feature", "create"),
+                    "rules.cei_lightning_more_super_experience_blocks", false);
+    public static final Setting<Boolean> createHosePulleyInfiniteFluids =
+            Setting.bool("createHosePulleyInfiniteFluids", List.of("feature", "create"),
+                    "rules.create_hose_pulley_infinite_fluids", false).requirePermission(4);
+    public static final Setting<Boolean> createDieselUndergroundOilInfinite =
+            Setting.bool("createDieselUndergroundOilInfinite", List.of("feature", "create"),
+                    "rules.create_diesel_underground_oil_infinite", false);
+    public static final Setting<String> createDieselDistillationEfficiency =
+            Setting.text("createDieselDistillationEfficiency", List.of("feature", "create"),
+                    "rules.create_diesel_distillation_efficiency", "1x", true,
+                    "0.5x", "1x", "2x", "4x", "8x");
+    public static final Setting<Boolean> ccaBlazeExtinguishAfterSuperheat =
+            Setting.bool("ccaBlazeExtinguishAfterSuperheat", List.of("feature", "create"),
+                    "rules.cca_blaze_extinguish_after_superheat", false);
+    public static final Setting<Boolean> ccaBlazeClearFluidOnExtinguish =
+            Setting.bool("ccaBlazeClearFluidOnExtinguish", List.of("feature", "create"),
+                    "rules.cca_blaze_clear_fluid_on_extinguish", true);
+    public static final Setting<Boolean> physicsStructureBedsDisabled =
+            Setting.bool("physicsStructureBedsDisabled", List.of("feature", "create"),
+                    "rules.physics_structure_beds_disabled", true);
+    public static final Setting<Boolean> allowLimitedCreativeFly =
+            Setting.bool("allowLimitedCreativeFly", List.of("feature"),
+                    "rules.allow_limited_creative_fly", false);
+    public static final Setting<Boolean> carryOnSpectatorNoCarry =
+            Setting.bool("carryOnSpectatorNoCarry", List.of("feature", "create"),
+                    "rules.carry_on_spectator_no_carry", true);
+    public static final Setting<Boolean> apotheosisInvaderExtraMaterial =
+            Setting.bool("apotheosisInvaderExtraMaterial", List.of("feature"),
+                    "rules.apotheosis_invader_extra_material", false);
+    public static final Setting<Boolean> apotheosisInvaderSpawnDisabled =
+            Setting.bool("apotheosisInvaderSpawnDisabled", List.of("feature"),
+                    "rules.apotheosis_invader_spawn_disabled", false);
+    public static final Setting<Boolean> apotheosisInvaderCataclysmDisabled =
+            Setting.bool("apotheosisInvaderCataclysmDisabled", List.of("feature"),
+                    "rules.apotheosis_invader_cataclysm_disabled", false);
+    public static final Setting<String> apothInvaderNoModWeapon =
+            Setting.text("apothInvaderNoModWeapon", List.of("feature"),
+                    "rules.apoth_invader_no_mod_weapon", "false", false, "false", "true");
+    public static final Setting<String> apothInvaderNoModArmor =
+            Setting.text("apothInvaderNoModArmor", List.of("feature"),
+                    "rules.apoth_invader_no_mod_armor", "false", false, "false", "true");
+    public static final Setting<Boolean> allowExtendedMaxHealth =
+            Setting.bool("allowExtendedMaxHealth", List.of("feature"),
+                    "rules.allow_extended_max_health", false);
+    public static final Setting<Boolean> ironGolemRandomArmor =
+            Setting.bool("ironGolemRandomArmor", List.of("feature"),
+                    "rules.iron_golem_random_armor", false);
+    public static final Setting<String> mobSpawnNetheriteGear =
+            Setting.text("mobSpawnNetheriteGear", List.of("feature"),
+                    "rules.mob_spawn_netherite_gear", "false", true,
+                    "false", "exceptNether", "true");
+    public static final Setting<Boolean> ironGolemRageDamage =
+            Setting.bool("ironGolemRageDamage", List.of("feature"),
+                    "rules.iron_golem_rage_damage", false);
+    public static final Setting<Boolean> apotheosisBossDungeonDisabled =
+            Setting.bool("apotheosisBossDungeonDisabled", List.of("feature"),
+                    "rules.apotheosis_boss_dungeon_disabled", false);
+    public static final Setting<Boolean> apotheosisBossSpawnerBreakable =
+            Setting.bool("apotheosisBossSpawnerBreakable", List.of("feature"),
+                    "rules.apotheosis_boss_spawner_breakable", false);
+    public static final Setting<Boolean> preventLootOverflow =
+            Setting.bool("preventLootOverflow", List.of("feature"),
+                    "rules.chest_loot_disc_book_limit", false);
+    public static final Setting<String> allowSpectator =
+            Setting.permission("allowSpectator", List.of("command", "feature"),
+                    "rules.allow_spectator", "ops", "true", "ops", "4", "3", "2", "1");
     public static final Setting<String> createTrainControlPermission =
             Setting.text("createTrainControlPermission", List.of("command", "create"), "rules.create_train_control_permission",
                     "true", true, "true", "owner", "ops");

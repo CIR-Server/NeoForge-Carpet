@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Removes source lava before a contraption drill processes the target block. */
+/** Removes source lava at Y >= -59 before a contraption drill processes the target block. */
 @Pseudo
 @Mixin(targets = "com.simibubi.create.content.kinetics.base.BlockBreakingMovementBehaviour", remap = false)
 abstract class CreateContraptionDrillLavaMixin {
@@ -20,7 +20,8 @@ abstract class CreateContraptionDrillLavaMixin {
     private void neoforgeCarpet$removeLava(MovementContext context, BlockPos position, CallbackInfo ci) {
         if (!CarpetSettings.createContraptionDrillRemovesLava.value()
                 || !getClass().getName().equals("com.simibubi.create.content.kinetics.drill.DrillMovementBehaviour")
-                || context.world.isClientSide) {
+                || context.world.isClientSide
+                || position.getY() < -59) {
             return;
         }
         BlockState state = context.world.getBlockState(position);

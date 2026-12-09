@@ -26,6 +26,13 @@ public final class RuleHooks {
         neoforge_carpet.rules.commands.CommandRules.register(modBus);
         neoforge_carpet.rules.logging.LoggingRules.register(modBus);
         neoforge_carpet.rules.pvp.PvpRules.register();
+        neoforge_carpet.rules.compat.LimitedCreativeFlyRules.register();
+        neoforge_carpet.rules.compat.CarryOnSpectatorRules.register();
+        neoforge_carpet.rules.compat.ApotheosisInvaderDrops.register();
+        neoforge_carpet.rules.compat.IronGolemArmorRules.register();
+        neoforge_carpet.rules.MobSpawnNetheriteGearRules.register();
+        neoforge_carpet.rules.compat.IronGolemRageRules.register();
+        neoforge_carpet.rules.compat.PhysicsStructureBedRules.register();
         neoforge_carpet.rules.r1.R1WorldRules.register(modBus);
         neoforge_carpet.rules.r1.R1BlockRules.register(modBus);
         neoforge_carpet.rules.r1.R1InteractionRules.register(modBus);

@@ -705,7 +705,7 @@ public final class LifetimeGameTests {
                 test.setBlock(witherBase.above(2).offset(offset, 0, 0), Blocks.WITHER_SKELETON_SKULL);
             }
             WitherSkullBlock.checkSpawn(level, test.absolutePos(witherBase.above(2).east()));
-            assertSource(test, console, "minecraft:wither spawning", "summoning ×1");
+            assertSource(test, console, "minecraft:wither spawning", ModList.get().isLoaded("apotheosis") ? "game event ×1" : "summoning ×1");
             level.getEntities(EntityType.WITHER, new AABB(test.absolutePos(witherBase)).inflate(4), entity -> true)
                     .forEach(Entity::discard);
         } finally {
