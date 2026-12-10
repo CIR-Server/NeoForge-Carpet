@@ -25,7 +25,6 @@ abstract class CirCommandPermissionMixin {
             case "cleanup" -> CarpetSettings.cirCleanup;
             case "forceCleanup" -> CarpetSettings.cirForceCleanup;
             case "setHome" -> CarpetSettings.cirSetHome;
-            case "ae2Generator" -> CarpetSettings.ae2Generators;
             case "redstoneLinkOptimization" -> CarpetSettings.cirRedstoneLinkOptimization;
             case "quantum" -> CarpetSettings.cirQuantumScan;
             default -> null;

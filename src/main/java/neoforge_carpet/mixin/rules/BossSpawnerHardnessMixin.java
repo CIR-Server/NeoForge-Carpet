@@ -41,9 +41,9 @@ abstract class BossSpawnerHardnessMixin {
 
     private static boolean neoforgeCarpet$enabled() {
         if (EffectiveSide.get().isClient()) {
-            return ClientRuleCache.bool("apotheosisBossSpawnerBreakable", false);
+            return ClientRuleCache.bool("apothBossSpawnerBreakable", false);
         }
-        return CarpetSettings.apotheosisBossSpawnerBreakable.value();
+        return CarpetSettings.apothBossSpawnerBreakable.value();
     }
 
     private boolean neoforgeCarpet$isBossSpawner() {

@@ -60,19 +60,24 @@ public final class NeoForgeCarpet {
 
     public NeoForgeCarpet(ModContainer container, IEventBus modBus) {
         container.registerConfig(ModConfig.Type.SERVER, CONFIG);
+        container.registerConfig(ModConfig.Type.SERVER, neoforge_carpet.config.Ae2GeneratorConfig.SPEC, "neoforge_carpet-ae2.toml");
+        container.registerConfig(ModConfig.Type.SERVER, neoforge_carpet.config.ApothInvaderDimensionConfig.SPEC, "neoforge_carpet-dimensions.toml");
         CarpetLanguage.register(modBus);
         modBus.addListener(BotInventoryUi::register);
         modBus.addListener(ScarpetShapesPayload::register);
         modBus.addListener(CreateDeckMotionPayload::register);
+        modBus.addListener(neoforge_carpet.network.ClientVersionPayload::register);
         ScarpetRuntime.register(modBus);
         RuleHooks.init(modBus);
         neoforge_carpet.network.ClientRuleSync.register(modBus);
+        neoforge_carpet.network.ClientVersionTracker.register();
         CarpetSettings.scriptsAppStore.onChange(NeoForgeCarpet::applyScriptsAppStore);
         CarpetSettings.commandLifeTime.onChange(LifetimeTracker::permissionChanged);
         NeoForge.EVENT_BUS.addListener(CarpetCommands::register);
         NeoForge.EVENT_BUS.addListener(VanillaCommandPermissions::onCommand);
         NeoForge.EVENT_BUS.addListener(MetricsHud::tick);
         CreateLoginNotices.register();
+        neoforge_carpet.compat.MissingModNotice.register();
         if (ModList.get().isLoaded("create_cir_addition")) {
             NeoForge.EVENT_BUS.addListener(CirRecoveryItems::tick);
             NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> CirRecoveryItems.resetNativeBin());

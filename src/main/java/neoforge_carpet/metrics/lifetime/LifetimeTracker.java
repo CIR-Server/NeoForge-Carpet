@@ -64,7 +64,8 @@ public final class LifetimeTracker {
         AE2_MATTER_CANNON(0xB86A8A), AE2_OTHER(0x9AA7E8),
         EXPLOSION(0xFF5555), LAVA(0xDC4D28), FIRE(0xFFAA00), CACTUS(0x55FF55), VOID(0xAA00AA),
         COMMAND_CLEANUP(0x9893FF), CIR_MANUAL_CLEANUP(0x71BFFA), CIR_AUTO_CLEANUP(0xF5BE62),
-        CIR_FORCE_CLEANUP(0xFF5555);
+        CIR_FORCE_CLEANUP(0xFF5555), POWER_POINT_PICKUP(0x8AF1B0), POWER_POINT_ABSORBED(0x71D8C8),
+        POWER_POINT_EXPIRED(0xD7AA70), POWER_POINT_DESTROYED(0xFF8A8A);
 
         final int color;
 
@@ -174,7 +175,7 @@ public final class LifetimeTracker {
             }
             observe(current, event.getLevel(), mob, source == null ? type : null, source);
         } else if (entity instanceof ItemEntity || entity instanceof ExperienceOrb
-                || entity instanceof Boat || entity instanceof AbstractMinecart) {
+                || entity instanceof Boat || entity instanceof AbstractMinecart || isPowerPoint(entity)) {
             observe(current, event.getLevel(), entity, null, hint == null ? null : hint.source());
         } else if (entity instanceof LightningBolt) {
             observe(current, event.getLevel(), entity, null, SpawnSource.forLightningJoin());
@@ -220,7 +221,9 @@ public final class LifetimeTracker {
         Stats stats = current.byDimension.computeIfAbsent(dimension, unused -> new HashMap<>())
                 .computeIfAbsent(entity.getType(), unused -> new Stats());
         SpawnSource source = knownSource;
-        if (source == null && (entity instanceof ItemEntity || entity instanceof ExperienceOrb)) {
+        if (source == null && isPowerPoint(entity)) {
+            source = SpawnSource.forPowerPointJoin();
+        } else if (source == null && (entity instanceof ItemEntity || entity instanceof ExperienceOrb)) {
             source = SpawnSource.forDrop(entity instanceof ExperienceOrb);
         }
         stats.recordStart(spawnType, source);
@@ -314,6 +317,8 @@ public final class LifetimeTracker {
         Removal reason;
         if (entity instanceof ExperienceOrb) {
             reason = discardXpCaller();
+        } else if (isPowerPoint(entity)) {
+            reason = discardPowerPointCaller();
         } else if (entity instanceof Mob) {
             reason = discardMobCaller();
         } else if (entity instanceof ItemEntity item) {
@@ -327,6 +332,11 @@ public final class LifetimeTracker {
         if (reason != null) {
             observation.reason = reason;
         }
+    }
+
+    private static boolean isPowerPoint(Entity entity) {
+        return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString()
+                .equals("touhou_little_maid:power_point");
     }
 
     private static boolean capturedByContraption() {
@@ -354,6 +364,38 @@ public final class LifetimeTracker {
                 }
             }
             return null;
+        });
+    }
+
+    private static Removal discardPowerPointCaller() {
+        return DISCARD_WALKER.walk(frames -> {
+            Removal fallback = null;
+            for (Iterator<StackFrame> iterator = frames.iterator(); iterator.hasNext(); ) {
+                StackFrame frame = iterator.next();
+                String owner = frame.getClassName();
+                String method = frame.getMethodName();
+                if (owner.startsWith("net.minecraft.server.commands.")
+                        || owner.startsWith("net.minecraft.commands.")
+                        || owner.startsWith("neoforge_carpet.command.")) {
+                    return Removal.COMMAND_CLEANUP;
+                }
+                if (!owner.equals("com.github.tartaricacid.touhoulittlemaid.entity.item.EntityPowerPoint")) {
+                    continue;
+                }
+                switch (method) {
+                    case "playerTouch" -> {
+                        return Removal.POWER_POINT_PICKUP;
+                    }
+                    case "hurt" -> {
+                        return Removal.POWER_POINT_DESTROYED;
+                    }
+                    case "take" -> fallback = Removal.POWER_POINT_ABSORBED;
+                    case "tick" -> fallback = fallback == null ? Removal.POWER_POINT_EXPIRED : fallback;
+                    default -> {
+                    }
+                }
+            }
+            return fallback;
         });
     }
 

@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class BossDungeonFeature2SpawnerMixin {
     @Inject(method = "place", at = @At("HEAD"), cancellable = true, require = 0)
     private void neoforgeCarpet$disableDungeon(FeaturePlaceContext<?> context, CallbackInfoReturnable<Boolean> cir) {
-        if (CarpetSettings.apotheosisBossDungeonDisabled.value()) {
+        if (CarpetSettings.apothBossDungeonDisabled.value()) {
             cir.setReturnValue(false);
             cir.cancel();
         }

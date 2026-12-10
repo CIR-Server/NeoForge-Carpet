@@ -46,7 +46,7 @@ public final class MobSpawnNetheriteGearRules {
             ItemStack stack = mob.getItemBySlot(slot);
             if (!stack.isEmpty()
                     && BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().contains("netherite")) {
-                mob.setItemSlot(slot, InvaderEquipmentRules.replacementFor(mob, slot, "diamond"));
+                mob.setItemSlot(slot, InvaderEquipmentRules.diamondCopyOf(stack));
             }
         }
     }

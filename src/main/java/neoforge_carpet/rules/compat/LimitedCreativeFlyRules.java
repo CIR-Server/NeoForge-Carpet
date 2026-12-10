@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import neoforge_carpet.i18n.CarpetLanguage;
+import neoforge_carpet.network.ScarpetShapesPayload;
 import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -11,6 +12,8 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -23,6 +26,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Map;
 import java.util.UUID;
@@ -40,6 +44,8 @@ public final class LimitedCreativeFlyRules {
     private static final String DIMENSION_KEY = "neoforge_carpet:limited_fly_dimension";
     private static final String ACTIVE_KEY = "neoforge_carpet:limited_fly_active";
     private static final Map<UUID, Zone> PENDING = new ConcurrentHashMap<>();
+    private static final int BOUNDARY_REFRESH_TICKS = 100;
+    private static final int BOUNDARY_DURATION = 200;
 
     private LimitedCreativeFlyRules() {
     }
@@ -64,6 +70,10 @@ public final class LimitedCreativeFlyRules {
         CarpetLanguage language = CarpetLanguage.forSource(source);
         if (!CarpetSettings.allowLimitedCreativeFly.value()) {
             source.sendFailure(language.text("rules.limited_creative_fly.disabled"));
+            return 0;
+        }
+        if (!neoforge_carpet.network.ClientVersionTracker.compatible(player)) {
+            source.sendFailure(language.text("rules.client_carpet_too_old").withStyle(ChatFormatting.RED));
             return 0;
         }
         if (player.isCreative()) {
@@ -122,6 +132,10 @@ public final class LimitedCreativeFlyRules {
 
     private static int clear(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         ServerPlayer target = EntityArgument.getPlayer(context, "player");
+        Zone zone = zone(target);
+        if (zone != null) {
+            clearBoundary(target, zone);
+        }
         clearZone(target);
         disableFlight(target, false);
         source(context).sendSuccess(() -> CarpetLanguage.forSource(source(context))
@@ -161,6 +175,9 @@ public final class LimitedCreativeFlyRules {
                 abilities.flying = true;
                 player.onUpdateAbilities();
             }
+            if (player.level().getGameTime() % BOUNDARY_REFRESH_TICKS == 0) {
+                sendBoundary(player, zone, BOUNDARY_DURATION);
+            }
         }
     }
 
@@ -170,11 +187,16 @@ public final class LimitedCreativeFlyRules {
         abilities.flying = true;
         player.onUpdateAbilities();
         player.getPersistentData().putBoolean(ACTIVE_KEY, true);
+        sendBoundary(player, zone, BOUNDARY_DURATION);
         player.sendSystemMessage(language.text("rules.limited_creative_fly.activated")
                 .withStyle(ChatFormatting.GREEN));
     }
 
     private static void disableFlight(ServerPlayer player, boolean fall) {
+        Zone zone = zone(player);
+        if (zone != null) {
+            clearBoundary(player, zone);
+        }
         if (!player.isCreative()) {
             Abilities abilities = player.getAbilities();
             abilities.mayfly = false;
@@ -187,6 +209,45 @@ public final class LimitedCreativeFlyRules {
             player.hurtMarked = true;
         }
         player.getPersistentData().putBoolean(ACTIVE_KEY, false);
+    }
+
+    private static void sendBoundary(ServerPlayer player, Zone zone, int duration) {
+        if (!player.level().dimension().equals(zone.dimension())) {
+            return;
+        }
+        int centerChunkX = zone.center().getX() >> 4;
+        int centerChunkZ = zone.center().getZ() >> 4;
+        int minX = (centerChunkX - 1) << 4;
+        int maxX = (centerChunkX + 2) << 4;
+        int minZ = (centerChunkZ - 1) << 4;
+        int maxZ = (centerChunkZ + 2) << 4;
+        int minY = player.level().getMinBuildHeight();
+        int maxY = player.level().getMaxBuildHeight();
+
+        CompoundTag box = new CompoundTag();
+        box.putString("shape", "box");
+        box.putString("dim", zone.dimension().location().toString());
+        box.putInt("duration", duration);
+        box.putInt("color", 0x55FF77AA);
+        box.putInt("fill", 0);
+        box.putFloat("line", 2.0F);
+        box.put("from", vecTag(minX, minY, minZ));
+        box.put("to", vecTag(maxX, maxY, maxZ));
+        ListTag shapes = new ListTag();
+        shapes.add(box);
+        PacketDistributor.sendToPlayer(player, new ScarpetShapesPayload(shapes));
+    }
+
+    private static void clearBoundary(ServerPlayer player, Zone zone) {
+        sendBoundary(player, zone, 1);
+    }
+
+    private static ListTag vecTag(double x, double y, double z) {
+        ListTag tag = new ListTag();
+        tag.add(DoubleTag.valueOf(x));
+        tag.add(DoubleTag.valueOf(y));
+        tag.add(DoubleTag.valueOf(z));
+        return tag;
     }
 
     private static MutableComponent button(CarpetLanguage language, String key, ChatFormatting color, String command) {

@@ -8,6 +8,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.compat.RuleModRequirements;
 import neoforge_carpet.counter.CreateCounterCommands;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.counter.YieldCalculator;
@@ -50,8 +51,13 @@ import static net.minecraft.commands.Commands.literal;
 
 public final class CarpetCommands {
     private static final Set<String> HIGHLY_DISCOURAGED_RULES = Set.of(
-            "createDeployerKeepsGantryScaffolding", "ceiPrinterNoExperienceCost", "createHosePulleyInfiniteFluids");
+            "createDeployerKeepsGantryScaffolding", "ceiPrinterNoExperienceCost");
     private static final Set<String> YELLOW_WARNING_RULES = Set.of("physicsStructureBedsDisabled");
+    private static final Set<String> CLIENT_REQUIRED_RULES = Set.of(
+            "allowLimitedCreativeFly", "creativeNoClip", "fogOff", "smoothClientAnimations",
+            "structureBlockOutlineDistance", "structureBlockLimit", "creativeFlySpeed", "creativeFlyDrag",
+            "allowExtendedMaxHealth", "stackableShulkerBoxes", "compressedEggs", "compressedPearl",
+            "compressedBucket");
     private static final Set<String> REFRESHES_COMMANDS = Set.of(
             "commandSpawn", "commandLog", "commandProfile", "commandInfo", "commandPerimeterInfo",
             "commandDraw", "commandTrackAI", "commandLifeTime", "commandDynamicRemove", "commandDynamicQuery",
@@ -103,12 +109,6 @@ public final class CarpetCommands {
                                 .executes(context -> mobcaps(context.getSource(),
                                         DimensionArgument.getDimension(context, "dimension")))))
                 .then(counter(true))
-                .then(literal("itemCleanup")
-                        .requires(source -> CarpetSettings.permits(source, CarpetSettings.commandItemCleanup.value()))
-                        .executes(context -> itemCleanup(context.getSource())))
-                .then(literal("experienceCleanup")
-                        .requires(source -> CarpetSettings.permits(source, CarpetSettings.commandExperienceCleanup.value()))
-                        .executes(context -> experienceCleanup(context.getSource())))
                 .then(ServerOwnerCommands.setOwner())
                 .then(argument("rule", StringArgumentType.word())
                         .suggests(CarpetCommands::suggestRoot)
@@ -119,9 +119,18 @@ public final class CarpetCommands {
                                 .executes(context -> changeRule(context.getSource(), findRule(context),
                                         StringArgumentType.getString(context, "value")))));
         for (Setting<?> rule : CarpetSettings.rules()) {
-            carpet.then(ruleCommand(rule));
+            if (RuleModRequirements.available(rule)) {
+                carpet.then(ruleCommand(rule));
+            }
         }
+        carpet.then(Ae2GeneratorCommands.command());
         dispatcher.register(carpet);
+        dispatcher.register(literal("cleanup")
+                .requires(source -> CarpetSettings.permits(source, CarpetSettings.commandItemCleanup.value()))
+                .executes(context -> itemCleanup(context.getSource())));
+        dispatcher.register(literal("xpcleanup")
+                .requires(source -> CarpetSettings.permits(source, CarpetSettings.commandExperienceCleanup.value()))
+                .executes(context -> experienceCleanup(context.getSource())));
         dispatcher.register(ServerOwnerCommands.query());
         dispatcher.register(counter(false).requires(source -> CarpetSettings.hopperCounters.value()
                 || CarpetSettings.createTransferCounters.value() && ModList.get().isLoaded("create")));
@@ -154,7 +163,8 @@ public final class CarpetCommands {
     }
     public static Map<String, String> ruleValues() {
         Map<String, String> values = new java.util.LinkedHashMap<>();
-        CarpetSettings.rules().forEach(rule -> values.put(rule.name, rule.asString()));
+        CarpetSettings.rules().stream().filter(RuleModRequirements::available)
+                .forEach(rule -> values.put(rule.name, rule.asString()));
         return values;
     }
 
@@ -175,7 +185,9 @@ public final class CarpetCommands {
         }
         reply(source, categories);
         for (Setting<?> rule : CarpetSettings.nonDefault()) {
-            reply(source, ruleSummary(rule, rule.asString()));
+            if (RuleModRequirements.available(rule)) {
+                reply(source, ruleSummary(rule, rule.asString()));
+            }
         }
         return 1;
     }
@@ -185,7 +197,7 @@ public final class CarpetCommands {
         String search = query.strip().toLowerCase(Locale.ROOT);
         int matches = 0;
         for (Setting<?> rule : CarpetSettings.rules()) {
-            if (matchesRule(rule, language, search)) {
+            if (RuleModRequirements.available(rule) && matchesRule(rule, language, search)) {
                 matches += reply(source, ruleSummary(rule, rule.asString()));
             }
         }
@@ -200,7 +212,9 @@ public final class CarpetCommands {
         reply(source, language.text("rules.list_defaults_header"));
         int count = 0;
         for (Setting<?> rule : CarpetSettings.savedDefaults()) {
-            count += reply(source, ruleSummary(rule, Setting.format(rule.startupValue())));
+            if (RuleModRequirements.available(rule)) {
+                count += reply(source, ruleSummary(rule, Setting.format(rule.startupValue())));
+            }
         }
         if (count == 0) {
             reply(source, language.text("rules.no_defaults"));
@@ -329,10 +343,24 @@ public final class CarpetCommands {
         }
     }
 
+    private static boolean clientFeatureEnabled(Setting<?> rule, String value) {
+        if (rule.defaultValue instanceof Boolean defaultValue) {
+            return Boolean.parseBoolean(value.strip()) && !defaultValue;
+        }
+        return !value.strip().equals(String.valueOf(rule.defaultValue));
+    }
+
     private static boolean tryApplyRule(CommandSourceStack source, Setting<?> rule, String value, boolean saveDefault) {
         String before = rule.asString();
         if (!canEditRule(source, rule)) {
             source.sendFailure(CarpetLanguage.forSource(source).text("rules.rule_permission_denied", rule.name));
+            return false;
+        }
+        if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player
+                && CLIENT_REQUIRED_RULES.contains(rule.name) && clientFeatureEnabled(rule, value)
+                && !neoforge_carpet.network.ClientVersionTracker.compatible(player)) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.client_carpet_too_old")
+                    .withStyle(ChatFormatting.RED));
             return false;
         }
         if ((rule == CarpetSettings.allowWorldEditInSurvival || rule == CarpetSettings.allowCompassTp)
@@ -345,27 +373,26 @@ public final class CarpetCommands {
                 || rule == CarpetSettings.createContraptionDrillStoneHardness
                 || rule == CarpetSettings.createContraptionDrillRemovesLava
                 || rule == CarpetSettings.createDeployerKeepsGantryScaffolding
-                || rule == CarpetSettings.createHosePulleyInfiniteFluids
                 || rule == CarpetSettings.createTrainControlPermission) && !ModList.get().isLoaded("create")) {
             source.sendFailure(CarpetLanguage.forSource(source).text("rules.create_required"));
             return false;
         }
-        if (rule == CarpetSettings.apotheosisBossSpawnerBreakable
+        if (rule == CarpetSettings.apothBossSpawnerBreakable
                 && !ModList.get().isLoaded("apotheosis")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apotheosis_required"));
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
             return false;
         }
-        if (rule == CarpetSettings.apotheosisBossDungeonDisabled
+        if (rule == CarpetSettings.apothBossDungeonDisabled
                 && !ModList.get().isLoaded("apotheosis")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apotheosis_required"));
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
             return false;
         }
-        if (rule == CarpetSettings.apotheosisInvaderSpawnDisabled
+        if (rule == CarpetSettings.apothInvaderSpawnDisabled
                 && !ModList.get().isLoaded("apotheosis")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apotheosis_required"));
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
             return false;
         }
-        if (rule == CarpetSettings.apotheosisInvaderCataclysmDisabled
+        if (rule == CarpetSettings.apothInvaderCataclysmDisabled
                 && (!ModList.get().isLoaded("apotheosis") || !ModList.get().isLoaded("cataclysm"))) {
             source.sendFailure(CarpetLanguage.forSource(source).text("rules.cataclysm_invader_required"));
             return false;
@@ -373,12 +400,12 @@ public final class CarpetCommands {
         if ((rule == CarpetSettings.apothInvaderNoModWeapon
                 || rule == CarpetSettings.apothInvaderNoModArmor)
                 && !ModList.get().isLoaded("apotheosis")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apotheosis_required"));
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
             return false;
         }
-        if (rule == CarpetSettings.apotheosisInvaderExtraMaterial
+        if (rule == CarpetSettings.apothInvaderExtraMaterial
                 && !ModList.get().isLoaded("apotheosis")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apotheosis_required"));
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
             return false;
         }
         if (rule == CarpetSettings.carryOnSpectatorNoCarry
@@ -414,7 +441,7 @@ public final class CarpetCommands {
             return false;
         }
         if ((rule == CarpetSettings.cirCleanup || rule == CarpetSettings.cirForceCleanup || rule == CarpetSettings.cirSetHome
-                || rule == CarpetSettings.ae2Generators || rule == CarpetSettings.cirRedstoneLinkOptimization
+                || rule == CarpetSettings.cirRedstoneLinkOptimization
                 || rule == CarpetSettings.cirQuantumScan) && !ModList.get().isLoaded("create_cir_addition")) {
             source.sendFailure(CarpetLanguage.forSource(source).text("rules.cir_required"));
             return false;
@@ -432,13 +459,6 @@ public final class CarpetCommands {
                 return false;
             } else {
                 rule.setFromString(value, saveDefault);
-            }
-            if (!before.equals(rule.asString()) && HIGHLY_DISCOURAGED_RULES.contains(rule.name)) {
-                source.sendSuccess(() -> CarpetLanguage.forSource(source).text("rules.survival_warning")
-                        .withStyle(net.minecraft.ChatFormatting.RED, net.minecraft.ChatFormatting.BOLD), false);
-            } else if (!before.equals(rule.asString()) && YELLOW_WARNING_RULES.contains(rule.name)) {
-                source.sendSuccess(() -> CarpetLanguage.forSource(source).text("rules.physics_structure_bed_warning")
-                        .withStyle(net.minecraft.ChatFormatting.YELLOW, net.minecraft.ChatFormatting.BOLD), false);
             }
             return true;
         } catch (IOException ex) {
@@ -464,12 +484,12 @@ public final class CarpetCommands {
 
     private static CompletableFuture<Suggestions> suggestRoot(CommandContext<CommandSourceStack> context,
                                                                SuggestionsBuilder builder) {
-        Stream<String> subcommands = Stream.of("list", "tps", "mobcaps", "counter",
-                "itemCleanup", "experienceCleanup");
+        Stream<String> subcommands = Stream.of("list", "tps", "mobcaps", "counter");
         if (canEditRules(context.getSource())) {
             subcommands = Stream.concat(subcommands, Stream.of("setDefault", "removeDefault"));
         }
-        return suggestMatches(Stream.concat(subcommands, CarpetSettings.rules().stream().map(rule -> rule.name)), builder);
+        return suggestMatches(Stream.concat(subcommands, CarpetSettings.rules().stream()
+                .filter(RuleModRequirements::available).map(rule -> rule.name)), builder);
     }
 
     private static CompletableFuture<Suggestions> suggestRuleSearch(CommandContext<CommandSourceStack> context,
@@ -480,7 +500,9 @@ public final class CarpetCommands {
             builder.suggest("defaults");
         }
         CarpetSettings.categories().stream().filter(category -> category.contains(query)).forEach(builder::suggest);
-        CarpetSettings.rules().stream().filter(rule -> matchesRule(rule, language, query))
+        CarpetSettings.rules().stream()
+                .filter(RuleModRequirements::available)
+                .filter(rule -> matchesRule(rule, language, query))
                 .map(rule -> rule.name).forEach(builder::suggest);
         return builder.buildFuture();
     }
@@ -507,10 +529,27 @@ public final class CarpetCommands {
                 .append("  " + value);
     }
 
+    private static MutableComponent ruleWarning(Setting<?> rule, CarpetLanguage language) {
+        if (HIGHLY_DISCOURAGED_RULES.contains(rule.name)) {
+            return language.text("rules.survival_warning")
+                    .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+        }
+        if (YELLOW_WARNING_RULES.contains(rule.name)) {
+            return language.text("rules.physics_structure_bed_warning")
+                    .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD);
+        }
+        return null;
+    }
+
     private static int showRule(CommandSourceStack source, Setting<?> rule, boolean offerSave) {
         CarpetLanguage language = CarpetLanguage.forSource(source);
         String current = rule.asString();
-        MutableComponent details = ruleSummary(rule, current).append("  ")
+        MutableComponent details = ruleSummary(rule, current);
+        MutableComponent warning = ruleWarning(rule, language);
+        if (warning != null) {
+            details.append("  ").append(warning);
+        }
+        details.append("  ")
                 .append(language.text("rules.default", Setting.format(rule.startupValue()), language.string(rule.description)));
         if (canEditRules(source)) {
             for (String value : rule.suggestions()) {
@@ -616,20 +655,29 @@ public final class CarpetCommands {
             source.sendFailure(CarpetLanguage.forSource(source).text("rules.item_cleanup_cir"));
             return 0;
         }
-        return cleanup(source, "item", "rules.item_cleanup_result");
+        int count = cleanupCount(source, "item");
+        reply(source, CarpetLanguage.forSource(source)
+                .text("rules.item_cleanup_result", count).withStyle(ChatFormatting.YELLOW));
+        return 1;
     }
 
     private static int experienceCleanup(CommandSourceStack source) {
-        return cleanup(source, "experience_orb", "rules.experience_cleanup_result");
+        int orbs = cleanupCount(source, "experience_orb");
+        int powerPoints = ModList.get().isLoaded("touhou_little_maid")
+                ? cleanupCount(source, "touhou_little_maid:power_point") : 0;
+        reply(source, CarpetLanguage.forSource(source)
+                .text("rules.experience_cleanup_result", orbs, powerPoints)
+                .withStyle(ChatFormatting.YELLOW));
+        return 1;
     }
 
-    private static int cleanup(CommandSourceStack source, String entityType, String messageKey) {
+    private static int cleanupCount(CommandSourceStack source, String entityType) {
+        int[] result = {0};
         var cleanupSource = source.withSuppressedOutput().withPermission(4)
-                .withCallback((success, count) -> reply(source, CarpetLanguage.forSource(source)
-                                .text(messageKey, success ? count : 0).withStyle(ChatFormatting.YELLOW)),
+                .withCallback((success, count) -> result[0] = success ? count : 0,
                         CommandResultCallback::chain);
         source.getServer().getCommands().performPrefixedCommand(cleanupSource, "kill @e[type=" + entityType + "]");
-        return 1;
+        return result[0];
     }
 
     private static int mobcaps(CommandSourceStack source, ServerLevel level) {        for (Component line : ServerMetrics.mobcaps(level, CarpetLanguage.forSource(source))) {

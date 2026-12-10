@@ -29,6 +29,9 @@ public final class RuleHooks {
         neoforge_carpet.rules.compat.LimitedCreativeFlyRules.register();
         neoforge_carpet.rules.compat.CarryOnSpectatorRules.register();
         neoforge_carpet.rules.compat.ApotheosisInvaderDrops.register();
+        neoforge_carpet.rules.compat.ApothInvaderCataclysmRules.register();
+        neoforge_carpet.rules.compat.CreateDieselOilMarkRules.register();
+        neoforge_carpet.rules.compat.CreateDieselOilResetRules.register();
         neoforge_carpet.rules.compat.IronGolemArmorRules.register();
         neoforge_carpet.rules.MobSpawnNetheriteGearRules.register();
         neoforge_carpet.rules.compat.IronGolemRageRules.register();

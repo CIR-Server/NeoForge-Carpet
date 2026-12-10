@@ -34,7 +34,9 @@ public enum SpawnSource {
     SLIME_SPLIT(0x90D070), MAGMA_CUBE_SPLIT(0xE07850), SLUDGE_SPLIT(0x8090A0),
     OOZING_POTION(0xA0C860), INFESTED_POTION(0xB090C0),
     RAID(0xF5868D), ZOMBIE_REINFORCEMENT(0xE7AE69), INFESTED_BLOCK_BREAK(0xC6A179), SUMMONED(0xB59BFF),
-    CREATE_PHYSICAL_STRUCTURE(0x81D5AC);
+    CREATE_PHYSICAL_STRUCTURE(0x81D5AC),
+    POWER_POINT_THROW(0x88D8FF), MAID_FAIRY_POWER_POINT(0xF2A6C8),
+    POWER_POINT_OTHER(0xB8C8E8);
 
     final int color;
 
@@ -62,6 +64,28 @@ public enum SpawnSource {
                 }
             }
             return null;
+        });
+    }
+
+    static SpawnSource forPowerPointJoin() {
+        return WALKER.walk(frames -> {
+            for (Iterator<StackFrame> iterator = frames.iterator(); iterator.hasNext(); ) {
+                StackFrame frame = iterator.next();
+                String owner = frame.getClassName();
+                String method = frame.getMethodName();
+                if (owner.equals("com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint")
+                        && method.equals("onHit")) {
+                    return POWER_POINT_THROW;
+                }
+                if (owner.startsWith("com.github.tartaricacid.touhoulittlemaid.entity.monster.")) {
+                    return MAID_FAIRY_POWER_POINT;
+                }
+                if (owner.startsWith("net.minecraft.server.commands.")
+                        || owner.startsWith("net.minecraft.commands.")) {
+                    return LOOT_COMMAND;
+                }
+            }
+            return POWER_POINT_OTHER;
         });
     }
 

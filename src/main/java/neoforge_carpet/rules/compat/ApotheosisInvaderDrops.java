@@ -2,6 +2,7 @@ package neoforge_carpet.rules.compat;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -28,14 +29,17 @@ public final class ApotheosisInvaderDrops {
     }
 
     private static void onDrops(LivingDropsEvent event) {
-        if (!neoforge_carpet.settings.CarpetSettings.apotheosisInvaderExtraMaterial.value()
-                || !event.isRecentlyHit()
-                || !ModList.get().isLoaded("apotheosis")
+        if (!ModList.get().isLoaded("apotheosis")
                 || !(event.getEntity() instanceof LivingEntity entity)) {
             return;
         }
         var data = entity.getPersistentData();
         if (!data.getBoolean("apoth.boss") || !data.contains("apoth.boss.rarity")) {
+            return;
+        }
+        ensureAffixDrop(event, entity);
+        if (!neoforge_carpet.settings.CarpetSettings.apothInvaderExtraMaterial.value()
+                || !event.isRecentlyHit()) {
             return;
         }
         ResourceLocation rarityId = ResourceLocation.tryParse(data.getString("apoth.boss.rarity"));
@@ -58,6 +62,26 @@ public final class ApotheosisInvaderDrops {
         ItemEntity drop = new ItemEntity(entity.level(), entity.getX(), entity.getY() + 0.5, entity.getZ(), stack);
         drop.setDefaultPickUpDelay();
         event.getDrops().add(drop);
+    }
+
+    /** Apotheosis guarantees one affix item; restore it if equipment handling removed it. */
+    private static void ensureAffixDrop(LivingDropsEvent event, LivingEntity entity) {
+        for (ItemEntity drop : event.getDrops()) {
+            if (InvaderEquipmentRules.hasAffixes(drop.getItem())) {
+                return;
+            }
+        }
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack stack = entity.getItemBySlot(slot);
+            if (!InvaderEquipmentRules.hasAffixes(stack)) {
+                continue;
+            }
+            ItemEntity drop = new ItemEntity(entity.level(), entity.getX(), entity.getY() + 0.5,
+                    entity.getZ(), stack.copy());
+            drop.setDefaultPickUpDelay();
+            event.getDrops().add(drop);
+            return;
+        }
     }
 
     private static Item materialFor(ResourceLocation rarityId) {

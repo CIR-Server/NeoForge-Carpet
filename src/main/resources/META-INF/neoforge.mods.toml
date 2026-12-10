@@ -1,11 +1,13 @@
 modLoader = "javafml"
 loaderVersion = "[4,)"
 license = "MIT"
+issueTrackerURL = "https://github.com/CIR-Server/NeoForge-Carpet/issues"
 
 [[mods]]
 modId = "neoforge_carpet"
 version = "${mod_version}"
 displayName = "NeoForge Carpet"
+displayURL = "https://github.com/CIR-Server/NeoForge-Carpet"
 authors = "Real_Infinistar"
 logoFile = "neoforge-carpet-logo.png"
 description = '''

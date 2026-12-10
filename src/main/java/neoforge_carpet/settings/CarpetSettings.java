@@ -134,11 +134,11 @@ public final class CarpetSettings {
             Setting.permission("commandStopsound", COMMAND, "rules.command_stopsound_description", "self",
                     "self", "true", "ops", "4", "3", "2", "1");
     public static final Setting<String> commandItemCleanup =
-            Setting.permission("commandItemCleanup", COMMAND, "rules.command_item_cleanup_description", "2",
-                    "ops", "4", "3", "2", "1");
+            Setting.permission("commandItemCleanup", COMMAND, "rules.command_item_cleanup_description", "ops",
+                    "ops", "true", "1", "2", "3", "4");
     public static final Setting<String> commandExperienceCleanup =
-            Setting.permission("commandExperienceCleanup", COMMAND, "rules.command_experience_cleanup_description", "2",
-                    "ops", "4", "3", "2", "1");
+            Setting.permission("commandExperienceCleanup", COMMAND, "rules.command_experience_cleanup_description", "ops",
+                    "ops", "true", "1", "2", "3", "4");
     public static final Setting<String> announceSettingChanges =
             Setting.text("announceSettingChanges", COMMAND, "rules.announce_setting_changes", "false",
                     true, "true", "ops", "false");
@@ -170,9 +170,6 @@ public final class CarpetSettings {
     public static final Setting<Boolean> ceiLightningMoreSuperExperienceBlocks =
             Setting.bool("ceiLightningMoreSuperExperienceBlocks", List.of("feature", "create"),
                     "rules.cei_lightning_more_super_experience_blocks", false);
-    public static final Setting<Boolean> createHosePulleyInfiniteFluids =
-            Setting.bool("createHosePulleyInfiniteFluids", List.of("feature", "create"),
-                    "rules.create_hose_pulley_infinite_fluids", false).requirePermission(4);
     public static final Setting<Boolean> createDieselUndergroundOilInfinite =
             Setting.bool("createDieselUndergroundOilInfinite", List.of("feature", "create"),
                     "rules.create_diesel_underground_oil_infinite", false);
@@ -195,15 +192,23 @@ public final class CarpetSettings {
     public static final Setting<Boolean> carryOnSpectatorNoCarry =
             Setting.bool("carryOnSpectatorNoCarry", List.of("feature", "create"),
                     "rules.carry_on_spectator_no_carry", true);
-    public static final Setting<Boolean> apotheosisInvaderExtraMaterial =
-            Setting.bool("apotheosisInvaderExtraMaterial", List.of("feature"),
-                    "rules.apotheosis_invader_extra_material", false);
-    public static final Setting<Boolean> apotheosisInvaderSpawnDisabled =
-            Setting.bool("apotheosisInvaderSpawnDisabled", List.of("feature"),
-                    "rules.apotheosis_invader_spawn_disabled", false);
-    public static final Setting<Boolean> apotheosisInvaderCataclysmDisabled =
-            Setting.bool("apotheosisInvaderCataclysmDisabled", List.of("feature"),
-                    "rules.apotheosis_invader_cataclysm_disabled", false);
+    public static final Setting<Boolean> apothInvaderExtraMaterial =
+            Setting.bool("apothInvaderExtraMaterial", List.of("feature"),
+                    "rules.apoth_invader_extra_material", false);
+    public static final Setting<Boolean> apothInvaderSpawnDisabled =
+            Setting.bool("apothInvaderSpawnDisabled", List.of("feature"),
+                    "rules.apoth_invader_spawn_disabled", false);
+    public static final Setting<Boolean> apothInvaderCataclysmDisabled =
+            Setting.bool("apothInvaderCataclysmDisabled", List.of("feature"),
+                    "rules.apoth_invader_cataclysm_disabled", false);
+    public static final Setting<String> apothInvaderSpawnInModdedDimensions =
+            Setting.text("apothInvaderSpawnInModdedDimensions", List.of("feature"),
+                    "rules.apoth_invader_spawn_in_modded_dimensions", "default", true,
+                    "false", "default", "true");
+    public static final Setting<String> apothInvaderSpawnNearHavenDisabled =
+            Setting.text("apothInvaderSpawnNearHavenDisabled", List.of("feature"),
+                    "rules.apoth_invader_spawn_near_haven_disabled", "false", true,
+                    "false", "overworld", "true");
     public static final Setting<String> apothInvaderNoModWeapon =
             Setting.text("apothInvaderNoModWeapon", List.of("feature"),
                     "rules.apoth_invader_no_mod_weapon", "false", false, "false", "true");
@@ -223,12 +228,12 @@ public final class CarpetSettings {
     public static final Setting<Boolean> ironGolemRageDamage =
             Setting.bool("ironGolemRageDamage", List.of("feature"),
                     "rules.iron_golem_rage_damage", false);
-    public static final Setting<Boolean> apotheosisBossDungeonDisabled =
-            Setting.bool("apotheosisBossDungeonDisabled", List.of("feature"),
-                    "rules.apotheosis_boss_dungeon_disabled", false);
-    public static final Setting<Boolean> apotheosisBossSpawnerBreakable =
-            Setting.bool("apotheosisBossSpawnerBreakable", List.of("feature"),
-                    "rules.apotheosis_boss_spawner_breakable", false);
+    public static final Setting<Boolean> apothBossDungeonDisabled =
+            Setting.bool("apothBossDungeonDisabled", List.of("feature"),
+                    "rules.apoth_boss_dungeon_disabled", false);
+    public static final Setting<Boolean> apothBossSpawnerBreakable =
+            Setting.bool("apothBossSpawnerBreakable", List.of("feature"),
+                    "rules.apoth_boss_spawner_breakable", false);
     public static final Setting<Boolean> preventLootOverflow =
             Setting.bool("preventLootOverflow", List.of("feature"),
                     "rules.chest_loot_disc_book_limit", false);
@@ -244,8 +249,6 @@ public final class CarpetSettings {
             cirPermission("cirForceCleanup", "rules.cir_force_cleanup", "4");
     public static final Setting<String> cirSetHome =
             cirPermission("cirSetHome", "rules.cir_set_home", "4");
-    public static final Setting<String> ae2Generators =
-            cirPermission("ae2Generators", "rules.cir_ae2_generators", "4");
     public static final Setting<String> cirRedstoneLinkOptimization =
             cirPermission("cirRedstoneLinkOptimization", "rules.cir_redstone_link_optimization", "4");
     public static final Setting<String> cirQuantumScan =

@@ -37,7 +37,9 @@ abstract class ApothInvaderNoModEquipmentMixin {
     private static void replaceIfBlocked(Mob mob, EquipmentSlot slot, String rule, Object rarity) {
         var stack = mob.getItemBySlot(slot);
         if (InvaderEquipmentRules.blocks(rule, stack)) {
-            mob.setItemSlot(slot, InvaderEquipmentRules.replacement(mob, slot, rarity));
+            float dropChance = InvaderEquipmentRules.dropChance(mob, slot);
+            mob.setItemSlot(slot, InvaderEquipmentRules.replacement(mob, slot, rarity, stack));
+            InvaderEquipmentRules.restoreDropChance(mob, slot, dropChance);
         }
     }
 }

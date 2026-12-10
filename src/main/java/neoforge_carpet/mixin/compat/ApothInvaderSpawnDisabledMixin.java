@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class ApothInvaderSpawnDisabledMixin {
     @Inject(method = "trySpawnInvader", at = @At("HEAD"), cancellable = true, require = 0)
     private static void neoforgeCarpet$disableInvader(CallbackInfoReturnable<Boolean> cir) {
-        if (CarpetSettings.apotheosisInvaderSpawnDisabled.value()) {
+        if (CarpetSettings.apothInvaderSpawnDisabled.value()) {
             cir.setReturnValue(false);
             cir.cancel();
         }
