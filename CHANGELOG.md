@@ -1,5 +1,9 @@
 # Changelog / 更新日志
 
+## 1.1.0fix (2026-12-10)
+
+- Fixed the client version handshake so 1.1.0 clients reliably send their version on current servers and remain connected to servers without the payload; client-dependent features no longer report a false mismatch. <br> 修复客户端版本握手：1.1.0 客户端会正常向当前服务端上报版本，连接没有该 payload 的旧服时也不会断连；依赖客户端的功能不再误报版本不同。
+
 ## 1.1.0 (2026-12-10)
 
 - Fixed the client version handshake so 1.1.0 clients no longer send client_version to servers that do not register that payload; old servers remain joinable. <br> 修复客户端版本握手：1.1.0 客户端不会再向未注册该 payload 的旧服发送 client_version，旧服仍可进入。

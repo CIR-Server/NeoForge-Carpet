@@ -2,8 +2,6 @@ package neoforge_carpet.client;
 
 import neoforge_carpet.NeoForgeCarpet;
 import neoforge_carpet.network.ClientVersionPayload;
-import net.minecraft.client.Minecraft;
-import net.minecraft.network.ConnectionProtocol;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
@@ -11,7 +9,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 import java.util.stream.Collectors;
 
@@ -32,20 +29,6 @@ public final class ClientVersionHandshake {
         if (!pending) {
             return;
         }
-        Minecraft client = Minecraft.getInstance();
-        var listener = client.getConnection();
-        if (listener == null) {
-            return;
-        }
-        var connection = listener.getConnection();
-        if (connection == null) {
-            return;
-        }
-        // Old servers do not register this payload. Sending it blindly makes
-        // NeoForge reject the packet and disconnect the client.
-        if (!NetworkRegistry.hasChannel(connection, ConnectionProtocol.PLAY, ClientVersionPayload.TYPE.id())) {
-            return;
-        }
         pending = false;
         String version = ModList.get().getModContainerById(NeoForgeCarpet.MOD_ID)
                 .map(container -> container.getModInfo().getVersion().toString())
@@ -53,7 +36,13 @@ public final class ClientVersionHandshake {
         String mods = ModList.get().getMods().stream()
                 .map(info -> info.getModId())
                 .collect(Collectors.joining(","));
-        PacketDistributor.sendToServer(new ClientVersionPayload(version, mods));
+        try {
+            PacketDistributor.sendToServer(new ClientVersionPayload(version, mods));
+        } catch (RuntimeException exception) {
+            // Servers without NeoForge Carpet do not register this payload.
+            // NeoForge throws before sending; swallow it so the player stays connected.
+            NeoForgeCarpet.LOGGER.debug("Client version payload not accepted by server", exception);
+        }
     }
 
     @SubscribeEvent
