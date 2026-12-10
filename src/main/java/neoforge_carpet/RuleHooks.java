@@ -36,6 +36,8 @@ public final class RuleHooks {
         neoforge_carpet.rules.MobSpawnNetheriteGearRules.register();
         neoforge_carpet.rules.compat.IronGolemRageRules.register();
         neoforge_carpet.rules.compat.PhysicsStructureBedRules.register();
+        neoforge_carpet.rules.compat.ThunderstormCreeperRules.register();
+        neoforge_carpet.rules.compat.OreDropLimitRules.register();
         neoforge_carpet.rules.r1.R1WorldRules.register(modBus);
         neoforge_carpet.rules.r1.R1BlockRules.register(modBus);
         neoforge_carpet.rules.r1.R1InteractionRules.register(modBus);

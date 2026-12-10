@@ -672,14 +672,25 @@ public final class CarpetCommands {
     }
 
     private static int cleanupCount(CommandSourceStack source, String entityType) {
-        int[] result = {0};
-        var cleanupSource = source.withSuppressedOutput().withPermission(4)
-                .withCallback((success, count) -> result[0] = success ? count : 0,
-                        CommandResultCallback::chain);
-        source.getServer().getCommands().performPrefixedCommand(cleanupSource, "kill @e[type=" + entityType + "]");
-        return result[0];
+        var type = switch (entityType) {
+            case "item" -> net.minecraft.world.entity.EntityType.ITEM;
+            case "experience_orb" -> net.minecraft.world.entity.EntityType.EXPERIENCE_ORB;
+            default -> {
+                var id = net.minecraft.resources.ResourceLocation.tryParse(entityType);
+                yield id == null ? null : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
+            }
+        };
+        if (type == null) {
+            return 0;
+        }
+        int before = 0;
+        for (net.minecraft.server.level.ServerLevel level : source.getServer().getAllLevels()) {
+            before += level.getEntities(type, net.minecraft.world.entity.Entity::isAlive).size();
+        }
+        source.getServer().getCommands().performPrefixedCommand(
+                source.withSuppressedOutput().withPermission(4), "kill @e[type=" + entityType + "]");
+        return before;
     }
-
     private static int mobcaps(CommandSourceStack source, ServerLevel level) {        for (Component line : ServerMetrics.mobcaps(level, CarpetLanguage.forSource(source))) {
             reply(source, line);
         }

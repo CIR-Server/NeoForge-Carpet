@@ -215,6 +215,18 @@ public final class CarpetSettings {
     public static final Setting<String> apothInvaderNoModArmor =
             Setting.text("apothInvaderNoModArmor", List.of("feature"),
                     "rules.apoth_invader_no_mod_armor", "false", false, "false", "true");
+    public static final Setting<Boolean> thunderstormCreeperSpawn =
+            Setting.bool("thunderstormCreeperSpawn", List.of("feature"),
+                    "rules.thunderstorm_creeper_spawn", false);
+    public static final Setting<Boolean> thunderstormCreeperLightning =
+            Setting.bool("thunderstormCreeperLightning", List.of("feature"),
+                    "rules.thunderstorm_creeper_lightning", false);
+    public static final Setting<Boolean> createCannonNoConsume =
+            Setting.bool("createCannonNoConsume", List.of("feature", "create"),
+                    "rules.create_cannon_no_consume", false);
+    public static final Setting<Boolean> oreDropLimit =
+            Setting.bool("oreDropLimit", List.of("feature"),
+                    "rules.ore_drop_limit", true);
     public static final Setting<Boolean> allowExtendedMaxHealth =
             Setting.bool("allowExtendedMaxHealth", List.of("feature"),
                     "rules.allow_extended_max_health", false);

@@ -988,7 +988,7 @@ public final class LifetimeGameTests {
         var source = server.createCommandSourceStack();
         boolean installed = ModList.get().isLoaded("create_cir_addition");
         var rules = Map.of("cleanup", CarpetSettings.cirCleanup, "forceCleanup", CarpetSettings.cirForceCleanup,
-                "setHome", CarpetSettings.cirSetHome, "ae2Generator", CarpetSettings.ae2Generators,
+                "setHome", CarpetSettings.cirSetHome,
                 "redstoneLinkOptimization", CarpetSettings.cirRedstoneLinkOptimization, "quantum", CarpetSettings.cirQuantumScan);
         for (var entry : rules.entrySet()) {
             var rule = entry.getValue();

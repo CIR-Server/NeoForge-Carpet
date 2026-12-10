@@ -73,17 +73,17 @@ public final class MissingModNotice {
                 .orElse("?");
         String clientVersion = ClientVersionTracker.version(player);
         boolean versionMatch = clientVersion != null && clientVersion.equals(serverVersion);
+        if (clientVersion == null) {
+            NeoForgeCarpet.LOGGER.info(
+                    "[Carpet] Player {} has no NeoForge Carpet network channel 1.1.0; continuing without client features.",
+                    player.getGameProfile().getName());
+        }
         NeoForgeCarpet.LOGGER.info(
                 "[Carpet] Player {} login version check: client={}, server={}, match={}",
                 player.getGameProfile().getName(),
                 clientVersion == null ? "missing_or_old" : clientVersion,
                 serverVersion,
                 versionMatch);
-        if (!versionMatch) {
-            player.sendSystemMessage(CarpetLanguage.forPlayer(player)
-                    .text("rules.client_version_mismatch", serverVersion)
-                    .withStyle(ChatFormatting.BLUE, ChatFormatting.BOLD));
-        }
     }
 
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {

@@ -772,5 +772,9 @@
   "rules.apoth_invader_spawn_in_modded_dimensions": "控制神化入侵者在模組維度的生成。false=禁止所有非 minecraft 維度；default=不干預，走神化原生規則；true=只允許 neoforge_carpet-dimensions.toml 清單裡的維度。",
   "rules.apoth_invader_spawn_near_haven_disabled": "半徑 64 格內存在居所（Haven）及以下層級玩家時，阻止神化入侵者生成。false=關閉；overworld=僅主世界；true=所有維度。預設 false。",
   "rules.missing_mods_notice": "[Carpet]偵測到模組 %s 未安裝，相關功能已跳過。如果您有非常希望新增的模組規則，請前往",
-  "rules.client_version_mismatch": "[Carpet]目前伺服器版本%s，你的客戶端版本與伺服器不同，請使用相同版本以啟用完整功能。"
+  "rules.client_version_mismatch": "[Carpet]目前伺服器版本%s，你的客戶端版本與伺服器不同，請使用相同版本以啟用完整功能。",
+  "rules.thunderstorm_creeper_spawn": "雷雨天自然生成的苦力怕會變成閃電苦力怕。預設關閉。",
+  "rules.thunderstorm_creeper_lightning": "每次自然閃電有 30% 機率嘗試雷擊玩家附近、頭頂無遮擋的苦力怕。預設關閉。",
+  "rules.create_cannon_no_consume": "藍圖加農炮列印時不消耗物品，並把相鄰容器視為創造板條箱。預設關閉，不建議生存開啟。",
+  "rules.ore_drop_limit": "限制單次挖掘的礦石掉落：原礦方塊 1 個、粗礦 16 個、寶石 8 個。預設開啟。"
 }

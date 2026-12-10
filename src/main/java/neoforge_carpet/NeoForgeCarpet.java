@@ -43,7 +43,7 @@ import java.util.Set;
 @Mod(NeoForgeCarpet.MOD_ID)
 public final class NeoForgeCarpet {
     public static final String MOD_ID = "neoforge_carpet";
-    public static final String NETWORK_VERSION = "0.2.1";
+    public static final String NETWORK_VERSION = "1.1.0";
     public static final Logger LOGGER = LogUtils.getLogger();
     public static final List<String> PLAYER_PERMISSION_OPTIONS = List.of("true", "false", "ops", "0", "1", "2", "3", "4");
     public static final Set<String> PLAYER_PERMISSIONS = Set.copyOf(PLAYER_PERMISSION_OPTIONS);

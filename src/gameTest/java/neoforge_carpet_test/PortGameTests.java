@@ -1390,7 +1390,7 @@ public final class PortGameTests {
         var dropped = new ItemEntity(level, position.x, position.y, position.z, new ItemStack(Items.COBBLESTONE, 32));
         test.assertTrue(level.addFreshEntity(dropped), "Could not spawn a dropped stack for cleanup");
         int itemCount = countCleanupTargets(server, EntityType.ITEM);
-        run(server, source, "carpet itemCleanup");
+        run(server, source, "cleanup");
         if (ModList.get().isLoaded("create_cir_addition")) {
             test.assertTrue(!dropped.isRemoved() && output.contains("/cir forceCleanup"), "CIR cleanup redirect failed");
             dropped.discard();
@@ -1398,7 +1398,7 @@ public final class PortGameTests {
             test.assertTrue(dropped.isRemoved(), "Dropped stack survived cleanup");
             assertCleanupReply(test, output, "[Carpet] 已清理 " + itemCount + " 个掉落物，本清理方式无法找回。");
             output.clear();
-            run(server, source, "carpet itemCleanup");
+            run(server, source, "cleanup");
             assertCleanupReply(test, output, "[Carpet] 已清理 0 个掉落物，本清理方式无法找回。");
         }
 
@@ -1406,12 +1406,12 @@ public final class PortGameTests {
         test.assertTrue(level.addFreshEntity(orb), "Could not spawn an orb for cleanup");
         int orbCount = countCleanupTargets(server, EntityType.EXPERIENCE_ORB);
         output.clear();
-        run(server, source, "carpet experienceCleanup");
+        run(server, source, "xpcleanup");
         test.assertTrue(orb.isRemoved(), "Experience orb survived cleanup");
-        assertCleanupReply(test, output, "[Carpet]已清理 " + orbCount + " 个经验球");
+        assertCleanupReply(test, output, "[Carpet] 已清理 " + orbCount + " 个经验球和 0 个P点。");
         output.clear();
-        run(server, source, "carpet experienceCleanup");
-        assertCleanupReply(test, output, "[Carpet]已清理 0 个经验球");
+        run(server, source, "xpcleanup");
+        assertCleanupReply(test, output, "[Carpet] 已清理 0 个经验球和 0 个P点。");
         test.succeed();
     }
 
@@ -1426,9 +1426,19 @@ public final class PortGameTests {
     private static void assertCleanupReply(GameTestHelper test, RecordingSource output, String expected) {
         test.assertTrue(output.messages.size() == 1, "Expected one cleanup message, got " + output.messages);
         Component message = output.messages.getFirst();
-        test.assertTrue(message.getString().equals(expected)
+        String text;
+        if (message.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents contents) {
+            try {
+                text = String.format(contents.getFallback(), contents.getArgs());
+            } catch (RuntimeException exception) {
+                text = contents.getFallback();
+            }
+        } else {
+            text = message.getString();
+        }
+        test.assertTrue(text.equals(expected)
                         && TextColor.fromLegacyFormat(ChatFormatting.YELLOW).equals(message.getStyle().getColor()),
-                "Expected a yellow cleanup message with the correct count, got " + message);
+                "Expected a yellow cleanup message with the correct count, got " + text);
     }
 
     @GameTest(template = "hopper_counter", batch = "server_owner")

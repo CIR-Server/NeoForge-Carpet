@@ -105,6 +105,8 @@
     "compat.ApothInvaderSpawnDisabledMixin",
     "compat.ApothInvaderDimensionGuardMixin",
     "compat.ApothInvaderTierGuardMixin",
+    "compat.CreateSchematicannonCreativeMixin",
+    "compat.CreeperAccessor",
     "compat.ApothInvaderNoModEquipmentMixin",
     "compat.SableCollisionMixin",
     "compat.SableLifetimeMixin",

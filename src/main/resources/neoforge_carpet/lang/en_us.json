@@ -772,5 +772,9 @@
   "rules.apoth_invader_spawn_in_modded_dimensions": "Controls Apotheosis invader spawning in modded dimensions. false = block all non-minecraft dimensions; default = leave Apotheosis native rules untouched; true = allow only dimensions listed in neoforge_carpet-dimensions.toml.",
   "rules.apoth_invader_spawn_near_haven_disabled": "Prevents Apotheosis invader spawns when a player at Haven world tier or below is within 64 blocks. false = off; overworld = only in the Overworld; true = every dimension. Default false.",
   "rules.missing_mods_notice": "[Carpet] Missing mods detected: %s. Related features were skipped. If there is a mod rule you really want, please visit",
-  "rules.client_version_mismatch": "[Carpet]The server is running version %s. Your client version differs; use the same version to enable all features."
+  "rules.client_version_mismatch": "[Carpet]The server is running version %s. Your client version differs; use the same version to enable all features.",
+  "rules.thunderstorm_creeper_spawn": "Naturally spawned creepers become charged during thunderstorms. Default false.",
+  "rules.thunderstorm_creeper_lightning": "Each natural lightning strike has a 30% chance to strike a nearby creeper under open sky near a player. Default false.",
+  "rules.create_cannon_no_consume": "Create schematicannon printing consumes no items and treats adjacent inventories as creative crates. Default false; not recommended in survival.",
+  "rules.ore_drop_limit": "Limits ore drops per block break: 1 ore block, 16 raw ore, or 8 gems. Default true."
 }

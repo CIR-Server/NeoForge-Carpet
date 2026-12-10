@@ -28,8 +28,8 @@ public final class NetworkGameTests {
         var current = ids.stream().map(id -> (PayloadRegistration<?>) play.get(id))
                 .map(NegotiableNetworkComponent::new).toList();
 
-        test.assertTrue(current.stream().allMatch(channel -> channel.version().equals("0.2.1") && channel.optional()),
-                "The Carpet packets must advertise optional channels on protocol 0.2.1");
+        test.assertTrue(current.stream().allMatch(channel -> channel.version().equals("1.1.0") && channel.optional()),
+                "The Carpet packets must advertise optional channels on protocol 1.1.0");
         var matching = NetworkComponentNegotiator.negotiate(current, current);
         test.assertTrue(matching.success() && matching.components().size() == current.size(),
                 "Two new peers did not negotiate the Carpet channels");

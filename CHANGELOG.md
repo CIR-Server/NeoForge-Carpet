@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 1.1.1 (2026-12-10)
+
+- Added thunderstorm charged-creeper natural spawns, 30% natural-lightning creeper strikes, non-consuming schematicannon printing, and a default-on ore drop cap. <br> 新增雷雨闪电苦力怕自然生成、30% 自然闪电雷击苦力怕、蓝图加农炮不消耗物品，以及默认开启的矿石掉落限制。
+- Stopped sending the client version mismatch warning to players and introduced network channel version 1.1.0; clients without the channel may still join and receive a console notice. <br> 不再向玩家发送客户端版本不一致提示；启用网络通道 1.1.0，没有该通道的玩家仍可加入并在控制台提示。
+
 ## 1.1.0fix (2026-12-10)
 
 - Fixed the client version handshake so 1.1.0 clients reliably send their version on current servers and remain connected to servers without the payload; client-dependent features no longer report a false mismatch. <br> 修复客户端版本握手：1.1.0 客户端会正常向当前服务端上报版本，连接没有该 payload 的旧服时也不会断连；依赖客户端的功能不再误报版本不同。
