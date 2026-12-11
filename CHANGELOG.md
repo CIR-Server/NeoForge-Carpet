@@ -1,5 +1,13 @@
 # Changelog / 更新日志
 
+## 1.1.2 (2026-12-11)
+
+- Added `/carpet version`. On multiplayer servers it shows the server version and your client version or handshake status. <br> 新增 `/carpet version`。联机时显示服务端版本及自己的客户端版本或握手状态。
+- The server now requests a client reply, retries twice and accepts late reports. Clients from 1.1.0fix and 1.1.1 can use their existing channels. Unreported versions are shown separately from outdated clients. <br> 服务端主动发起握手，最多重试两次，超时后仍接收迟到的回包。兼容 1.1.0fix 与 1.1.1 客户端的既有通道，区分版本未上报和已确认的旧客户端。
+- `thunderstormCreeperSpawn` gives each naturally spawned creeper a 25% chance to be charged during thunderstorms. `thunderstormCreeperLightning` redirects only natural weather strikes and respects cover and lightning rods. <br> `thunderstormCreeperSpawn` 改为雷雨天自然生成时有 25% 概率带电。`thunderstormCreeperLightning` 仅调整自然落雷，保留头顶遮挡检查、避雷针优先级和召唤闪电的指定坐标。
+- `oreDropLimit` now caps the original ore block at one when players mine with Silk Touch. It preserves Fortune yields and unrelated drops. <br> `oreDropLimit` 仅在玩家用精准采集挖矿时限制额外矿石方块，最多保留一个原矿。时运产量和无关掉落不受影响。
+- Fixed CDG distillation batch scaling, including input and output capacity checks. `createDieselDistillationEfficiency` accepts `1x`, `2x`, `4x` and `8x`. Old `0.5x` settings revert to `1x`. <br> 修复 CDG 分馏倍率及进料和输出空间检查。`createDieselDistillationEfficiency` 保留 `1x`、`2x`、`4x`、`8x`，旧 `0.5x` 配置回到默认 `1x`。
+
 ## 1.1.1 (2026-12-10)
 
 - Added thunderstorm charged-creeper natural spawns, 30% natural-lightning creeper strikes, non-consuming schematicannon printing, and a default-on ore drop cap. <br> 新增雷雨闪电苦力怕自然生成、30% 自然闪电雷击苦力怕、蓝图加农炮不消耗物品，以及默认开启的矿石掉落限制。

@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import neoforge_carpet.network.ClientRulesPayload;
+import neoforge_carpet.network.ClientVersionPayload;
+import neoforge_carpet.network.ServerHiPayload;
 import neoforge_carpet.player.BotInventoryUi;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -24,7 +26,8 @@ public final class NetworkGameTests {
         registryField.setAccessible(true);
         Map<?, ?> registry = (Map<?, ?>) registryField.get(null);
         Map<?, ?> play = (Map<?, ?>) registry.get(ConnectionProtocol.PLAY);
-        var ids = Set.of(ClientRulesPayload.TYPE.id(), BotInventoryUi.TYPE.id());
+        var ids = Set.of(ClientRulesPayload.TYPE.id(), BotInventoryUi.TYPE.id(),
+                ClientVersionPayload.TYPE.id(), ServerHiPayload.TYPE.id());
         var current = ids.stream().map(id -> (PayloadRegistration<?>) play.get(id))
                 .map(NegotiableNetworkComponent::new).toList();
 
@@ -33,6 +36,12 @@ public final class NetworkGameTests {
         var matching = NetworkComponentNegotiator.negotiate(current, current);
         test.assertTrue(matching.success() && matching.components().size() == current.size(),
                 "Two new peers did not negotiate the Carpet channels");
+
+        var beforeHi = current.stream().filter(c -> !c.id().equals(ServerHiPayload.TYPE.id())).toList();
+        var previous = NetworkComponentNegotiator.negotiate(current, beforeHi);
+        test.assertTrue(previous.success() && previous.components().size() == beforeHi.size()
+                        && NetworkComponentNegotiator.negotiate(beforeHi, current).success(),
+                "The optional Hi channel broke existing clients or servers");
 
         var legacy = current.stream()
                 .map(channel -> new NegotiableNetworkComponent(channel.id(), "1", channel.flow(), true))

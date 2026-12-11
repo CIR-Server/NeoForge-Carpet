@@ -1,65 +1,141 @@
 package neoforge_carpet.network;
 
+import io.netty.util.AttributeKey;
+import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.player.CarpetPlayer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.Map;
+import java.util.Arrays;
 import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
-/** Tracks each client's reported NeoForge Carpet version and installed mod ids. */
+/** The session follows the network connection across respawns, never the UUID across reconnects. */
 public final class ClientVersionTracker {
     public static final String MIN_CLIENT_VERSION = "1.1.0";
-    private static final Map<UUID, ClientInfo> CLIENTS = new ConcurrentHashMap<>();
+    private static final AttributeKey<Session> SESSION = AttributeKey.valueOf("neoforge_carpet:handshake");
+    private static final int TIMEOUT = 200;
+
+    public enum Status {
+        NO_CHANNEL, WAITING, TIMED_OUT, TOO_OLD, LEGACY_CHANNELS, COMPATIBLE;
+
+        public boolean compatible() {
+            return this == COMPATIBLE || this == LEGACY_CHANNELS;
+        }
+    }
+
+    private static final class Session {
+        int age;
+        String version;
+        Set<String> mods = Set.of();
+        Status status = Status.WAITING;
+    }
 
     private ClientVersionTracker() {
     }
 
     public static void register() {
+        NeoForge.EVENT_BUS.addListener(ClientVersionTracker::onLogin);
+        NeoForge.EVENT_BUS.addListener(ClientVersionTracker::onTick);
         NeoForge.EVENT_BUS.addListener(ClientVersionTracker::onLogout);
     }
 
-    public static void record(ServerPlayer player, String version, String mods) {
-        if (version == null || version.isBlank()) {
+    private static Session session(ServerPlayer player) {
+        if (player.connection == null) return null;
+        var channel = player.connection.getConnection().channel();
+        return channel == null || !channel.hasAttr(SESSION) ? null : channel.attr(SESSION).get();
+    }
+
+    private static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player instanceof CarpetPlayer || player.isFakePlayer()) {
             return;
         }
-        Set<String> installed = Set.of();
-        if (mods != null && !mods.isBlank()) {
-            installed = Set.of(mods.split(","));
+        if (!player.connection.hasChannel(ClientVersionPayload.TYPE)) {
+            NeoForgeCarpet.LOGGER.info("[Carpet] {} joined without a client version channel", player.getGameProfile().getName());
+            return;
         }
-        CLIENTS.put(player.getUUID(), new ClientInfo(version.strip(), installed));
+        var session = new Session();
+        player.connection.getConnection().channel().attr(SESSION).set(session);
+        // Only 1.1.0+ peers advertise client_version. Older senders cannot answer a new Hi.
+        // Their negotiated capabilities are usable even if the one-shot version report is lost.
+        if (!player.connection.hasChannel(ServerHiPayload.TYPE) && player.connection.hasChannel(ClientRulesPayload.TYPE)) {
+            session.status = Status.LEGACY_CHANNELS;
+        } else {
+            requestVersion(player);
+        }
+    }
+
+    private static void requestVersion(ServerPlayer player) {
+        if (player.connection.hasChannel(ServerHiPayload.TYPE)) {
+            PacketDistributor.sendToPlayer(player, new ServerHiPayload(ClientVersionPayload.localVersion()));
+        }
+    }
+
+    private static void onTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        Session session = session(player);
+        if (session == null || session.status != Status.WAITING) return;
+        int age = ++session.age;
+        if (age == 40 || age == 100) {
+            requestVersion(player);
+        } else if (age == TIMEOUT) {
+            session.status = Status.TIMED_OUT;
+            NeoForgeCarpet.LOGGER.info("[Carpet] {} negotiated the version channel but has not replied after {} ticks",
+                    player.getGameProfile().getName(), TIMEOUT);
+        }
+    }
+
+    public static void record(ServerPlayer player, String version, String mods) {
+        Session session = session(player);
+        if (session == null || session.version != null || version == null || version.length() > 128
+                || !version.strip().matches("[0-9][a-zA-Z0-9._+-]*")) {
+            return;
+        }
+        session.version = version.strip();
+        session.mods = mods == null || mods.isBlank() ? Set.of() : Set.copyOf(Arrays.asList(mods.split(",")));
+        session.status = atLeast(session.version, MIN_CLIENT_VERSION) ? Status.COMPATIBLE : Status.TOO_OLD;
+        NeoForgeCarpet.LOGGER.info("[Carpet] {} reported client {}, server {}, status {}",
+                player.getGameProfile().getName(), session.version, ClientVersionPayload.localVersion(), session.status);
+        if (session.status == Status.COMPATIBLE && player.connection.hasChannel(ServerHiPayload.TYPE)) {
+            ClientRuleSync.send(player);
+        }
+    }
+
+    public static Status status(ServerPlayer player) {
+        Session session = session(player);
+        return session == null ? Status.NO_CHANNEL : session.status;
+    }
+
+    public static String failureKey(ServerPlayer player) {
+        return switch (status(player)) {
+            case NO_CHANNEL -> "rules.client_carpet_missing";
+            case WAITING -> "rules.client_carpet_waiting";
+            case TIMED_OUT -> "rules.client_carpet_timeout";
+            case TOO_OLD -> "rules.client_carpet_too_old";
+            case COMPATIBLE, LEGACY_CHANNELS -> throw new IllegalStateException("Compatible client has no handshake failure");
+        };
     }
 
     public static boolean compatible(ServerPlayer player) {
-        if (!player.connection.hasChannel(ClientVersionPayload.TYPE)) {
-            return false;
-        }
-        ClientInfo info = CLIENTS.get(player.getUUID());
-        return info != null && atLeast(info.version, MIN_CLIENT_VERSION);
+        return status(player).compatible();
     }
 
     public static boolean hasMod(ServerPlayer player, String modId) {
-        if (!player.connection.hasChannel(ClientVersionPayload.TYPE)) {
-            return false;
-        }
-        ClientInfo info = CLIENTS.get(player.getUUID());
-        return info != null && info.mods.contains(modId);
+        Session session = session(player);
+        return session != null && session.mods.contains(modId);
     }
 
-    /** Null when the client never sent the version payload (old client or no mod). */
     public static String version(ServerPlayer player) {
-        if (!player.connection.hasChannel(ClientVersionPayload.TYPE)) {
-            return null;
-        }
-        ClientInfo info = CLIENTS.get(player.getUUID());
-        return info == null ? null : info.version;
+        Session session = session(player);
+        return session == null ? null : session.version;
     }
 
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        CLIENTS.remove(event.getEntity().getUUID());
+        if (event.getEntity() instanceof ServerPlayer player && session(player) != null) {
+            player.connection.getConnection().channel().attr(SESSION).set(null);
+        }
     }
 
     static boolean atLeast(String version, String minimum) {
@@ -86,8 +162,5 @@ public final class ClientVersionTracker {
             }
         }
         return result;
-    }
-
-    private record ClientInfo(String version, Set<String> mods) {
     }
 }

@@ -176,7 +176,7 @@ public final class CarpetSettings {
     public static final Setting<String> createDieselDistillationEfficiency =
             Setting.text("createDieselDistillationEfficiency", List.of("feature", "create"),
                     "rules.create_diesel_distillation_efficiency", "1x", true,
-                    "0.5x", "1x", "2x", "4x", "8x");
+                    "1x", "2x", "4x", "8x");
     public static final Setting<Boolean> ccaBlazeExtinguishAfterSuperheat =
             Setting.bool("ccaBlazeExtinguishAfterSuperheat", List.of("feature", "create"),
                     "rules.cca_blaze_extinguish_after_superheat", false);

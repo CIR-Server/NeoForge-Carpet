@@ -1,116 +1,57 @@
 package neoforge_carpet.mixin.compat;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import neoforge_carpet.settings.CarpetSettings;
-import net.minecraft.core.NonNullList;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Coerce;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-/**
- * Multiplies the amount consumed and produced per distillation batch while
- * keeping the recipe's processing time unchanged. A 2x rule therefore uses
- * 200 crude oil and produces twice the diesel/gasoline in the same 60 ticks.
- */
+/** Scale recipe views in the tank only. Never mutate the shared recipe or restart an idle tank. */
 @Pseudo
 @Mixin(targets = "com.jesz.createdieselgenerators.content.distillation.DistillationTankBlockEntity", remap = false)
 abstract class CreateDieselDistillationEfficiencyMixin {
-    @Shadow
-    int processingTime;
-
-    @Redirect(method = "tick",
-            at = @At(value = "INVOKE", target = "Lcom/jesz/createdieselgenerators/content/distillation/DistillationRecipe;getFluidIngredients()Lnet/minecraft/core/NonNullList;"),
-            require = 0)
-    private NonNullList<SizedFluidIngredient> neoforgeCarpet$scaleIngredients(@Coerce Object recipe) {
-        Object value;
-        try {
-            value = recipe.getClass().getMethod("getFluidIngredients").invoke(recipe);
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            return NonNullList.create();
-        }
-        if (!(value instanceof NonNullList<?> raw)) {
-            return NonNullList.create();
-        }
-        double multiplier = multiplier();
-        if (multiplier == 1.0) {
-            @SuppressWarnings("unchecked")
-            NonNullList<SizedFluidIngredient> original = (NonNullList<SizedFluidIngredient>) raw;
-            return original;
-        }
-        NonNullList<SizedFluidIngredient> scaled = NonNullList.create();
-        for (Object element : raw) {
-            if (element instanceof SizedFluidIngredient ingredient) {
-                int amount = Math.max(1, (int) Math.round(ingredient.amount() * multiplier));
-                scaled.add(new SizedFluidIngredient(ingredient.ingredient(), amount));
-            }
-        }
-        return scaled;
+    // Match the exact predicate in the compiler-generated recipe filter, independent of lambda numbering.
+    @WrapOperation(method = "*", require = 0, at = @At(value = "INVOKE",
+            target = "Lnet/neoforged/neoforge/fluids/crafting/SizedFluidIngredient;test(Lnet/neoforged/neoforge/fluids/FluidStack;)Z"))
+    private boolean carpet$canStart(SizedFluidIngredient ingredient, FluidStack available, Operation<Boolean> original) {
+        return original.call(ingredient, available)
+                && available.getAmount() >= (long) ingredient.amount() * carpet$multiplier();
     }
 
-    @Redirect(method = "tick",
-            at = @At(value = "INVOKE", target = "Lcom/jesz/createdieselgenerators/content/distillation/DistillationRecipe;getFluidResults()Lnet/minecraft/core/NonNullList;"),
-            require = 0)
-    private NonNullList<FluidStack> neoforgeCarpet$scaleResults(@Coerce Object recipe) {
-        Object value;
-        try {
-            value = recipe.getClass().getMethod("getFluidResults").invoke(recipe);
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            return NonNullList.create();
-        }
-        if (!(value instanceof NonNullList<?> raw)) {
-            return NonNullList.create();
-        }
-        double multiplier = multiplier();
-        if (multiplier == 1.0) {
-            @SuppressWarnings("unchecked")
-            NonNullList<FluidStack> original = (NonNullList<FluidStack>) raw;
-            return original;
-        }
-        NonNullList<FluidStack> scaled = NonNullList.create();
-        for (Object element : raw) {
-            if (element instanceof FluidStack stack) {
-                int amount = Math.max(1, (int) Math.round(stack.getAmount() * multiplier));
-                scaled.add(stack.copyWithAmount(amount));
-            }
-        }
-        return scaled;
+    // The running check, final check and drain must agree. Never multiply the actual tank contents.
+    @ModifyExpressionValue(method = "tick", require = 0, at = @At(value = "INVOKE",
+            target = "Lnet/neoforged/neoforge/fluids/crafting/SizedFluidIngredient;amount()I"))
+    private int carpet$inputAmount(int amount) {
+        return Math.clamp((long) amount * carpet$multiplier(), 0, Integer.MAX_VALUE);
     }
 
-    @Inject(method = "tick", at = @At("RETURN"))
-    private void neoforgeCarpet$restartStalledBatch(CallbackInfo ci) {
-        if (neoforgeCarpet$isClient() || processingTime >= 0) {
-            return;
-        }
-        try {
-            var method = getClass().getDeclaredMethod("startProcessing");
-            method.setAccessible(true);
-            method.invoke(this);
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-        }
+    // Compare capacity in recipe units. This avoids copying result lists on every processing tick.
+    @ModifyExpressionValue(method = "tick", require = 0, at = @At(value = "INVOKE",
+            target = "Lnet/neoforged/neoforge/fluids/capability/templates/FluidTank;getSpace()I"))
+    private int carpet$outputCapacity(int space) {
+        return space / carpet$multiplier();
     }
 
-    private boolean neoforgeCarpet$isClient() {
-        try {
-            Object level = getClass().getMethod("getLevel").invoke(this);
-            return level instanceof net.minecraft.world.level.Level value && value.isClientSide;
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            return false;
-        }
+    @ModifyArg(method = "tick", index = 0, require = 0, at = @At(value = "INVOKE",
+            target = "Lnet/neoforged/neoforge/fluids/capability/templates/FluidTank;fill(Lnet/neoforged/neoforge/fluids/FluidStack;Lnet/neoforged/neoforge/fluids/capability/IFluidHandler$FluidAction;)I"))
+    private FluidStack carpet$output(FluidStack result) {
+        int scale = carpet$multiplier();
+        return scale == 1 ? result : result.copyWithAmount(Math.clamp((long) result.getAmount() * scale, 0, Integer.MAX_VALUE));
     }
 
-    private static double multiplier() {
+    @Unique
+    private static int carpet$multiplier() {
         return switch (CarpetSettings.createDieselDistillationEfficiency.value()) {
-            case "0.5x" -> 0.5;
-            case "2x" -> 2.0;
-            case "4x" -> 4.0;
-            case "8x" -> 8.0;
-            default -> 1.0;
+            case "2x" -> 2;
+            case "4x" -> 4;
+            case "8x" -> 8;
+            default -> 1;
         };
     }
 }

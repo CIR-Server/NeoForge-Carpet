@@ -1,17 +1,15 @@
 package neoforge_carpet.rules.compat;
 
 import neoforge_carpet.settings.CarpetSettings;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
-
 
 /** Thunderstorm creeper spawning and natural-lightning targeting. */
 public final class ThunderstormCreeperRules {
@@ -24,7 +22,6 @@ public final class ThunderstormCreeperRules {
 
     public static void register() {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, ThunderstormCreeperRules::onFinalizeSpawn);
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, ThunderstormCreeperRules::onLightningJoin);
     }
 
     private static void onFinalizeSpawn(FinalizeSpawnEvent event) {
@@ -33,34 +30,36 @@ public final class ThunderstormCreeperRules {
                 || !(event.getEntity() instanceof Creeper creeper)
                 || !(event.getLevel().getLevel() instanceof ServerLevel level)
                 || !level.isThundering()
-                || !level.canSeeSky(creeper.blockPosition().above())) {
+                || creeper.getRandom().nextInt(4) != 0) {
             return;
         }
         setPowered(creeper);
     }
 
-    private static void onLightningJoin(EntityJoinLevelEvent event) {
+    /** Called only for the weather strike chosen by ServerLevel.tickChunk. */
+    public static BlockPos naturalStrikeTarget(ServerLevel level, BlockPos original) {
         if (!CarpetSettings.thunderstormCreeperLightning.value()
-                || event.loadedFromDisk()
-                || !(event.getEntity() instanceof LightningBolt bolt)
-                || !(event.getLevel() instanceof ServerLevel level)
-                || bolt.getCause() != null
+                || !level.isThundering() || !level.isRainingAt(original)
+                || level.getBlockState(original.below()).is(Blocks.LIGHTNING_ROD)
                 || level.random.nextFloat() >= LIGHTNING_CHANCE) {
-            return;
+            return original;
         }
         for (Player player : level.players()) {
-            if (player.distanceToSqr(bolt.position()) > LIGHTNING_PLAYER_RANGE * LIGHTNING_PLAYER_RANGE) {
+            if (!player.isAlive() || player.isSpectator()
+                    || player.distanceToSqr(original.getBottomCenter()) > LIGHTNING_PLAYER_RANGE * LIGHTNING_PLAYER_RANGE) {
                 continue;
             }
             for (Creeper creeper : level.getEntitiesOfClass(Creeper.class,
                     player.getBoundingBox().inflate(CREEPER_PLAYER_RANGE))) {
-                if (!level.canSeeSky(creeper.blockPosition().above())) {
-                    continue;
+                BlockPos target = creeper.blockPosition();
+                if (creeper.isAlive() && !creeper.isPowered()
+                        && player.distanceToSqr(creeper) <= CREEPER_PLAYER_RANGE * CREEPER_PLAYER_RANGE
+                        && level.isRainingAt(target) && level.canSeeSky(target.above())) {
+                    return target;
                 }
-                creeper.thunderHit(level, bolt);
-                return;
             }
         }
+        return original;
     }
 
     private static void setPowered(Creeper creeper) {

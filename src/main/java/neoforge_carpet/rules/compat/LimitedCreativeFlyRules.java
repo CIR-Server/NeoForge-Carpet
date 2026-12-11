@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import neoforge_carpet.i18n.CarpetLanguage;
+import neoforge_carpet.network.ClientVersionTracker;
 import neoforge_carpet.network.ScarpetShapesPayload;
 import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.ChatFormatting;
@@ -72,8 +73,8 @@ public final class LimitedCreativeFlyRules {
             source.sendFailure(language.text("rules.limited_creative_fly.disabled"));
             return 0;
         }
-        if (!neoforge_carpet.network.ClientVersionTracker.compatible(player)) {
-            source.sendFailure(language.text("rules.client_carpet_too_old").withStyle(ChatFormatting.RED));
+        if (!ClientVersionTracker.compatible(player)) {
+            source.sendFailure(language.text(ClientVersionTracker.failureKey(player)).withStyle(ChatFormatting.RED));
             return 0;
         }
         if (player.isCreative()) {

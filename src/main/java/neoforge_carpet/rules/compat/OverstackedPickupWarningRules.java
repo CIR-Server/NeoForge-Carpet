@@ -26,7 +26,8 @@ public final class OverstackedPickupWarningRules {
     }
 
     public static void check(ServerPlayer player) {
-        if (ClientVersionTracker.compatible(player)) {
+        var status = ClientVersionTracker.status(player);
+        if (status.compatible() || status == ClientVersionTracker.Status.WAITING) {
             LAST_OVERSTACK.remove(player.getUUID());
             return;
         }

@@ -16,6 +16,8 @@ import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.ServerMetrics;
 import neoforge_carpet.metrics.lifetime.DynamicCommands;
 import neoforge_carpet.metrics.lifetime.LifetimeCommands;
+import neoforge_carpet.network.ClientVersionPayload;
+import neoforge_carpet.network.ClientVersionTracker;
 import neoforge_carpet.player.CarpetPlayer;
 import neoforge_carpet.rules.compat.LimitedCreativeFlyRules;
 import neoforge_carpet.rules.compat.SpectatorRules;
@@ -33,6 +35,7 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.DyeColor;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -97,6 +100,8 @@ public final class CarpetCommands {
                                         CarpetSettings.savedDefaults().stream().map(rule -> rule.name), builder))
                                 .executes(context -> removeDefault(context.getSource(),
                                         CarpetSettings.find(StringArgumentType.getString(context, "rule"))))))
+                .then(literal("version")
+                        .executes(context -> version(context.getSource())))
                 .then(literal("tps")
                         .executes(context -> reply(context.getSource(),
                                 ServerMetrics.tps(context.getSource().getServer()))))
@@ -168,10 +173,30 @@ public final class CarpetCommands {
         return values;
     }
 
+    private static int version(CommandSourceStack source) {
+        String server = ClientVersionPayload.localVersion();
+        if (!(source.getEntity() instanceof ServerPlayer player) || player.connection.getConnection().isMemoryConnection()) {
+            return reply(source, Component.literal("NeoForge Carpet " + server));
+        }
+        CarpetLanguage language = CarpetLanguage.forSource(source);
+        var status = ClientVersionTracker.status(player);
+        String client = switch (status) {
+            case COMPATIBLE -> ClientVersionTracker.version(player);
+            case TOO_OLD -> language.text("version.old", ClientVersionTracker.version(player)).getString();
+            case NO_CHANNEL -> language.string("version.unavailable");
+            case WAITING -> language.string("version.waiting");
+            case TIMED_OUT -> language.string("version.timeout");
+            case LEGACY_CHANNELS -> language.string("version.unreported");
+        };
+        return reply(source, language.text("version.server", server).withStyle(ChatFormatting.GREEN)
+                .append(Component.literal("  ·  ").withStyle(ChatFormatting.GRAY))
+                .append(language.text("version.client", client)
+                        .withStyle(status.compatible() ? ChatFormatting.GREEN : ChatFormatting.YELLOW)));
+    }
+
     private static int ruleOverview(CommandSourceStack source) {
         CarpetLanguage language = CarpetLanguage.forSource(source);
-        String version = ModList.get().getModContainerById(NeoForgeCarpet.MOD_ID).orElseThrow()
-                .getModInfo().getVersion().toString();
+        String version = ClientVersionPayload.localVersion();
         reply(source, Component.literal("NeoForge Carpet " + version + "  ")
                 .append(menuLink(language, "rules.all", "/carpet list"))
                 .append("  ").append(menuLink(language, "rules.defaults", "/carpet list defaults"))
@@ -358,8 +383,8 @@ public final class CarpetCommands {
         }
         if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player
                 && CLIENT_REQUIRED_RULES.contains(rule.name) && clientFeatureEnabled(rule, value)
-                && !neoforge_carpet.network.ClientVersionTracker.compatible(player)) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.client_carpet_too_old")
+                && !ClientVersionTracker.compatible(player)) {
+            source.sendFailure(CarpetLanguage.forSource(source).text(ClientVersionTracker.failureKey(player))
                     .withStyle(ChatFormatting.RED));
             return false;
         }
@@ -484,7 +509,7 @@ public final class CarpetCommands {
 
     private static CompletableFuture<Suggestions> suggestRoot(CommandContext<CommandSourceStack> context,
                                                                SuggestionsBuilder builder) {
-        Stream<String> subcommands = Stream.of("list", "tps", "mobcaps", "counter");
+        Stream<String> subcommands = Stream.of("list", "version", "tps", "mobcaps", "counter");
         if (canEditRules(context.getSource())) {
             subcommands = Stream.concat(subcommands, Stream.of("setDefault", "removeDefault"));
         }

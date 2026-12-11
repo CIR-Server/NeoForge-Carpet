@@ -55,7 +55,10 @@ public final class ClientRuleSync {
                         (payload, context) -> context.enqueueWork(
                                 () -> ClientRuleCache.apply(payload.values()))));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
-            if (event.getEntity() instanceof ServerPlayer player) {
+            // Peers with Hi get their first snapshot when Hello confirms support.
+            if (event.getEntity() instanceof ServerPlayer player
+                    && !(player.connection.hasChannel(ServerHiPayload.TYPE)
+                    && player.connection.hasChannel(ClientVersionPayload.TYPE))) {
                 send(player);
             }
         });
