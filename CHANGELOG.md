@@ -2,11 +2,51 @@
 
 ## 1.2.0beta (2026-12-12)
 
-- Added public `/carpet check` with client/server version comparison and warnings for unavailable client features. <br> 新增公开的 `/carpet check`，对比双端版本并提示可能无法使用的客户端功能。
-- Added configurable access to vanilla `/locate`, `/coe locate`, `/cdg oil get` and `/cdg oil locate`. <br> 原版定位、COE 矿脉定位和 CDG 两条油田查询指令可分别设置权限。
-- Online fake players can join FTB parties by name or short ID. Player commands now resolve remote profiles off the server thread when spawning a bot. <br> 在线假人可按名称或短 ID 加入 FTB 队伍。通过指令召唤假人时，远程档案查询移至后台线程。
-- Ported Apotheosis Boss Guard with server-side particles and half-health alerts. The Cataclysm integration hot-reloads the default hit and DPS caps at 3× and the default range at 2×, within the mod's config bounds. <br> 移植神化 Boss Guard，提供服务端粒子和半血提示。灾变联动支持热重载，单次伤害和每秒伤害上限为默认值的 3 倍，距离上限为 2 倍，并遵守灾变配置范围。
-- Added `ceiGemCutAllowance` for Apotheosis gem cutting. Create CIR Addition requires version 3.5.5 or later when installed. <br> 新增 `ceiGemCutAllowance` 限制神化宝石切割。若安装 Create CIR Addition，须使用 3.5.5 或更高版本。
+### English
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+#### Commands and compatibility
+
+- Added `/carpet check` for all players. It compares client and server versions and warns about client features that may be unavailable.
+- Added `commandLocate` for vanilla `/locate`, `coeLocate` for `/coe locate`, and `cdgOilLocate` for `/cdg oil get` and `/cdg oil locate`.
+- If you use Create CIR Addition, upgrade it to 3.5.5 or later.
+
+#### Fake players
+
+- With FTB Teams installed, use `/player <bot> joinFTBTeam <party>` to add an online fake player to a party by its unique name or short ID. The `fakePlayerJoinTeams` rule sets who can use this command.
+- `/player <name> spawn` now looks up remote player profiles in the background so slow requests do not block server ticks.
+
+#### Apotheosis and Cataclysm
+
+- `apothBossGuard` restores boss damage limits and berserk phases. The server sends particles and half-health titles, including to clients without Carpet. Titles go to players within 64 blocks, or to everyone in the End for the Ender Dragon.
+- With Cataclysm installed, Boss Guard applies 3× the default single-hit and DPS caps and 2× the default attack range limit, within Cataclysm's config bounds. The changes take effect without a restart. Disabling the rule restores the previous limits.
+
+#### Create Enchantment Industry
+
+- `ceiGemCutAllowance` sets the maximum purity the Gem Cutter can produce for Apotheosis gems. It defaults to `perfect`.
+
+#### Documentation
+
+- Updated the bilingual README with the new rules and optional mod integrations.
+
+> Back up your world before upgrading.
+
+### 中文
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+- 新增公开指令 `/carpet check`，可以对比客户端与服务端版本，并提示可能无法使用的客户端功能。
+- 新增 `commandLocate`、`coeLocate` 和 `cdgOilLocate`，分别设置原版 `/locate`、`/coe locate` 和 `/cdg oil get`、`/cdg oil locate` 的使用权限。
+- 若安装了 Create CIR Addition，请升级到 3.5.5 或更高版本。
+- 安装 FTB Teams 后，可用 `/player <假人> joinFTBTeam <队伍>` 按唯一队名或短 ID 将在线假人加入队伍。`fakePlayerJoinTeams` 控制该指令的使用权限。
+- `/player <名字> spawn` 改为在后台查询远程玩家档案，避免请求缓慢时阻塞服务端刻。
+- `apothBossGuard` 恢复 BOSS 伤害限制与狂暴阶段。粒子和半血标题由服务端发送，客户端未安装 Carpet 也可看到。普通 BOSS 的半血标题发给 64 格内的玩家，末影龙则通知末地全体玩家。
+- 安装灾变时，Boss Guard 将单次伤害和每秒伤害上限提高到默认值的 3 倍，攻击距离上限提高到默认值的 2 倍，均遵守灾变配置范围。配置支持热重载，关闭规则后恢复原值。
+- `ceiGemCutAllowance` 限制附魔工业宝石切割机能产出的神化宝石纯度，默认为 `perfect`。
+- 双语 README 已补充本次新增规则和可选联动说明。
+
+> 更新前请备份存档。
 
 ## 1.1.2 (2026-12-11)
 
