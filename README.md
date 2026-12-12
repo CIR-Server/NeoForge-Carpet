@@ -32,7 +32,7 @@ NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github
 3. Restart and run `/carpet version` to check the installed version. On multiplayer servers the command also shows your client version or handshake status.
 4. Remove older NeoForge Carpet JARs; do not run two versions side by side.
 
-Optional integrations and tested versions are listed in the shared [optional integrations table](#integrations).
+Optional integrations and tested versions are listed in the shared [optional integrations table](#integrations). If you install Create CIR Addition, use 3.5.5 or later.
 
 When the server has Create or Create CIR Addition, players receive a localized notice about each installed integration two seconds after joining. The Create notice links to this repository.
 
@@ -49,7 +49,7 @@ When the server has Create or Create CIR Addition, players receive a localized n
 - Completed Scarpet chunk, damage, death, riding, contact, explosion and lightning callbacks; `draw_shape` renders on supported clients and falls back to particles otherwise.
 - `/cleanup` removes item entities; `/xpcleanup` removes experience orbs and landed Touhou Little Maid power points and reports both counts.
 - `/counter` colours item names and supports fraction multipliers; `/lifetime` separates spawn and removal causes and now tracks P-point entities.
-- Use `/carpet version` to check the server version and your client handshake. The server accepts compatible older clients and players without Carpet. Limited creative flight draws a client-only 3×3-chunk boundary.
+- Any player can run `/carpet check` to compare client and server versions and see which client features their connection may lack. The server accepts compatible older clients and players without Carpet. Limited creative flight draws a client-only 3×3-chunk boundary.
 - Missing optional mods hide their rules; after two seconds a green notice lists them with a GitHub Issues link.
 - Optional Create and Apotheosis paths check that the mod is loaded and disable themselves when absent.
 
@@ -57,8 +57,10 @@ When the server has Create or Create CIR Addition, players receive a localized n
 - Standing fake players respect Create carriage collisions and follow moving trains more reliably; clients interpolate the bot in carriage coordinates.
 - Apotheosis invader equipment and drops preserve affixes, enchantments, rarity and drop chances; a same-rarity affix item is guaranteed on death, and Deeper and Darker armor can replace top-tier gear.
 - `apothInvaderCataclysmDisabled`, `apothInvaderSpawnInModdedDimensions` and `apothInvaderSpawnNearHavenDisabled` control Cataclysm picks, modded-dimension spawning and Haven-player proximity.
-- `/carpet ae2Generators` controls AE2 crystal resonance and vibration chambers, migrated from Create CIR Addition; CIR older than 3.5.5 gets a prompt instead.
+- `/carpet ae2Generators` controls AE2 crystal resonance and vibration chambers, migrated from Create CIR Addition.
 - Create CIR Addition cleanup, home, redstone-link and quantum permissions are documented in the shared integration table.
+- `apothBossGuard` adds boss damage protection and half-health phases using server-side titles and particles, with live Cataclysm boss limit changes. `ceiGemCutAllowance` caps the purity produced by the Enchantment Industry Gem Cutter.
+- `commandLocate`, `coeLocate` and `cdgOilLocate` set access to vanilla and modded location queries. With FTB Teams installed, use `/player <bot> joinFTBTeam <party>` to join an online fake player to a party.
 
 ### Fake players at a glance
 
@@ -76,11 +78,11 @@ See [counter usage](docs/counter.md) and [lifetime usage](docs/lifetime.md) for 
 
 ### Build and validation
 
-Use Java 21 and Gradle 9.2.1. `gradle build` writes the mod JAR to `build/libs/`; `gradle runGameTestServer` runs the dedicated-server tests. Optional tests exercise Create, Create Aeronautics, Sable, Curios, AE2, AE2LT and KubeJS when those mods are present. The current suite covers item stacks, fake-player inventory and train movement, Lifetime, PvP, Scarpet, diagnostics, spawning and TNT rules.
+Use Java 21 and Gradle 9.2.1. `gradle build` writes the mod JAR to `build/libs/`; `gradle runGameTestServer` runs the dedicated-server tests. Optional tests exercise Create, Create Aeronautics, Sable, Curios, AE2, AE2LT and KubeJS when those mods are present. The suite covers item stacks, fake-player inventory and train movement, Lifetime, PvP, Scarpet, diagnostics, spawning and TNT rules. It also checks public access to `/carpet check`, COE and CDG query permissions, and native FTB party membership when the relevant mods are loaded.
 
-### License and AI disclosure
+### License
 
-The project is licensed under the [MIT License](LICENSE), the same license as Fabric Carpet. Upstream credits are in [NOTICE.md](NOTICE.md). Portions of the code were generated with assistance from DeepSeek and OpenAI Codex (GPT-6).
+The project uses the [MIT License](LICENSE) from Fabric Carpet. The Boss Guard code adapted from Create CIR Addition retains CC BY-SA 4.0. Upstream credits and license details are in [NOTICE.md](NOTICE.md).
 
 <a id="中文"></a>
 ## 简体中文
@@ -101,7 +103,7 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 3. 重启后用 `/carpet version` 确认安装版本。联机时还会显示自己的客户端版本或握手状态。
 4. 删除旧的 NeoForge Carpet JAR，不要同时运行两个版本。
 
-可选联动及已测试版本见共用[可选联动表](#integrations)。
+可选联动及已测试版本见共用[可选联动表](#integrations)。如果安装 Create CIR Addition，请使用 3.5.5 或更高版本。
 
 服务端安装机械动力或 Create CIR Addition 时，玩家进服两秒后会收到对应的联动说明。机械动力提示附有本项目仓库的链接。
 
@@ -118,7 +120,7 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 - 补齐 Scarpet 的区块、伤害、死亡、乘骑、接触、爆炸和闪电回调；`draw_shape` 在支持客户端渲染，否则回退粒子。
 - `/cleanup` 清理掉落物；`/xpcleanup` 清理经验球和落地的车万女仆 P点，并分别回报数量。
 - `/counter` 按材料与稀有度上色并支持分数乘数；`/lifetime` 区分生成/消失原因，并新增 P点实体追踪。
-- 使用 `/carpet version` 查看服务端版本及自己的客户端握手状态。服务端支持兼容的旧客户端，未安装 Carpet 的玩家也可以加入。受限创造飞行显示仅客户端可见的 3×3 区块边界。
+- 任意玩家都可用 `/carpet check` 对比双端版本，并查看当前连接可能无法使用的客户端功能。服务端支持兼容的旧客户端，未安装 Carpet 的玩家也可以加入。受限创造飞行显示仅客户端可见的 3×3 区块边界。
 - 缺少可选模组时隐藏对应规则；进服 2 秒后绿色提示缺失模组，并附 GitHub Issues 链接。
 - Create / Apotheosis 可选路径先检查模组；未安装时自动关闭。
 
@@ -126,8 +128,10 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 - 站立假人检查 Create 车厢碰撞体，在低速过弯和缓坡上更稳地跟随列车；安装本模组的客户端按车厢坐标插值假人。
 - 神化入侵者装备和掉落保留词条、附魔、稀有度与掉落率；死亡时保底一件同品质词条物品，幽邃黑暗护甲可替换高稀有度装备。
 - `apothInvaderCataclysmDisabled`、`apothInvaderSpawnInModdedDimensions`、`apothInvaderSpawnNearHavenDisabled` 分别控制灾变候选、模组维度生成和居所玩家附近禁刷。
-- `/carpet ae2Generators` 控制 AE2 水晶谐振与谐振仓，从 Create CIR Addition 迁入；CIR 低于 3.5.5 时只提示。
+- `/carpet ae2Generators` 控制 AE2 水晶谐振与谐振仓，从 Create CIR Addition 迁入。
 - Create CIR Addition 的清理、主城、红石链路和量子环权限见共用联动表。
+- `apothBossGuard` 提供 BOSS 伤害防护与半血阶段，由服务端发送标题和粒子，并可热重载灾变 BOSS 限制。`ceiGemCutAllowance` 限制附魔工业宝石切割机的产出纯度。
+- `commandLocate`、`coeLocate` 和 `cdgOilLocate` 分别控制原版及模组查询权限。安装 FTB Teams 后，有权限的玩家可用 `/player <假人> joinFTBTeam <队伍>` 将在线假人加入队伍。
 
 ### 假人概览
 
@@ -145,11 +149,11 @@ Scarpet 应用可监听 Carpet 的玩家、实体、区块、伤害、爆炸和�
 
 ### 构建与验证
 
-使用 Java 21 和 Gradle 9.2.1。`gradle build` 把模组 JAR 写到 `build/libs/`；`gradle runGameTestServer` 运行专用服务端测试。加载相应可选模组时，测试会覆盖 Create、Create Aeronautics、Sable、Curios、AE2、AE2LT 和 KubeJS。当前测试覆盖物品堆叠、假人背包和列车移动、Lifetime、PvP、Scarpet、诊断、自然刷怪和 TNT 规则。
+使用 Java 21 和 Gradle 9.2.1。`gradle build` 把模组 JAR 写到 `build/libs/`；`gradle runGameTestServer` 运行专用服务端测试。加载相应可选模组时，测试会覆盖 Create、Create Aeronautics、Sable、Curios、AE2、AE2LT 和 KubeJS。测试覆盖物品堆叠、假人背包和列车移动、Lifetime、PvP、Scarpet、诊断、自然刷怪和 TNT 规则，也会验证 `/carpet check` 的公开权限以及已加载模组的 COE、CDG 查询权限和 FTB 假人入队。
 
-### 许可与 AI 披露
+### 许可
 
-本项目采用 [MIT 许可证](LICENSE)，与 Fabric Carpet 一致。上游致谢见 [NOTICE.md](NOTICE.md)。部分代码由 DeepSeek 和 OpenAI Codex（GPT-6）辅助生成。
+本项目沿用 Fabric Carpet 的 [MIT 许可证](LICENSE)。移植自 Create CIR Addition 的 Boss Guard 代码保留 CC BY-SA 4.0。上游致谢与许可细节见 [NOTICE.md](NOTICE.md)。
 
 <a id="rules"></a>
 ## Reference tables / 参考表目录
@@ -160,7 +164,7 @@ Scarpet 应用可监听 Carpet 的玩家、实体、区块、伤害、爆炸和�
   [Administration and diagnostics / 管理与诊断](#rules-admin) · [Fake players / 假人](#fake-player-rules) · [Survival and redstone / 生存与红石](#rules-survival) · [Explosions, structures and clients / 爆炸、结构与客户端](#rules-explosions)
 - **Mod integrations / 模组联动**
   - [Apotheosis / 神化](#rules-apotheosis) · [Applied Energistics 2 / 应用能源 2](#rules-ae2) · [Carry On / 搬运](#rules-carry-on)
-  - [Create / 机械动力](#rules-create) · [CIR Addition](#rules-cir) · [Crafts & Additions / 创想附加](#rules-cca) · [Diesel Generators / 柴油动力](#rules-cdg) · [Enchantment Industry / 附魔工业](#rules-cei)
+  - [Create / 机械动力](#rules-create) · [CIR Addition](#rules-cir) · [Crafts & Additions / 创想附加](#rules-cca) · [Diesel Generators / 柴油动力](#rules-cdg) · [Enchantment Industry / 附魔工业](#rules-cei) · [Ore Excavation / 矿石开掘](#rules-coe) · [FTB Teams](#rules-ftb-teams)
   - [Sable / 航空学物理结构](#rules-sable) · [Create and Sable / 结构共用权限](#rules-dynamic) · [WorldEdit / 创世神](#rules-worldedit)
 - [Optional mods and components / 可选模组与组件](#integrations)
 
@@ -182,6 +186,8 @@ Square brackets mark optional arguments. `/carpet <rule>` shows a rule. Operator
 | `/carpet` | 规则菜单 — Opens the rules and diagnostics menu or filters the registered rules. <br> 打开规则和诊断菜单，或筛选已注册规则。 | `list`, `list defaults`, `list <category or keyword>` | Fabric Carpet |
 | `/xpcleanup` | 清理经验球和 P点 — Removes experience orbs and landed Touhou Little Maid power points, reporting both counts. <br> 清理经验球和落地的车万女仆 P点，分别回报数量。 | `commandExperienceCleanup` | 原创 / Original |
 | `/cleanup` | 清理掉落物 — Removes dropped item entities and reports the count. With Create CIR Addition installed, the command points to `/cir forceCleanup`. <br> 清理掉落物实体并回报数量；安装 Create CIR Addition 时提示使用 `/cir forceCleanup`。 | `commandItemCleanup` | 原创 / Original |
+| `/carpet check` | 客户端兼容性查询 — Any player can compare their client and server versions and see which client features may be unavailable. <br> 任意玩家均可查询双端版本差异及可能受影响的客户端功能。 | — | 原创 / Original |
+| `/carpet bossguard reload` | 重载 Boss Guard — Reloads `config/neoforge_carpet-boss-guard.json` without restarting. Requires Apotheosis and permission level 2. <br> 在运行中重载 BOSS 防护配置，需要神化和 2 级权限。 | — | Create CIR Addition |
 | `/carpet mobcaps` and `/spawn mobcaps` | 刷怪上限查询 — Shows loaded mob counts and global caps. Defaults to the current dimension. <br> 查询已加载生物数量和对应全局上限，默认当前维度。 | `[dimension]` | Fabric Carpet |
 | `/carpet serverOwner <player>` | 设置服主 — The dedicated server console assigns one owner by UUID and broadcasts the change. A new assignment replaces the previous owner and grants the new owner kick, ban, pardon, ban list and whitelist access. <br> 专用服控制台按 UUID 设置唯一服主并广播。再次设置会替换旧服主，授权新服主使用踢出、封禁、解封、封禁列表和白名单指令。 | — | 原创 / Original |
 | `/carpet setDefault` and `removeDefault` | 设置与重置启动默认值 — Saves a startup value in `neoforge_carpet-server.toml` or restores the built-in default. `/carpet <rule> <value>` applies for the current session. <br> 在 `neoforge_carpet-server.toml` 保存启动默认值，或恢复内置默认值。`/carpet <规则> <值>` 在本次开服期间生效。 | `setDefault <rule> <value>`, `removeDefault <rule>` | Fabric Carpet |
@@ -295,6 +301,7 @@ The default is shown in parentheses. Permission rules accept `true`, `false`, `o
 | `commandScriptACE` | 执行 Scarpet 代码的权限 — Controls arbitrary Scarpet evaluation and app loading. <br> 控制执行任意 Scarpet 代码和加载应用的权限。 | Permission / 权限 (`ops`) | Fabric Carpet |
 | `commandSpawn` | 刷怪查询权限 — Controls access to the read-only spawn queries. <br> 控制使用只读刷怪查询指令的权限。 | Permission / 权限 (`ops`) | Fabric Carpet |
 | `commandStopsound` | 停止声音权限 — Controls direct `/stopsound` execution. The `self` setting is subject to the vanilla level-2 parsing requirement. <br> 控制直接执行 `/stopsound` 的权限，`self` 模式受原版 2 级解析门槛限制。 | `self`, `true`, `ops`, `1`–`4` (`self`) | 原创 / Original |
+| `commandLocate` | 原版 locate 指令权限 — Sets the minimum permission for vanilla `/locate` (structure, biome and poi). `true` allows everyone, and `ops` requires level 2. <br> 设置原版 `/locate`（结构、生物群系、兴趣点）的最低权限。`true` 允许所有玩家使用，`ops` 需要 2 级权限。 | `true` / `ops` / `4` / `3` / `2` / `1` (`ops`) | 原创 / Original |
 | `commandTick` | 原版 tick 指令权限 — Sets the minimum permission level for vanilla `/tick`. `true` allows all players and `ops` requires level 2. <br> 设置原版 `/tick` 的最低权限。`true` 允许所有玩家使用，`ops` 需要 2 级权限。 | `true` / `ops` / `1` / `2` / `3` / `4` (`2`) | Fabric Carpet |
 | `commandTp`, `commandTellraw`, `commandTitle`, `commandSay`, `commandPlaysound` | 原版指令执行检查 — Sets the execution permission for the corresponding direct command. Vanilla command parsing requires level 2. <br> 设置对应直接指令的执行权限。原版指令解析要求 2 级权限。 | `true`, `ops`, `1`–`4` (`2`) | 原创 / Original |
 | `commandTrackAI` | AI 追踪权限 — Controls access to `/track` mob AI inspection. <br> 控制使用 `/track` 查看生物 AI 的权限。 | Permission / 权限 (`ops`) | Fabric Carpet |
@@ -445,12 +452,17 @@ TNT 日志和射线规则识别 `#neoforge_carpet:primed_tnt` 实体类型标签
 <a id="rules-apotheosis"></a>
 ### Apotheosis / 神化
 
+Use `/carpet list apotheosis` to browse this category in game. Boss Guard and its reload command are available when Apotheosis is installed.
+
+游戏内可用 `/carpet list apotheosis` 查看神化分类。安装神化后，Boss Guard 及其重载指令才会出现。
+
 [`oreDropLimit` and `preventLootOverflow` / 精准采集和战利品限制](#rules-survival)
 
 | 规则 ID / Rule ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `apothBossDungeonDisabled` | 禁止神化 Boss 地牢 — Disables the whole Apotheosis boss dungeon feature, including terrain, chests and the one-time boss spawner. <br> 完全禁止神化 Boss 地牢生成，包括地形、箱子和一次性 Boss 生成器。 | `true` / `false` (`false`) | 原创 / Original |
 | `apothBossSpawnerBreakable` | 神化 Boss 生成器可破坏 — Boss spawner has obsidian hardness (50) and no drops. <br> 神化 Boss 生成器按黑曜石硬度（50）可破坏，破坏后无掉落。 | `true` / `false` (`false`) | 原创 / Original |
+| `apothBossGuard` | BOSS 防护 — Restores CIR boss damage caps, berserk and execution protection. Half-health titles reach players within 64 blocks, or everyone in the End for the Ender Dragon. Standard server particles and titles work without a client-side Carpet install. With Cataclysm, enabling the rule saves and hot-reloads the boss damage and DPS caps at 3× the mod defaults and the range at 2×, within Cataclysm's allowed values. Disabling the rule or stopping the server restores the settings it took over. <br> 恢复 CIR BOSS 的伤害上限、狂暴与处决防护。半血提示发给 64 格内玩家，末影龙则通知末地全体玩家。原版服务端粒子和标题支持没装 Carpet 的客户端。安装灾变时，启用会保存并热重载 BOSS 限制，单次伤害和 DPS 上限为灾变默认值的 3 倍，距离为 2 倍，数值受灾变配置范围约束。关闭规则或停止服务器后恢复接管前的设置。 | `true` / `false` (`false`) | Create CIR Addition |
 | `apothInvaderCataclysmDisabled` | 禁止灾变入侵者 — Prevents Cataclysm mobs from being chosen as invaders; other invaders remain. Requires Apotheosis + Cataclysm. <br> 禁止选择灾变生物作为入侵者；其他入侵者保留。需要神化+灾变。 | `true` / `false` (`false`) | 原创 / Original |
 | `apothInvaderExtraMaterial` | 神化入侵者额外材料 — Apotheosis invaders drop 2-4 rarity materials directly; Looting/criticals do not apply, Luck only biases toward 4. <br> 神化入侵者额外掉落 2-4 个对应等级珍宝材料；不吃抢夺/暴击，幸运只偏向 4 个。 | `true` / `false` (`false`) | 原创 / Original |
 | `apothInvaderNoModArmor` | 禁止模组护甲 — Replaces modded invader armor with vanilla gear scaled by LootRarity (iron..netherite). false/true/JSON namespace array; true exempts apotheosis and #curios:curio. <br> 将入侵者模组护甲替换为按稀有度缩放的原版护甲（铁到下界合金）。false/true/JSON 命名空间数组。 | `false` / `true` / `["namespace"]` | 原创 / Original |
@@ -526,6 +538,7 @@ TNT 日志和射线规则识别 `#neoforge_carpet:primed_tnt` 实体类型标签
 
 | 规则 ID / Rule ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
+| `cdgOilLocate` | 油田查询权限 — Sets the minimum permission for `/cdg oil get` and `/cdg oil locate`. `op` is level 2. <br> 设置当前区块原油查询和附近油田定位的最低权限，`op` 为 2 级。 | `true` / `op` / `1` / `2` / `3` / `4` (`op`) | 原创 / Original |
 | `createDieselDistillationEfficiency` | 柴油分馏处理量倍率 — Multiplies both input and output per batch. Each recipe keeps its original processing time. <br> 同步调整每批原油消耗与柴油、汽油产量，配方时长不变。 | `1x` / `2x` / `4x` / `8x` (`1x`) | 原创 / Original |
 | `createDieselUndergroundOilInfinite` | 地下原油无限 — After enabling, placing a new pumpjack hole in a high-yield chunk runs `/cdg oil set infinity` and records the chunk + original amount. Breaking the last hole restores the recorded value. Low/no-oil chunks and old holes are unchanged. <br> 开启后，在“大量原油”区块新放抽油井时执行 `/cdg oil set infinity` 并登记坐标/原值；拆掉最后一个井恢复登记值；低油/无油和旧井不变。 | `true` / `false` (`false`) | 原创 / Original |
 
@@ -536,8 +549,27 @@ TNT 日志和射线规则识别 `#neoforge_carpet:primed_tnt` 实体类型标签
 
 | 规则 ID / Rule ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
+| `ceiGemCutAllowance` | 宝石切割纯度上限 — Caps the purity produced by the CEI Gem Cutter. `false` disables cutting and `perfect` keeps CEI's normal eligibility. Requires Apotheosis. <br> 限制附魔工业宝石切割机的产出纯度。`false` 禁止切割，`perfect` 沿用附魔工业原本的切割判定。需要神化。 | `false` / `chipped` / `flawed` / `normal` / `flawless` / `perfect` (`perfect`) | 原创 / Original |
 | `ceiLightningMoreSuperExperienceBlocks` | 闪电更多超经验 — Also converts experience blocks in a 5x5x5 area around the lightning charge target into CEI super experience blocks. <br> 闪电额外把落雷目标周围 5×5×5 的经验方块转化为超经验方块。 | `true` / `false` (`false`) | 原创 / Original |
 | `ceiPrinterNoExperienceCost` | 打印机不消耗经验 — CEI printers keep their experience fluid when printing. Changing it requires permission level 4, and that requirement is fixed. <br> 附魔工业打印机打印时不消耗经验流体。修改需要 4 级权限，且该权限要求固定。 | `true` / `false` (`false`) | 原创 / Original |
+
+[↑ Table of contents / 返回目录](#rules)
+
+<a id="rules-coe"></a>
+### Create Ore Excavation / 机械动力：矿石开掘（COE）
+
+| 规则 ID / Rule ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
+| --- | --- | --- | --- |
+| `coeLocate` | 矿脉定位权限 — Sets the minimum permission for `/coe locate <vein recipe>`. `op` is level 2. <br> 设置矿脉定位的最低权限，`op` 为 2 级。 | `true` / `op` / `1` / `2` / `3` / `4` (`op`) | 原创 / Original |
+
+[↑ Table of contents / 返回目录](#rules)
+
+<a id="rules-ftb-teams"></a>
+### FTB Teams / FTB 队伍
+
+| 规则 ID / Rule ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
+| --- | --- | --- | --- |
+| `fakePlayerJoinTeams` | 假人加入 FTB 队伍 — Sets access to `/player <bot> joinFTBTeam <party>` for online fake players. Accepts a unique party name or an FTB ID such as `CIR_Party#d5cadd8a`. The `commandPlayer` permission also applies. <br> 设置将在线假人加入指定 FTB 队伍的权限。接受唯一队名或 FTB 短 ID，同时需要通过 `commandPlayer` 的权限检查。 | `true` / `op` / `1` / `2` / `3` / `4` (`op`) | 原创 / Original |
 
 [↑ Table of contents / 返回目录](#rules)
 
@@ -583,11 +615,13 @@ TNT 日志和射线规则识别 `#neoforge_carpet:primed_tnt` 实体类型标签
 | --- | --- | --- | --- |
 | Create | Fake players can stand on moving trains and run schedules from valid conductor seats. Lifetime recognizes machine outputs and removals. Funnels support empty shulker box transfers with `stackableShulkerBoxes`. `movableBlockEntities=true` lets pistons move item vault parts with their inventories, using Create's connectivity rules to reform the vault. Tested with Create 6.0.10. <br> 假人可站在运行中的列车上，也可在符合条件的驾驶座上执行时刻表。Lifetime 可区分机器输出和移除原因。开启 `stackableShulkerBoxes` 后支持漏斗转移成堆的空潜影盒。开启 `movableBlockEntities` 后，活塞可连同库存移动物品保险库的组件，保险库按 Create 的规则重新连接。已测试 Create 6.0.10。 | Optional / 可选 | 原创 / Original |
 | Create Aeronautics and Sable | Supports fake players on physics structures. `/lifetime sable` reports existing, loaded, added and removed structures. <br> 支持假人在物理结构上活动。`/lifetime sable` 可查询现存、已加载、本次新增和移除的结构。 | Optional / 可选 | 原创 / Original |
-| Create CIR Addition | `/carpet` controls cleanup, home setup, redstone link and quantum scan permissions. AE2 generator control now lives in `/carpet ae2Generators` and is disabled for CIR Addition older than 3.5.5. Lifetime tracks manual and automatic recovery and forced removal. The CIR recovery bin keeps unclaimed items from consecutive cleanups until each batch's original expiry. Reopen the bin to see newly added batches. Tested with 3.5.0fix. <br> 可用 `/carpet` 设置清理、设置主城、红石链路优化与量子环扫描权限。AE2 发电控制已迁到 `/carpet ae2Generators`，CIR Addition 低于 3.5.5 时禁用。Lifetime 会区分手动回收、自动回收与强制清除。CIR 回收箱保留连续清理中尚未领取的物品，各批次沿用原到期时间。重新打开回收箱即可查看新增批次。已测试 3.5.0fix。 | Optional / 可选 | 原创 / Original |
+| Create CIR Addition | `/carpet` controls cleanup, home setup, redstone link and quantum scan permissions. AE2 generator control now lives in `/carpet ae2Generators`. Lifetime tracks manual and automatic recovery and forced removal. The CIR recovery bin keeps unclaimed items from consecutive cleanups until each batch's original expiry. Reopen the bin to see newly added batches. Requires 3.5.5 or later when installed. <br> 可用 `/carpet` 设置清理、设置主城、红石链路优化与量子环扫描权限。AE2 发电控制已迁到 `/carpet ae2Generators`。Lifetime 会区分手动回收、自动回收与强制清除。CIR 回收箱保留连续清理中尚未领取的物品，各批次沿用原到期时间。重新打开回收箱即可查看新增批次。安装时要求 3.5.5 或更高版本。 | Optional / 可选 | 原创 / Original |
 | Create Crafts & Additions (CC&A) | [Blaze Burner rules](#rules-cca) control burnout and the remaining fuel. <br> [烈焰人燃烧室规则](#rules-cca)控制熄灭时机与剩余燃料。 | Optional / 可选 | 原创 / Original |
-| Create Diesel Generators (CDG) | [Distillation and oil rules](#rules-cdg) control batch size and high-yield deposits. <br> [分馏与油田规则](#rules-cdg)控制单批处理量与高产油田。 | Optional / 可选 | 原创 / Original |
+| Create Diesel Generators (CDG) | [Distillation and oil rules](#rules-cdg) control batch size, high-yield deposits and oil query permissions. Tested with 1.3.15. <br> [分馏与油田规则](#rules-cdg)控制单批处理量、高产油田与油田查询权限。已验证 1.3.15。 | Optional / 可选 | 原创 / Original |
+| Create Ore Excavation (COE) | [`coeLocate`](#rules-coe) sets the `/coe locate` permission. Tested with 1.6.8. <br> [`coeLocate`](#rules-coe) 设置矿脉定位权限。已验证 1.6.8。 | Optional / 可选 | 原创 / Original |
+| FTB Teams | Online fake players can join parties by unique name or short ID. Tested with 2101.1.12. <br> 在线假人可以使用唯一队伍名或短 ID 加入队伍。已验证 2101.1.12。 | Optional / 可选 | 原创 / Original |
 | Carry On | [Spectator controls](#rules-carry-on) govern carrying blocks and entities. <br> [旁观限制](#rules-carry-on)控制旁观者搬运方块与实体的行为。 | Optional / 可选 | 原创 / Original |
-| Create: Enchantment Industry (CEI) | Lifetime identifies experience orbs released from open fluid pipes. <br> Lifetime 可识别敞口流体管道释放的经验球。 | Optional / 可选 | 原创 / Original |
+| Create: Enchantment Industry (CEI) | Lifetime identifies experience orbs released from open fluid pipes. [`ceiGemCutAllowance`](#rules-cei) caps Apotheosis gem purity in the Gem Cutter. Tested with 2.5.4b. <br> Lifetime 可识别敞口流体管道释放的经验球。[`ceiGemCutAllowance`](#rules-cei) 限制切割机的神化宝石产出纯度。已验证 2.5.4b。 | Optional / 可选 | 原创 / Original |
 | WorldEdit (`worldedit`) | `allowWorldEditInSurvival` controls WorldEdit commands for non-creative players. `allowCompassTp` controls their navigation-compass teleportation. Both default to `false`. Tested in the WorldEdit 7.3.8 server combination. <br> `allowWorldEditInSurvival` 控制非创造玩家使用 WorldEdit 指令，`allowCompassTp` 控制导航指南针传送。两项默认关闭。已通过 WorldEdit 7.3.8 服务端组合回归。 | Optional / 可选 | 原创 / Original |
 | Inventory Profiles Next (IPN) | Sorting support for the fake player's main inventory. The equipment and action pages stay outside the sorting area. <br> 支持整理假人主背包，装备与动作页独立于整理范围。 | Optional / 可选 | 原创 / Original |
 | Curios API | The equipment page shows and edits the fake player's Curios slots. Equipping follows Curios slot rules and grants its effects. <br> 装备页可直接穿戴、取下假人的 Curios 饰品，槽位限制与饰品效果由 Curios 处理。 | Optional / 可选 | 原创 / Original |
@@ -596,7 +630,8 @@ TNT 日志和射线规则识别 `#neoforge_carpet:primed_tnt` 实体类型标签
 | Supplementaries | `movableBlockEntities=true` supports eligible storage and display blocks such as the lunch basket, item shelf and pedestal. Compatible with Supplementaries' own piston movement setting. <br> 开启 `movableBlockEntities` 后可推动符合条件的午餐篮、物品架、展示台等方块，并兼容 Supplementaries 自带的活塞移动设置。 | Optional / 可选 | 原创 / Original |
 | AE2 Lightning Tech (AE2LT) | `movableAmethyst=true` lets pistons move matching budding crystals. With `explosionNoBlockDamage=true`, a dedicated mixin suppresses Overload TNT terrain destruction and keeps its lightning strikes. <br> 开启 `movableAmethyst` 后可推动符合条件的过载水晶母岩。开启 `explosionNoBlockDamage` 后，独立 Mixin 拦截过载 TNT 的地形破坏，保留闪电。 | Optional / 可选 | 原创 / Original |
 | ExtendedAE and NeoEcoAE | `movableAmethyst=true` lets pistons move matching registered budding blocks. <br> 开启 `movableAmethyst` 后，活塞可推动符合条件的注册母岩。 | Optional / 可选 | 原创 / Original |
-| Apotheosis and Farmer's Delight | Included in the tested server combination. <br> 神化与农夫乐事均已纳入服务端组合测试。 | Optional / 可选 | 原创 / Original |
+| Apotheosis and Cataclysm | [`apothBossGuard`](#rules-apotheosis) manages boss combat phases and hot-reloads Cataclysm boss limits. Tested with Apotheosis 8.9.0 and Cataclysm 3.33. <br> [`apothBossGuard`](#rules-apotheosis) 管理 BOSS 战斗阶段，并热重载灾变 BOSS 限制。已验证神化 8.9.0 和灾变 3.33。 | Optional / 可选 | Create CIR Addition |
+| Farmer's Delight | Included in the server compatibility tests. <br> 已纳入服务端兼容性测试。 | Optional / 可选 | 原创 / Original |
 | KubeJS 7+ and Rhino | `ScarpetEvents.call` registers server-side JavaScript callable from Scarpet. `CarpetBots` controls fake players, which KubeJS recognizes with `player.isFake()`. <br> 可通过 `ScarpetEvents.call` 注册 Scarpet 可调用的服务端 JavaScript。`CarpetBots` 可控制假人，KubeJS 可用 `player.isFake()` 识别假人。 | Optional / 可选 | 原创 / Original |
 | MCDReforged Bot | The plugin recognizes Carpet-style `[local]` join messages. Its default bot name prefix is `bot_`. <br> Bot 插件可识别 Carpet 风格的 `[local]` 上线日志，默认假人名称前缀为 `bot_`。 | Optional / 可选 | 原创 / Original |
 
@@ -608,4 +643,8 @@ Table terminology follows the mod's existing translations. The tables are shared
 
 表格术语沿用模组现有翻译；中英两种语言共用同一组表格。
 
+## AI use disclosure / AI 使用披露
 
+DeepSeek and OpenAI Codex (GPT-6) assisted with portions of the code.
+
+部分代码由 DeepSeek 和 OpenAI Codex（GPT-6）辅助生成。

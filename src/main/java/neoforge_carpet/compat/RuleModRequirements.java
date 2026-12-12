@@ -30,8 +30,17 @@ public final class RuleModRequirements {
             }
             return List.of("apotheosis");
         }
-        if (ruleName.startsWith("createDiesel")) {
+        if (ruleName.equals("coeLocate")) {
+            return List.of("createoreexcavation");
+        }
+        if (ruleName.equals("fakePlayerJoinTeams")) {
+            return List.of("ftbteams");
+        }
+        if (ruleName.startsWith("createDiesel") || ruleName.equals("cdgOilLocate")) {
             return List.of("create", "createdieselgenerators");
+        }
+        if (ruleName.equals("ceiGemCutAllowance")) {
+            return List.of("create", "create_enchantment_industry", "apotheosis");
         }
         if (ruleName.startsWith("cei")) {
             return List.of("create", "create_enchantment_industry");

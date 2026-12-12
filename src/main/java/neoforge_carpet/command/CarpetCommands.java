@@ -24,6 +24,7 @@ import neoforge_carpet.rules.compat.SpectatorRules;
 import neoforge_carpet.rules.pvp.PvpRules;
 import neoforge_carpet.script.ScriptCommand;
 import neoforge_carpet.script.external.Carpet;
+import neoforge_carpet.rules.boss.BossCombatHandler;
 import neoforge_carpet.settings.CarpetSettings;
 import neoforge_carpet.settings.Setting;
 import net.minecraft.ChatFormatting;
@@ -64,9 +65,9 @@ public final class CarpetCommands {
     private static final Set<String> REFRESHES_COMMANDS = Set.of(
             "commandSpawn", "commandLog", "commandProfile", "commandInfo", "commandPerimeterInfo",
             "commandDraw", "commandTrackAI", "commandLifeTime", "commandDynamicRemove", "commandDynamicQuery",
-            "commandBot", "commandTick", "hopperCounters", "createTransferCounters",
+            "commandBot", "commandTick", "commandLocate", "hopperCounters", "createTransferCounters",
             "cirCleanup", "cirForceCleanup", "cirSetHome", "ae2Generators",
-            "cirRedstoneLinkOptimization", "cirQuantumScan");
+            "cirRedstoneLinkOptimization", "cirQuantumScan", "coeLocate", "cdgOilLocate", "fakePlayerJoinTeams");
 
     private CarpetCommands() {
     }
@@ -87,21 +88,24 @@ public final class CarpetCommands {
                         .requires(CarpetCommands::canEditRules)
                         .then(argument("rule", StringArgumentType.word())
                                 .suggests((context, builder) -> suggestMatches(
-                                        CarpetSettings.rules().stream().map(rule -> rule.name), builder))
+                                        CarpetSettings.rules().stream().filter(CarpetCommands::commandRuleVisible)
+                                                .map(rule -> rule.name), builder))
                                 .then(argument("value", StringArgumentType.greedyString())
                                         .suggests(CarpetCommands::suggestRuleValues)
                                         .executes(context -> setDefault(context.getSource(),
-                                                CarpetSettings.find(StringArgumentType.getString(context, "rule")),
-                                                StringArgumentType.getString(context, "value"))))))
+                                                findRule(context), StringArgumentType.getString(context, "value"))))))
                 .then(literal("removeDefault")
                         .requires(CarpetCommands::canEditRules)
                         .then(argument("rule", StringArgumentType.word())
                                 .suggests((context, builder) -> suggestMatches(
-                                        CarpetSettings.savedDefaults().stream().map(rule -> rule.name), builder))
+                                        CarpetSettings.savedDefaults().stream().filter(CarpetCommands::commandRuleVisible)
+                                                .map(rule -> rule.name), builder))
                                 .executes(context -> removeDefault(context.getSource(),
-                                        CarpetSettings.find(StringArgumentType.getString(context, "rule"))))))
+                                        findRule(context)))))
                 .then(literal("version")
                         .executes(context -> version(context.getSource())))
+                .then(literal("check")
+                        .executes(context -> ClientCheckCommand.check(context.getSource())))
                 .then(literal("tps")
                         .executes(context -> reply(context.getSource(),
                                 ServerMetrics.tps(context.getSource().getServer()))))
@@ -127,6 +131,11 @@ public final class CarpetCommands {
             if (RuleModRequirements.available(rule)) {
                 carpet.then(ruleCommand(rule));
             }
+        }
+        if (BossCombatHandler.available()) {
+            carpet.then(literal("bossguard")
+                    .requires(source -> source.hasPermission(2))
+                    .then(literal("reload").executes(context -> BossCombatHandler.reload(context.getSource()))));
         }
         carpet.then(Ae2GeneratorCommands.command());
         dispatcher.register(carpet);
@@ -205,9 +214,10 @@ public final class CarpetCommands {
                 .append("  ").append(menuLink(language, "rules.counter", "/carpet counter"))
                 .append("  ").append(menuLink(language, "language.label", "/language")));
         MutableComponent categories = language.text("rules.categories");
-        for (String category : CarpetSettings.categories()) {
-            categories.append("  ").append(commandLink("[" + category + "]", "/carpet list " + category));
-        }
+        visibleCategories().forEach(category -> {
+            String label = language.string("rules.category." + category, category);
+            categories.append("  ").append(commandLink("[" + label + "]", "/carpet list " + category));
+        });
         reply(source, categories);
         for (Setting<?> rule : CarpetSettings.nonDefault()) {
             if (RuleModRequirements.available(rule)) {
@@ -269,7 +279,17 @@ public final class CarpetCommands {
     }
 
     private static Setting<?> findRule(CommandContext<CommandSourceStack> context) {
-        return CarpetSettings.find(StringArgumentType.getString(context, "rule"));
+        Setting<?> rule = CarpetSettings.find(StringArgumentType.getString(context, "rule"));
+        return commandRuleVisible(rule) ? rule : null;
+    }
+
+    private static boolean commandRuleVisible(Setting<?> rule) {
+        return rule != CarpetSettings.apothBossGuard || BossCombatHandler.available();
+    }
+
+    private static Stream<String> visibleCategories() {
+        return CarpetSettings.categories().stream()
+                .filter(category -> !category.equals("apotheosis") || BossCombatHandler.available());
     }
 
     private static int changeRule(CommandSourceStack source, Setting<?> rule, String value) {
@@ -428,7 +448,7 @@ public final class CarpetCommands {
             source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
             return false;
         }
-        if (rule == CarpetSettings.apothInvaderExtraMaterial
+        if ((rule == CarpetSettings.apothInvaderExtraMaterial || rule == CarpetSettings.apothBossGuard)
                 && !ModList.get().isLoaded("apotheosis")) {
             source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
             return false;
@@ -449,20 +469,28 @@ public final class CarpetCommands {
             source.sendFailure(CarpetLanguage.forSource(source).text("rules.createaddition_required"));
             return false;
         }
+        if (rule == CarpetSettings.coeLocate && !ModList.get().isLoaded("createoreexcavation")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.createoreexcavation_required"));
+            return false;
+        }
+        if (rule == CarpetSettings.fakePlayerJoinTeams && !ModList.get().isLoaded("ftbteams")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.ftbteams_required"));
+            return false;
+        }
         if ((rule == CarpetSettings.createDieselUndergroundOilInfinite
-                || rule == CarpetSettings.createDieselDistillationEfficiency)
+                || rule == CarpetSettings.createDieselDistillationEfficiency || rule == CarpetSettings.cdgOilLocate)
                 && !ModList.get().isLoaded("createdieselgenerators")) {
             source.sendFailure(CarpetLanguage.forSource(source).text("rules.createdieselgenerators_required"));
             return false;
         }
-        if (rule == CarpetSettings.ceiLightningMoreSuperExperienceBlocks
+        if ((rule == CarpetSettings.ceiLightningMoreSuperExperienceBlocks
+                || rule == CarpetSettings.ceiPrinterNoExperienceCost || rule == CarpetSettings.ceiGemCutAllowance)
                 && !ModList.get().isLoaded("create_enchantment_industry")) {
             source.sendFailure(CarpetLanguage.forSource(source).text("rules.cei_required"));
             return false;
         }
-        if (rule == CarpetSettings.ceiPrinterNoExperienceCost
-                && !ModList.get().isLoaded("create_enchantment_industry")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.cei_required"));
+        if (rule == CarpetSettings.ceiGemCutAllowance && !ModList.get().isLoaded("apotheosis")) {
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
             return false;
         }
         if ((rule == CarpetSettings.cirCleanup || rule == CarpetSettings.cirForceCleanup || rule == CarpetSettings.cirSetHome
@@ -509,9 +537,12 @@ public final class CarpetCommands {
 
     private static CompletableFuture<Suggestions> suggestRoot(CommandContext<CommandSourceStack> context,
                                                                SuggestionsBuilder builder) {
-        Stream<String> subcommands = Stream.of("list", "version", "tps", "mobcaps", "counter");
+        Stream<String> subcommands = Stream.of("list", "version", "check", "tps", "mobcaps", "counter");
         if (canEditRules(context.getSource())) {
             subcommands = Stream.concat(subcommands, Stream.of("setDefault", "removeDefault"));
+        }
+        if (BossCombatHandler.available() && context.getSource().hasPermission(2)) {
+            subcommands = Stream.concat(subcommands, Stream.of("bossguard"));
         }
         return suggestMatches(Stream.concat(subcommands, CarpetSettings.rules().stream()
                 .filter(RuleModRequirements::available).map(rule -> rule.name)), builder);
@@ -524,7 +555,7 @@ public final class CarpetCommands {
         if ("defaults".contains(query)) {
             builder.suggest("defaults");
         }
-        CarpetSettings.categories().stream().filter(category -> category.contains(query)).forEach(builder::suggest);
+        visibleCategories().filter(category -> category.contains(query)).forEach(builder::suggest);
         CarpetSettings.rules().stream()
                 .filter(RuleModRequirements::available)
                 .filter(rule -> matchesRule(rule, language, query))

@@ -1,6 +1,6 @@
 modLoader = "javafml"
 loaderVersion = "[4,)"
-license = "MIT"
+license = "MIT AND CC-BY-SA-4.0"
 issueTrackerURL = "https://github.com/CIR-Server/NeoForge-Carpet/issues"
 
 [[mods]]
@@ -34,3 +34,11 @@ type = "required"
 versionRange = "[1.21.1]"
 ordering = "NONE"
 side = "BOTH"
+
+[[dependencies.neoforge_carpet]]
+modId = "create_cir_addition"
+type = "incompatible"
+versionRange = "(,3.5.5)"
+ordering = "NONE"
+side = "BOTH"
+reason = "Use Create CIR Addition 3.5.5 or newer. NeoForge Carpet now provides Boss Guard, gem cutting controls and AE2 generator settings."

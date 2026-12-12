@@ -23,12 +23,14 @@ public final class CarpetSettings {
     private static final List<String> CREATIVE = List.of("creative");
     private static final List<String> SURVIVAL = List.of("survival");
     private static final List<String> FEATURE = List.of("feature");
+    private static final List<String> APOTHEOSIS = List.of("feature", "apotheosis");
     private static final List<String> TNT = List.of("tnt");
     private static final List<String> BUGFIX = List.of("bugfix");
     private static final List<String> OPTIMIZATION = List.of("optimization");
     private static final List<String> CLIENT = List.of("client");
     private static final List<String> SCARPET = List.of("scarpet");
     private static final List<String> BOT = List.of("command", "bot");
+    private static final String[] MOD_COMMAND_PERMISSION_OPTIONS = {"true", "op", "1", "2", "3", "4"};
     public static final String NO_PLAYER_NAME_AFFIX = "#none";
 
     // Existing NeoForge Carpet rules. Key names are unchanged so stored configs survive.
@@ -63,6 +65,9 @@ public final class CarpetSettings {
     public static final Setting<String> fakePlayerClearInventory =
             Setting.text("fakePlayerClearInventory", COMMAND, "rules.fake_inventory_clear_description",
                     "firstSpawn", true, "false", "firstSpawn", "true");
+    public static final Setting<String> fakePlayerJoinTeams =
+            Setting.permission("fakePlayerJoinTeams", BOT, "rules.fake_player_join_teams", "op",
+                    MOD_COMMAND_PERMISSION_OPTIONS);
     public static final Setting<String> fakePlayerNamePrefix =
             Setting.text("fakePlayerNamePrefix", BOT, "rules.fake_name_prefix_description",
                     NO_PLAYER_NAME_AFFIX, CarpetSettings::parsePlayerNameAffix, NO_PLAYER_NAME_AFFIX, "bot_");
@@ -164,6 +169,10 @@ public final class CarpetSettings {
     public static final Setting<Boolean> createDeployerKeepsGantryScaffolding =
             Setting.bool("createDeployerKeepsGantryScaffolding", List.of("feature", "create"),
                     "rules.create_deployer_keeps_gantry_scaffolding", false);
+    public static final Setting<String> ceiGemCutAllowance =
+            Setting.text("ceiGemCutAllowance", List.of("feature", "create"),
+                    "rules.cei_gem_cut_allowance", "perfect", true,
+                    "false", "chipped", "flawed", "normal", "flawless", "perfect");
     public static final Setting<Boolean> ceiPrinterNoExperienceCost =
             Setting.bool("ceiPrinterNoExperienceCost", List.of("feature", "create"),
                     "rules.cei_printer_no_experience_cost", false).requirePermission(4);
@@ -192,28 +201,31 @@ public final class CarpetSettings {
     public static final Setting<Boolean> carryOnSpectatorNoCarry =
             Setting.bool("carryOnSpectatorNoCarry", List.of("feature", "create"),
                     "rules.carry_on_spectator_no_carry", true);
+    public static final Setting<Boolean> apothBossGuard =
+            Setting.bool("apothBossGuard", List.of("feature", "survival", "apotheosis"),
+                    "rules.apoth_boss_guard", false);
     public static final Setting<Boolean> apothInvaderExtraMaterial =
-            Setting.bool("apothInvaderExtraMaterial", List.of("feature"),
+            Setting.bool("apothInvaderExtraMaterial", APOTHEOSIS,
                     "rules.apoth_invader_extra_material", false);
     public static final Setting<Boolean> apothInvaderSpawnDisabled =
-            Setting.bool("apothInvaderSpawnDisabled", List.of("feature"),
+            Setting.bool("apothInvaderSpawnDisabled", APOTHEOSIS,
                     "rules.apoth_invader_spawn_disabled", false);
     public static final Setting<Boolean> apothInvaderCataclysmDisabled =
-            Setting.bool("apothInvaderCataclysmDisabled", List.of("feature"),
+            Setting.bool("apothInvaderCataclysmDisabled", APOTHEOSIS,
                     "rules.apoth_invader_cataclysm_disabled", false);
     public static final Setting<String> apothInvaderSpawnInModdedDimensions =
-            Setting.text("apothInvaderSpawnInModdedDimensions", List.of("feature"),
+            Setting.text("apothInvaderSpawnInModdedDimensions", APOTHEOSIS,
                     "rules.apoth_invader_spawn_in_modded_dimensions", "default", true,
                     "false", "default", "true");
     public static final Setting<String> apothInvaderSpawnNearHavenDisabled =
-            Setting.text("apothInvaderSpawnNearHavenDisabled", List.of("feature"),
+            Setting.text("apothInvaderSpawnNearHavenDisabled", APOTHEOSIS,
                     "rules.apoth_invader_spawn_near_haven_disabled", "false", true,
                     "false", "overworld", "true");
     public static final Setting<String> apothInvaderNoModWeapon =
-            Setting.text("apothInvaderNoModWeapon", List.of("feature"),
+            Setting.text("apothInvaderNoModWeapon", APOTHEOSIS,
                     "rules.apoth_invader_no_mod_weapon", "false", false, "false", "true");
     public static final Setting<String> apothInvaderNoModArmor =
-            Setting.text("apothInvaderNoModArmor", List.of("feature"),
+            Setting.text("apothInvaderNoModArmor", APOTHEOSIS,
                     "rules.apoth_invader_no_mod_armor", "false", false, "false", "true");
     public static final Setting<Boolean> thunderstormCreeperSpawn =
             Setting.bool("thunderstormCreeperSpawn", List.of("feature"),
@@ -241,10 +253,10 @@ public final class CarpetSettings {
             Setting.bool("ironGolemRageDamage", List.of("feature"),
                     "rules.iron_golem_rage_damage", false);
     public static final Setting<Boolean> apothBossDungeonDisabled =
-            Setting.bool("apothBossDungeonDisabled", List.of("feature"),
+            Setting.bool("apothBossDungeonDisabled", APOTHEOSIS,
                     "rules.apoth_boss_dungeon_disabled", false);
     public static final Setting<Boolean> apothBossSpawnerBreakable =
-            Setting.bool("apothBossSpawnerBreakable", List.of("feature"),
+            Setting.bool("apothBossSpawnerBreakable", APOTHEOSIS,
                     "rules.apoth_boss_spawner_breakable", false);
     public static final Setting<Boolean> preventLootOverflow =
             Setting.bool("preventLootOverflow", List.of("feature"),
@@ -280,6 +292,15 @@ public final class CarpetSettings {
     public static final Setting<String> commandTick =
             Setting.text("commandTick", COMMAND, "rules.command_tick_description", "2", true,
                     "true", "ops", "1", "2", "3", "4");
+    public static final Setting<String> commandLocate =
+            Setting.text("commandLocate", COMMAND, "rules.command_locate_description", "ops", true,
+                    "true", "ops", "4", "3", "2", "1");
+    public static final Setting<String> coeLocate =
+            Setting.permission("coeLocate", List.of("command", "create"), "rules.coe_locate", "op",
+                    MOD_COMMAND_PERMISSION_OPTIONS);
+    public static final Setting<String> cdgOilLocate =
+            Setting.permission("cdgOilLocate", List.of("command", "create"), "rules.cdg_oil_locate", "op",
+                    MOD_COMMAND_PERMISSION_OPTIONS);
     public static final Setting<Integer> perfPermissionLevel =
             Setting.integer("perfPermissionLevel", CREATIVE, "rules.perf_permission_level_description", 4, 0, 4, "2", "4");
     public static final Setting<Boolean> scriptsDebugging =
@@ -652,7 +673,7 @@ public final class CarpetSettings {
         return switch (permission) {
             case "true" -> true;
             case "false" -> false;
-            case "ops" -> source.hasPermission(2);
+            case "ops", "op" -> source.hasPermission(2);
             default -> source.hasPermission(Integer.parseInt(permission));
         };
     }

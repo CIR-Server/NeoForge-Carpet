@@ -28,6 +28,7 @@ public final class RuleHooks {
         neoforge_carpet.rules.pvp.PvpRules.register();
         neoforge_carpet.rules.compat.LimitedCreativeFlyRules.register();
         neoforge_carpet.rules.compat.CarryOnSpectatorRules.register();
+        neoforge_carpet.rules.boss.BossCombatHandler.register();
         neoforge_carpet.rules.compat.ApotheosisInvaderDrops.register();
         neoforge_carpet.rules.compat.ApothInvaderCataclysmRules.register();
         neoforge_carpet.rules.compat.CreateDieselOilMarkRules.register();

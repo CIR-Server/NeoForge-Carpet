@@ -1,5 +1,13 @@
 # Changelog / 更新日志
 
+## 1.2.0beta (2026-12-12)
+
+- Added public `/carpet check` with client/server version comparison and warnings for unavailable client features. <br> 新增公开的 `/carpet check`，对比双端版本并提示可能无法使用的客户端功能。
+- Added configurable access to vanilla `/locate`, `/coe locate`, `/cdg oil get` and `/cdg oil locate`. <br> 原版定位、COE 矿脉定位和 CDG 两条油田查询指令可分别设置权限。
+- Online fake players can join FTB parties by name or short ID. Player commands now resolve remote profiles off the server thread when spawning a bot. <br> 在线假人可按名称或短 ID 加入 FTB 队伍。通过指令召唤假人时，远程档案查询移至后台线程。
+- Ported Apotheosis Boss Guard with server-side particles and half-health alerts. The Cataclysm integration hot-reloads the default hit and DPS caps at 3× and the default range at 2×, within the mod's config bounds. <br> 移植神化 Boss Guard，提供服务端粒子和半血提示。灾变联动支持热重载，单次伤害和每秒伤害上限为默认值的 3 倍，距离上限为 2 倍，并遵守灾变配置范围。
+- Added `ceiGemCutAllowance` for Apotheosis gem cutting. Create CIR Addition requires version 3.5.5 or later when installed. <br> 新增 `ceiGemCutAllowance` 限制神化宝石切割。若安装 Create CIR Addition，须使用 3.5.5 或更高版本。
+
 ## 1.1.2 (2026-12-11)
 
 - Added `/carpet version`. On multiplayer servers it shows the server version and your client version or handshake status. <br> 新增 `/carpet version`。联机时显示服务端版本及自己的客户端版本或握手状态。
