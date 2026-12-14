@@ -91,6 +91,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -273,7 +274,7 @@ public final class PortGameTests {
         }
     }
 
-    private static ServerPlayer mockConnectedPlayer(ServerLevel level, String name, EmbeddedChannel channel) {
+    static ServerPlayer mockConnectedPlayer(ServerLevel level, String name, EmbeddedChannel channel) {
         MinecraftServer server = level.getServer();
         GameProfile profile = new GameProfile(UUID.randomUUID(), name);
         ClientInformation client = clientLanguage("en_us");
@@ -924,30 +925,50 @@ public final class PortGameTests {
     }
 
     @GameTest(template = "hopper_counter", timeoutTicks = 80)
-    public static void r1RulesRoundTrip(GameTestHelper test) {
+    public static void r1RulesRoundTrip(GameTestHelper test) throws ReflectiveOperationException {
         MinecraftServer server = test.getLevel().getServer();
         RecordingSource output = new RecordingSource();
         CommandSourceStack source = server.createCommandSourceStack().withSource(output);
         String[][] values = {
-                {"chainStone", "STICK_TO_ALL"},
+                {"chainStone", "stick_to_all"},
                 {"creativePlayersLoadChunks", "false"},
                 {"interactionUpdates", "false"},
                 {"tickSyncedWorldBorders", "true"},
                 {"updateSuppressionBlock", "10"},
-                {"thickFungusGrowth", "ALL"},
+                {"thickFungusGrowth", "all"},
+                {"renewableCoral", "expanded"},
                 {"structureBlockLimit", "96"},
                 {"xpFromExplosions", "true"},
                 {"antiCheatDisabled", "true"},
                 {"fillUpdates", "false"},
                 {"quasiConnectivity", "0"}
         };
-        for (String[] pair : values) {
-            run(server, source, "carpet " + pair[0] + " " + pair[1]);
-            test.assertTrue(pair[1].equals(neoforge_carpet.settings.CarpetSettings.find(pair[0]).asString()),
-                    "Rule " + pair[0] + " did not accept " + pair[1]);
-        }
-        for (String[] pair : values) {
-            run(server, source, "carpet removeDefault " + pair[0]);
+        var configField = NeoForgeCarpet.class.getDeclaredField("CONFIG");
+        configField.setAccessible(true);
+        var config = (ModConfigSpec) configField.get(null);
+        try {
+            for (String[] pair : values) {
+                run(server, source, "carpet " + pair[0] + " " + pair[1]);
+                test.assertTrue(pair[1].equals(CarpetSettings.find(pair[0]).asString()),
+                        "Rule " + pair[0] + " did not accept " + pair[1]);
+            }
+            for (String name : List.of("chainStone", "thickFungusGrowth", "renewableCoral")) {
+                var rule = CarpetSettings.find(name);
+                String canonical = rule.asString();
+                String legacy = canonical.toUpperCase(Locale.ROOT);
+                ModConfigSpec.ConfigValue<String> saved = config.getValues().get(name);
+                test.assertTrue(rule.acceptsForConfig(legacy), name + " rejected a legacy default");
+                saved.set(legacy);
+                test.assertTrue(canonical.equals(rule.startupValue()), name + " exposed an uppercase startup value");
+                test.assertTrue(rule.suggestions().contains(canonical) && !rule.suggestions().contains(legacy),
+                        name + " did not suggest the canonical spelling");
+                run(server, source, "carpet setDefault " + name + " " + legacy);
+                test.assertTrue(canonical.equals(saved.get()), name + " did not save the canonical spelling");
+            }
+        } finally {
+            for (String[] pair : values) {
+                run(server, source, "carpet removeDefault " + pair[0]);
+            }
         }
         test.succeed();
     }
@@ -1275,7 +1296,7 @@ public final class PortGameTests {
                         && traditional.getString().contains("總計 0"), "Changing language did not refresh the Tab footer");
         verifyVanillaTextPackets(test, server, traditional, output.messages.getLast());
         run(server, source, "carpet hopperCounters");
-        test.assertTrue(output.contains("啟動預設值 false"), "Rule details did not use the selected locale");
+        test.assertTrue(output.contains("規則 hopperCounters 目前值") && output.contains("預設值 false"), "Rule details did not use the selected locale");
         run(server, source, "language fr_fr");
         test.assertTrue(output.contains("不支援語言「fr_fr」") && connection.footer == traditional,
                 "An unsupported locale changed the active language");
@@ -1625,6 +1646,14 @@ public final class PortGameTests {
         run(server, source, "carpet hopperCounters");
         test.assertTrue(output.hasLink("/carpet hopperCounters true") && output.hasLink("/carpet hopperCounters false"),
                 "An operator did not receive links to change the rule");
+        output.clear();
+        run(server, source, "carpet preventLootOverflow");
+        test.assertTrue(output.contains("Click to set [true], [false], [Set as default]")
+                        && !output.contains("rules.prevent_loot_overflow"),
+                "Rule details did not use the localized description or raw value buttons");
+        if (net.neoforged.fml.ModList.get().isLoaded("create")) {
+            verifyGroupedRuleCommands(test, server, source, output);
+        }
 
         output.messages.clear();
         run(server, playerSource, "carpet list command");
@@ -1657,6 +1686,43 @@ public final class PortGameTests {
                 "defaultLoggers rejected the tps,carpetLegacyMobcaps combination");
         run(server, source, "carpet defaultLoggers none");
         verifySavedRuleDefaults(test, server, source, output);
+    }
+
+    private static void verifyGroupedRuleCommands(GameTestHelper test, MinecraftServer server,
+                                                  CommandSourceStack source, RecordingSource output) {
+        var rule = neoforge_carpet.settings.CarpetSettings.createContraptionOverflow;
+        String startup = rule.startupValue();
+        String current = rule.value();
+        String next = current.equals("pause") ? "drop" : "pause";
+        String path = "create contraptionOverflow";
+        try {
+            output.clear();
+            run(server, source, "carpet create");
+            test.assertTrue(output.hasLink("/carpet " + path) && !output.hasLink("/carpet createContraptionOverflow"),
+                    "The Create menu did not use grouped links");
+            output.clear();
+            run(server, source.withPermission(0), "carpet " + path);
+            test.assertTrue(!output.hasLink("/carpet " + path + " pause")
+                            && !output.hasLink("/carpet setDefault " + path + " " + current),
+                    "Read-only players received mod rule edit links");
+            output.clear();
+            run(server, source, "carpet " + path + " " + next);
+            test.assertTrue(rule.value().equals(next) && rule.startupValue().equals(startup)
+                            && output.contains("Set rule " + path + " to " + next)
+                            && output.hasLink("/carpet setDefault " + path + " " + next),
+                    "Grouped edits must show their new value without changing the startup value");
+            run(server, source, "carpet setDefault " + path + " " + next);
+            test.assertTrue(rule.startupValue().equals(next), "Grouped setDefault did not persist");
+            run(server, source, "carpet removeDefault " + path);
+            test.assertTrue(rule.startupValue().equals(rule.defaultValue), "Grouped removeDefault did not reset");
+            run(server, source, "carpet createContraptionOverflow " + next);
+            test.assertTrue(rule.value().equals(next), "A legacy command block lost its rule");
+        } finally {
+            rule.apply(startup);
+            if (!startup.equals(current)) {
+                rule.applyForSession(current);
+            }
+        }
     }
 
     private static void verifySavedRuleDefaults(GameTestHelper test, MinecraftServer server,

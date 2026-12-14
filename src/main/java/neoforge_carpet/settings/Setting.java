@@ -106,10 +106,15 @@ public final class Setting<T> {
         return new Setting<>(name, categories, description, defaultValue, allowed,
                 raw -> {
                     String value = raw.strip();
-                    if (strict && !allowed.contains(value)) {
-                        throw new IllegalArgumentException("value must be one of " + String.join(", ", allowed));
+                    if (!strict || allowed.contains(value)) {
+                        return value;
                     }
-                    return value;
+                    for (String option : allowed) {
+                        if (option.equalsIgnoreCase(value)) {
+                            return option;
+                        }
+                    }
+                    throw new IllegalArgumentException("value must be one of " + String.join(", ", allowed));
                 }, strict, 0, 0, 0, 0);
     }
 

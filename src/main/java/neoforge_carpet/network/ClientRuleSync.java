@@ -28,6 +28,7 @@ import java.util.Map;
 public final class ClientRuleSync {
     private static final List<Setting<?>> CLIENT_RULES = List.of(
             CarpetSettings.fogOff,
+            CarpetSettings.createContraptionSpeedLimit,
             CarpetSettings.structureBlockOutlineDistance,
             CarpetSettings.structureBlockLimit,
             CarpetSettings.creativeFlySpeed,

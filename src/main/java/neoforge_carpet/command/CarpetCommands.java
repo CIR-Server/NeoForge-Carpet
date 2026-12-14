@@ -9,6 +9,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import neoforge_carpet.NeoForgeCarpet;
 import neoforge_carpet.compat.RuleModRequirements;
+import neoforge_carpet.compat.RuleModRequirements.Group;
 import neoforge_carpet.counter.CreateCounterCommands;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.counter.YieldCalculator;
@@ -66,7 +67,7 @@ public final class CarpetCommands {
             "commandSpawn", "commandLog", "commandProfile", "commandInfo", "commandPerimeterInfo",
             "commandDraw", "commandTrackAI", "commandLifeTime", "commandDynamicRemove", "commandDynamicQuery",
             "commandBot", "commandTick", "commandLocate", "hopperCounters", "createTransferCounters",
-            "cirCleanup", "cirForceCleanup", "cirSetHome", "ae2Generators",
+            "cirCleanup", "cirForceCleanup", "cirSetHome",
             "cirRedstoneLinkOptimization", "cirQuantumScan", "coeLocate", "cdgOilLocate", "fakePlayerJoinTeams");
 
     private CarpetCommands() {
@@ -84,24 +85,6 @@ public final class CarpetCommands {
                                 .suggests(CarpetCommands::suggestRuleSearch)
                                 .executes(context -> listRules(context.getSource(),
                                         StringArgumentType.getString(context, "tag")))))
-                .then(literal("setDefault")
-                        .requires(CarpetCommands::canEditRules)
-                        .then(argument("rule", StringArgumentType.word())
-                                .suggests((context, builder) -> suggestMatches(
-                                        CarpetSettings.rules().stream().filter(CarpetCommands::commandRuleVisible)
-                                                .map(rule -> rule.name), builder))
-                                .then(argument("value", StringArgumentType.greedyString())
-                                        .suggests(CarpetCommands::suggestRuleValues)
-                                        .executes(context -> setDefault(context.getSource(),
-                                                findRule(context), StringArgumentType.getString(context, "value"))))))
-                .then(literal("removeDefault")
-                        .requires(CarpetCommands::canEditRules)
-                        .then(argument("rule", StringArgumentType.word())
-                                .suggests((context, builder) -> suggestMatches(
-                                        CarpetSettings.savedDefaults().stream().filter(CarpetCommands::commandRuleVisible)
-                                                .map(rule -> rule.name), builder))
-                                .executes(context -> removeDefault(context.getSource(),
-                                        findRule(context)))))
                 .then(literal("version")
                         .executes(context -> version(context.getSource())))
                 .then(literal("check")
@@ -118,26 +101,8 @@ public final class CarpetCommands {
                                 .executes(context -> mobcaps(context.getSource(),
                                         DimensionArgument.getDimension(context, "dimension")))))
                 .then(counter(true))
-                .then(ServerOwnerCommands.setOwner())
-                .then(argument("rule", StringArgumentType.word())
-                        .suggests(CarpetCommands::suggestRoot)
-                        .executes(CarpetCommands::inspectOrFindRule)
-                        .then(argument("value", StringArgumentType.greedyString())
-                                .requires(CarpetCommands::canEditRules)
-                                .suggests(CarpetCommands::suggestRuleValues)
-                                .executes(context -> changeRule(context.getSource(), findRule(context),
-                                        StringArgumentType.getString(context, "value")))));
-        for (Setting<?> rule : CarpetSettings.rules()) {
-            if (RuleModRequirements.available(rule)) {
-                carpet.then(ruleCommand(rule));
-            }
-        }
-        if (BossCombatHandler.available()) {
-            carpet.then(literal("bossguard")
-                    .requires(source -> source.hasPermission(2))
-                    .then(literal("reload").executes(context -> BossCombatHandler.reload(context.getSource()))));
-        }
-        carpet.then(Ae2GeneratorCommands.command());
+                .then(ServerOwnerCommands.setOwner());
+        registerRuleCommands(carpet);
         dispatcher.register(carpet);
         dispatcher.register(literal("cleanup")
                 .requires(source -> CarpetSettings.permits(source, CarpetSettings.commandItemCleanup.value()))
@@ -221,19 +186,27 @@ public final class CarpetCommands {
         reply(source, categories);
         for (Setting<?> rule : CarpetSettings.nonDefault()) {
             if (RuleModRequirements.available(rule)) {
-                reply(source, ruleSummary(rule, rule.asString()));
+                reply(source, ruleSummary(Group.primary(rule), rule, rule.asString()));
             }
         }
         return 1;
     }
 
     private static int listRules(CommandSourceStack source, String query) {
+        String[] parts = query.strip().toLowerCase(Locale.ROOT).split("\\s+", 2);
+        Group group = Group.byId(parts[0]);
+        return group == null ? listRules(source, Group.GENERAL, query)
+                : listRules(source, group, parts.length > 1 ? parts[1] : "");
+    }
+
+    private static int listRules(CommandSourceStack source, Group group, String query) {
         CarpetLanguage language = CarpetLanguage.forSource(source);
         String search = query.strip().toLowerCase(Locale.ROOT);
         int matches = 0;
         for (Setting<?> rule : CarpetSettings.rules()) {
-            if (RuleModRequirements.available(rule) && matchesRule(rule, language, search)) {
-                matches += reply(source, ruleSummary(rule, rule.asString()));
+            if ((group == Group.GENERAL || group.loaded() && group.contains(rule))
+                    && RuleModRequirements.available(rule) && matchesRule(rule, language, search)) {
+                matches += reply(source, ruleSummary(displayGroup(group, rule), rule, rule.asString()));
             }
         }
         if (matches == 0) {
@@ -248,7 +221,7 @@ public final class CarpetCommands {
         int count = 0;
         for (Setting<?> rule : CarpetSettings.savedDefaults()) {
             if (RuleModRequirements.available(rule)) {
-                count += reply(source, ruleSummary(rule, Setting.format(rule.startupValue())));
+                count += reply(source, ruleSummary(Group.primary(rule), rule, Setting.format(rule.startupValue())));
             }
         }
         if (count == 0) {
@@ -257,88 +230,156 @@ public final class CarpetCommands {
         return count;
     }
 
-    private static LiteralArgumentBuilder<CommandSourceStack> ruleCommand(Setting<?> rule) {
-        var command = literal(rule.name).executes(context -> showRule(context.getSource(), rule, false));
+    private enum Operation {
+        QUERY("rules.current"), RULE("rules.changed"), SAVE("rules.default_set"), REMOVE("rules.default_removed");
+
+        final String message;
+
+        Operation(String message) {
+            this.message = message;
+        }
+    }
+
+    private static void registerRuleCommands(LiteralArgumentBuilder<CommandSourceStack> carpet) {
+        var save = literal("setDefault").requires(CarpetCommands::canEditRules);
+        var remove = literal("removeDefault").requires(CarpetCommands::canEditRules);
+        for (Group group : Group.values()) {
+            if (!group.loaded()) {
+                continue;
+            }
+            for (String id : group.ids()) {
+                var rules = group == Group.GENERAL ? carpet : literal(id)
+                        .executes(context -> listRules(context.getSource(), group, ""));
+                var defaults = group == Group.GENERAL ? save : literal(id);
+                var resets = group == Group.GENERAL ? remove : literal(id);
+                for (Setting<?> rule : CarpetSettings.rules()) {
+                    if (group.contains(rule) && RuleModRequirements.available(rule)) {
+                        rules.then(ruleCommand(group, rule));
+                    }
+                }
+                // Keep typed literals for client command parsing and an argument for substring search.
+                attachRuleArgument(rules, group, Operation.RULE);
+                attachRuleArgument(defaults, group, Operation.SAVE);
+                attachRuleArgument(resets, group, Operation.REMOVE);
+                if (group != Group.GENERAL) {
+                    carpet.then(rules);
+                    save.then(defaults);
+                    remove.then(resets);
+                }
+            }
+        }
+        carpet.then(save).then(remove);
+        if (ModList.get().isLoaded("ae2")) {
+            carpet.then(literal("ae2").requires(source -> source.hasPermission(4))
+                    .then(Ae2GeneratorCommands.command()));
+        }
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> ruleCommand(Group group, Setting<?> rule) {
+        var command = literal(group.leaf(rule)).executes(context -> showRule(context.getSource(), group, rule, Operation.QUERY));
+        if (rule == CarpetSettings.apothBossGuard) {
+            command.then(literal("reload").requires(source -> source.hasPermission(2))
+                    .executes(context -> BossCombatHandler.reload(context.getSource())));
+        }
         if (rule.defaultValue instanceof Boolean) {
             return command.then(argument("enabled", BoolArgumentType.bool())
                     .requires(CarpetCommands::canEditRules)
                     .suggests((context, builder) -> suggestMatches(rule.suggestions().stream(), builder))
-                    .executes(context -> changeRule(context.getSource(), rule,
-                            Boolean.toString(BoolArgumentType.getBool(context, "enabled")))));
+                    .executes(context -> changeRule(context.getSource(), group, rule,
+                            Boolean.toString(BoolArgumentType.getBool(context, "enabled")), Operation.RULE)));
         }
         return command.then(argument("value", StringArgumentType.greedyString())
                 .requires(CarpetCommands::canEditRules)
                 .suggests((context, builder) -> suggestMatches(rule.suggestions().stream(), builder))
-                .executes(context -> changeRule(context.getSource(), rule, StringArgumentType.getString(context, "value"))));
+                .executes(context -> changeRule(context.getSource(), group, rule,
+                        StringArgumentType.getString(context, "value"), Operation.RULE)));
     }
 
-    private static int inspectOrFindRule(CommandContext<CommandSourceStack> context) {
-        Setting<?> rule = findRule(context);
-        return rule == null ? listRules(context.getSource(), StringArgumentType.getString(context, "rule"))
-                : showRule(context.getSource(), rule, false);
+    private static void attachRuleArgument(LiteralArgumentBuilder<CommandSourceStack> parent,
+                                           Group group, Operation operation) {
+        var nameArgument = argument("rule", StringArgumentType.word())
+                .suggests((context, builder) -> suggestRules(context.getSource(), builder, group, operation));
+        if (operation == Operation.RULE) {
+            nameArgument.executes(context -> {
+                Setting<?> rule = findRule(context, group);
+                if (rule == null) {
+                    return listRules(context.getSource(), group, StringArgumentType.getString(context, "rule"));
+                }
+                return showRule(context.getSource(), displayGroup(group, rule), rule, Operation.QUERY);
+            });
+        }
+        if (operation == Operation.REMOVE) {
+            nameArgument.executes(context -> changeRule(context.getSource(), group, findRule(context, group),
+                    "", operation));
+        } else {
+            nameArgument.then(argument("value", StringArgumentType.greedyString())
+                    .requires(CarpetCommands::canEditRules)
+                    .suggests((context, builder) -> {
+                        Setting<?> rule = findRule(context, group);
+                        return rule == null ? builder.buildFuture() : suggestMatches(rule.suggestions().stream(), builder);
+                    })
+                    .executes(context -> {
+                        if (group == Group.GENERAL) {
+                            Group requested = Group.byId(StringArgumentType.getString(context, "rule"));
+                            if (requested != null && !requested.loaded()) {
+                                context.getSource().sendFailure(CarpetLanguage.forSource(context.getSource())
+                                        .text(requested.missingMessage()));
+                                return 0;
+                            }
+                        }
+                        return changeRule(context.getSource(), group, findRule(context, group),
+                                StringArgumentType.getString(context, "value"), operation);
+                    }));
+        }
+        parent.then(nameArgument);
     }
 
-    private static Setting<?> findRule(CommandContext<CommandSourceStack> context) {
-        Setting<?> rule = CarpetSettings.find(StringArgumentType.getString(context, "rule"));
-        return commandRuleVisible(rule) ? rule : null;
+    private static Setting<?> findRule(CommandContext<CommandSourceStack> context, Group group) {
+        String name = StringArgumentType.getString(context, "rule");
+        if (group == Group.GENERAL) {
+            // Existing scripts and command blocks may still use the original flat config key.
+            Setting<?> rule = CarpetSettings.find(name);
+            return rule == CarpetSettings.apothBossGuard && !BossCombatHandler.available() ? null : rule;
+        }
+        for (Setting<?> rule : CarpetSettings.rules()) {
+            if (group.contains(rule) && group.leaf(rule).equalsIgnoreCase(name)) {
+                return rule;
+            }
+        }
+        return null;
     }
 
-    private static boolean commandRuleVisible(Setting<?> rule) {
-        return rule != CarpetSettings.apothBossGuard || BossCombatHandler.available();
+    private static Group displayGroup(Group group, Setting<?> rule) {
+        return group == Group.GENERAL ? Group.primary(rule) : group;
     }
 
     private static Stream<String> visibleCategories() {
         return CarpetSettings.categories().stream()
-                .filter(category -> !category.equals("apotheosis") || BossCombatHandler.available());
+                .filter(category -> Group.byId(category) == null || Group.byId(category).loaded());
     }
 
-    private static int changeRule(CommandSourceStack source, Setting<?> rule, String value) {
-        if (rule == null) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.unknown_rule"));
-            return 0;
-        }
-        if (!tryApplyRule(source, rule, value, false)) {
-            return 0;
-        }
-        Carpet.ruleChanged(source, rule.name, value);
-        announceRuleChange(source, rule);
-        refreshCommands(source, rule);
-        return showRule(source, rule, true);
-    }
-
-    private static int setDefault(CommandSourceStack source, Setting<?> rule, String value) {
+    private static int changeRule(CommandSourceStack source, Group group, Setting<?> rule, String value,
+                                  Operation operation) {
         CarpetLanguage language = CarpetLanguage.forSource(source);
         if (rule == null) {
             source.sendFailure(language.text("rules.unknown_rule"));
             return 0;
         }
-        if (!tryApplyRule(source, rule, value, true)) {
+        group = displayGroup(group, rule);
+        if (operation == Operation.REMOVE) {
+            value = rule.formattedDefault();
+        }
+        if (!tryApplyRule(source, rule, value, operation != Operation.RULE)) {
             return 0;
         }
+        // Scarpet listens for the stable config key. Chat uses the public command path.
         Carpet.ruleChanged(source, rule.name, value);
-        announceRuleChange(source, rule);
+        announceRuleChange(source, rule, group.path(rule));
         refreshCommands(source, rule);
-        reply(source, language.text("rules.default_set", rule.name, rule.asString()));
-        return showRule(source, rule, false);
+        return showRule(source, group, rule, operation);
     }
 
-    private static int removeDefault(CommandSourceStack source, Setting<?> rule) {
-        CarpetLanguage language = CarpetLanguage.forSource(source);
-        if (rule == null) {
-            source.sendFailure(language.text("rules.unknown_rule"));
-            return 0;
-        }
-        if (!tryApplyRule(source, rule, rule.formattedDefault(), true)) {
-            return 0;
-        }
-        Carpet.ruleChanged(source, rule.name, rule.formattedDefault());
-        announceRuleChange(source, rule);
-        refreshCommands(source, rule);
-        reply(source, language.text("rules.default_removed", rule.name));
-        return showRule(source, rule, false);
-    }
-
-    private static void announceRuleChange(CommandSourceStack source, Setting<?> rule) {
+    private static void announceRuleChange(CommandSourceStack source, Setting<?> rule, String path) {
         String mode = CarpetSettings.announceSettingChanges.value();
         if (mode.equals("false") || source.getServer() == null) {
             return;
@@ -351,7 +392,7 @@ public final class CarpetCommands {
             }
             MutableComponent message = Component.literal("[Carpet] ").withStyle(ChatFormatting.GOLD)
                     .append(CarpetLanguage.forPlayer(player)
-                            .text("rules.announce_change", actor, rule.name, rule.asString())
+                            .text("rules.announce_change", actor, path, rule.asString())
                             .withStyle(ChatFormatting.YELLOW));
             player.sendSystemMessage(message);
         }
@@ -361,7 +402,13 @@ public final class CarpetCommands {
                                                     String value, boolean saveDefault) {
         CarpetLanguage language = CarpetLanguage.forSource(source);
         String raw = value.strip();
-        if (!raw.equals("false") && !raw.equals("true")) {
+        if (raw.startsWith("[")) {
+            // Buttons replay the full list. Never treat a stale snapshot as a new mod ID.
+            if (!raw.equals(rule.value())) {
+                source.sendFailure(language.text("rules.invalid_value", Group.APOTH.path(rule), value));
+                return false;
+            }
+        } else if (!raw.equals("false") && !raw.equals("true")) {
             if (raw.contains(":") || !raw.matches("[a-z0-9_.-]+")
                     || !ModList.get().isLoaded(raw)) {
                 rule.setFromString("false", saveDefault);
@@ -383,7 +430,7 @@ public final class CarpetCommands {
             rule.setFromString(raw, saveDefault);
             return true;
         } catch (RuntimeException ex) {
-            source.sendFailure(language.text("rules.invalid_value", rule.name, value));
+            source.sendFailure(language.text("rules.invalid_value", Group.primary(rule).path(rule), value));
             return false;
         }
     }
@@ -396,9 +443,8 @@ public final class CarpetCommands {
     }
 
     private static boolean tryApplyRule(CommandSourceStack source, Setting<?> rule, String value, boolean saveDefault) {
-        String before = rule.asString();
         if (!canEditRule(source, rule)) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.rule_permission_denied", rule.name));
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.rule_permission_denied", Group.primary(rule).path(rule)));
             return false;
         }
         if (source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player
@@ -408,95 +454,14 @@ public final class CarpetCommands {
                     .withStyle(ChatFormatting.RED));
             return false;
         }
-        if ((rule == CarpetSettings.allowWorldEditInSurvival || rule == CarpetSettings.allowCompassTp)
-                && !ModList.get().isLoaded("worldedit") && Boolean.parseBoolean(value.strip())) {
-            ((Setting<Boolean>) rule).apply(false);
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.worldedit_required"));
-            return false;
-        }
-        if ((rule == CarpetSettings.createTransferCounters || rule == CarpetSettings.createContraptionOverflow
-                || rule == CarpetSettings.createContraptionDrillStoneHardness
-                || rule == CarpetSettings.createContraptionDrillRemovesLava
-                || rule == CarpetSettings.createDeployerKeepsGantryScaffolding
-                || rule == CarpetSettings.createTrainControlPermission) && !ModList.get().isLoaded("create")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.create_required"));
-            return false;
-        }
-        if (rule == CarpetSettings.apothBossSpawnerBreakable
-                && !ModList.get().isLoaded("apotheosis")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
-            return false;
-        }
-        if (rule == CarpetSettings.apothBossDungeonDisabled
-                && !ModList.get().isLoaded("apotheosis")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
-            return false;
-        }
-        if (rule == CarpetSettings.apothInvaderSpawnDisabled
-                && !ModList.get().isLoaded("apotheosis")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
-            return false;
-        }
-        if (rule == CarpetSettings.apothInvaderCataclysmDisabled
-                && (!ModList.get().isLoaded("apotheosis") || !ModList.get().isLoaded("cataclysm"))) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.cataclysm_invader_required"));
-            return false;
-        }
-        if ((rule == CarpetSettings.apothInvaderNoModWeapon
-                || rule == CarpetSettings.apothInvaderNoModArmor)
-                && !ModList.get().isLoaded("apotheosis")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
-            return false;
-        }
-        if ((rule == CarpetSettings.apothInvaderExtraMaterial || rule == CarpetSettings.apothBossGuard)
-                && !ModList.get().isLoaded("apotheosis")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
-            return false;
-        }
-        if (rule == CarpetSettings.carryOnSpectatorNoCarry
-                && !ModList.get().isLoaded("carryon")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.carryon_required"));
-            return false;
-        }
-        if (rule == CarpetSettings.physicsStructureBedsDisabled
-                && !ModList.get().isLoaded("sable")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.sable_required"));
-            return false;
-        }
-        if ((rule == CarpetSettings.ccaBlazeExtinguishAfterSuperheat
-                || rule == CarpetSettings.ccaBlazeClearFluidOnExtinguish)
-                && !ModList.get().isLoaded("createaddition")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.createaddition_required"));
-            return false;
-        }
-        if (rule == CarpetSettings.coeLocate && !ModList.get().isLoaded("createoreexcavation")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.createoreexcavation_required"));
-            return false;
-        }
-        if (rule == CarpetSettings.fakePlayerJoinTeams && !ModList.get().isLoaded("ftbteams")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.ftbteams_required"));
-            return false;
-        }
-        if ((rule == CarpetSettings.createDieselUndergroundOilInfinite
-                || rule == CarpetSettings.createDieselDistillationEfficiency || rule == CarpetSettings.cdgOilLocate)
-                && !ModList.get().isLoaded("createdieselgenerators")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.createdieselgenerators_required"));
-            return false;
-        }
-        if ((rule == CarpetSettings.ceiLightningMoreSuperExperienceBlocks
-                || rule == CarpetSettings.ceiPrinterNoExperienceCost || rule == CarpetSettings.ceiGemCutAllowance)
-                && !ModList.get().isLoaded("create_enchantment_industry")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.cei_required"));
-            return false;
-        }
-        if (rule == CarpetSettings.ceiGemCutAllowance && !ModList.get().isLoaded("apotheosis")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.apoth_required"));
-            return false;
-        }
-        if ((rule == CarpetSettings.cirCleanup || rule == CarpetSettings.cirForceCleanup || rule == CarpetSettings.cirSetHome
-                || rule == CarpetSettings.cirRedstoneLinkOptimization
-                || rule == CarpetSettings.cirQuantumScan) && !ModList.get().isLoaded("create_cir_addition")) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.cir_required"));
+        if (!RuleModRequirements.canConfigure(rule)) {
+            String key = Group.primary(rule).missingMessage();
+            if (rule == CarpetSettings.apothInvaderCataclysmDisabled) {
+                key = "rules.cataclysm_invader_required";
+            } else if (rule == CarpetSettings.ceiGemCutAllowance && Group.CEI.loaded()) {
+                key = "rules.apoth_required";
+            }
+            source.sendFailure(CarpetLanguage.forSource(source).text(key));
             return false;
         }
         if (rule == CarpetSettings.apothInvaderNoModWeapon
@@ -518,7 +483,7 @@ public final class CarpetCommands {
             NeoForgeCarpet.LOGGER.error("Could not save the PvP setting to server.properties", ex);
             source.sendFailure(CarpetLanguage.forSource(source).text("pvp.save_failed"));
         } catch (RuntimeException ex) {
-            source.sendFailure(CarpetLanguage.forSource(source).text("rules.invalid_value", rule.name, value));
+            source.sendFailure(CarpetLanguage.forSource(source).text("rules.invalid_value", Group.primary(rule).path(rule), value));
         }
         return false;
     }
@@ -535,17 +500,36 @@ public final class CarpetCommands {
         }
     }
 
-    private static CompletableFuture<Suggestions> suggestRoot(CommandContext<CommandSourceStack> context,
-                                                               SuggestionsBuilder builder) {
-        Stream<String> subcommands = Stream.of("list", "version", "check", "tps", "mobcaps", "counter");
-        if (canEditRules(context.getSource())) {
-            subcommands = Stream.concat(subcommands, Stream.of("setDefault", "removeDefault"));
+    private static CompletableFuture<Suggestions> suggestRules(CommandSourceStack source, SuggestionsBuilder builder,
+                                                                 Group group, Operation operation) {
+        String query = builder.getRemainingLowerCase();
+        if (group == Group.GENERAL && operation == Operation.RULE) {
+            Stream<String> commands = Stream.of("list", "version", "check", "tps", "mobcaps", "counter");
+            if (canEditRules(source)) {
+                commands = Stream.concat(commands, Stream.of("setDefault", "removeDefault"));
+            }
+            commands.filter(name -> name.toLowerCase(Locale.ROOT).contains(query)).forEach(builder::suggest);
         }
-        if (BossCombatHandler.available() && context.getSource().hasPermission(2)) {
-            subcommands = Stream.concat(subcommands, Stream.of("bossguard"));
+        for (Setting<?> rule : CarpetSettings.rules()) {
+            if (!RuleModRequirements.available(rule) || operation == Operation.REMOVE && !rule.hasSavedDefault()) {
+                continue;
+            }
+            if (group.contains(rule)) {
+                String leaf = group.leaf(rule);
+                if (leaf.toLowerCase(Locale.ROOT).contains(query)) {
+                    builder.suggest(leaf);
+                }
+            } else if (group == Group.GENERAL && !query.isEmpty()) {
+                // Typing a fragment at the root still finds namespaced rules.
+                Group owner = Group.primary(rule);
+                if (owner.leaf(rule).toLowerCase(Locale.ROOT).contains(query)
+                        || rule.name.toLowerCase(Locale.ROOT).contains(query)
+                        && owner.ids().stream().noneMatch(id -> id.startsWith(query))) {
+                    builder.suggest(owner.path(rule));
+                }
+            }
         }
-        return suggestMatches(Stream.concat(subcommands, CarpetSettings.rules().stream()
-                .filter(RuleModRequirements::available).map(rule -> rule.name)), builder);
+        return builder.buildFuture();
     }
 
     private static CompletableFuture<Suggestions> suggestRuleSearch(CommandContext<CommandSourceStack> context,
@@ -556,22 +540,33 @@ public final class CarpetCommands {
             builder.suggest("defaults");
         }
         visibleCategories().filter(category -> category.contains(query)).forEach(builder::suggest);
-        CarpetSettings.rules().stream()
-                .filter(RuleModRequirements::available)
-                .filter(rule -> matchesRule(rule, language, query))
-                .map(rule -> rule.name).forEach(builder::suggest);
+        for (Group group : Group.values()) {
+            if (group != Group.GENERAL && group.loaded()) {
+                group.ids().stream().filter(id -> id.contains(query)).forEach(builder::suggest);
+            }
+        }
+        String[] parts = query.split("\\s+", 2);
+        Group group = Group.byId(parts[0]);
+        for (Setting<?> rule : CarpetSettings.rules()) {
+            if (!RuleModRequirements.available(rule)) {
+                continue;
+            }
+            if (group != null) {
+                if (group.loaded() && group.contains(rule)
+                        && (parts.length == 1 || matchesRule(rule, language, parts[1]))) {
+                    builder.suggest(group.path(rule));
+                }
+            } else if (matchesRule(rule, language, query)) {
+                builder.suggest(Group.primary(rule).path(rule));
+            }
+        }
         return builder.buildFuture();
     }
 
     private static boolean matchesRule(Setting<?> rule, CarpetLanguage language, String search) {
         return rule.name.toLowerCase(Locale.ROOT).contains(search) || rule.categories.contains(search)
+                || Group.primary(rule).path(rule).toLowerCase(Locale.ROOT).contains(search)
                 || language.string(rule.description).toLowerCase(Locale.ROOT).contains(search);
-    }
-
-    private static CompletableFuture<Suggestions> suggestRuleValues(CommandContext<CommandSourceStack> context,
-                                                                     SuggestionsBuilder builder) {
-        Setting<?> rule = findRule(context);
-        return rule == null ? builder.buildFuture() : suggestMatches(rule.suggestions().stream(), builder);
     }
 
     private static CompletableFuture<Suggestions> suggestMatches(Stream<String> candidates, SuggestionsBuilder builder) {
@@ -580,9 +575,9 @@ public final class CarpetCommands {
         return builder.buildFuture();
     }
 
-    private static MutableComponent ruleSummary(Setting<?> rule, String value) {
-        return Component.empty().append(commandLink(rule.name, "/carpet " + rule.name))
-                .append("  " + value);
+    private static MutableComponent ruleSummary(Group group, Setting<?> rule, String value) {
+        String path = group.path(rule);
+        return Component.empty().append(commandLink(path, "/carpet " + path)).append("  " + value);
     }
 
     private static MutableComponent ruleWarning(Setting<?> rule, CarpetLanguage language) {
@@ -597,28 +592,24 @@ public final class CarpetCommands {
         return null;
     }
 
-    private static int showRule(CommandSourceStack source, Setting<?> rule, boolean offerSave) {
+    private static int showRule(CommandSourceStack source, Group group, Setting<?> rule, Operation operation) {
         CarpetLanguage language = CarpetLanguage.forSource(source);
+        String path = group.path(rule);
         String current = rule.asString();
-        MutableComponent details = ruleSummary(rule, current);
+        MutableComponent details = language.text(operation.message,
+                commandLink(path, "/carpet " + path), current, Setting.format(rule.startupValue()),
+                language.string(rule.description));
         MutableComponent warning = ruleWarning(rule, language);
         if (warning != null) {
             details.append("  ").append(warning);
         }
-        details.append("  ")
-                .append(language.text("rules.default", Setting.format(rule.startupValue()), language.string(rule.description)));
-        if (canEditRules(source)) {
+        if (canEditRule(source, rule) && RuleModRequirements.canConfigure(rule)) {
+            details.append(language.text("rules.quick_set"));
+            String separator = language.string("rules.quick_separator");
             for (String value : rule.suggestions()) {
-                String label = rule.defaultValue instanceof Boolean
-                        ? language.string(value.equals("true") ? "rules.enable" : "rules.disable")
-                        : value;
-                details.append("  ").append(commandLink("[" + label + "]",
-                        "/carpet " + rule.name + " " + value));
+                details.append(commandLink("[" + value + "]", "/carpet " + path + " " + value)).append(separator);
             }
-            if (offerSave) {
-                details.append("  ").append(menuLink(language, "rules.set_default",
-                        "/carpet setDefault " + rule.name + " " + current));
-            }
+            details.append(menuLink(language, "rules.set_default", "/carpet setDefault " + path + " " + current));
         }
         return reply(source, details);
     }

@@ -10,6 +10,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.neoforged.fml.ModList;
+import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 
 import java.util.List;
 import java.util.Locale;
@@ -17,16 +18,16 @@ import java.util.Locale;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
-/** /carpet ae2Generators — moved from Create CIR Addition. */
+/** /carpet ae2 generators — moved from Create CIR Addition. */
 public final class Ae2GeneratorCommands {
     private static final String CIR_MOD_ID = "create_cir_addition";
-    private static final String CIR_NEW_VERSION = "3.5.5";
+    private static final DefaultArtifactVersion CIR_MIN_VERSION = new DefaultArtifactVersion("3.5.5beta");
 
     private Ae2GeneratorCommands() {
     }
 
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
-        return literal("ae2Generators")
+        return literal("generators")
                 .requires(source -> source.hasPermission(4))
                 .executes(context -> status(context.getSource()))
                 .then(literal("crystalResonance")
@@ -145,33 +146,7 @@ public final class Ae2GeneratorCommands {
         if (container.isEmpty()) {
             return false;
         }
-        return compare(container.get().getModInfo().getVersion().toString(), CIR_NEW_VERSION) < 0;
-    }
-
-    private static int compare(String left, String right) {
-        int[] a = numbers(left);
-        int[] b = numbers(right);
-        for (int i = 0; i < 3; i++) {
-            if (a[i] != b[i]) {
-                return Integer.compare(a[i], b[i]);
-            }
-        }
-        return 0;
-    }
-
-    private static int[] numbers(String version) {
-        String base = version == null ? "" : version.strip().split("-", 2)[0];
-        base = base.replaceAll("[^0-9.].*$", "");
-        String[] parts = base.split("\\.");
-        int[] result = new int[3];
-        for (int i = 0; i < 3 && i < parts.length; i++) {
-            try {
-                result[i] = Integer.parseInt(parts[i]);
-            } catch (NumberFormatException ignored) {
-                result[i] = 0;
-            }
-        }
-        return result;
+        return container.get().getModInfo().getVersion().compareTo(CIR_MIN_VERSION) < 0;
     }
 
     private static Ae2GeneratorControl.VibrationTier parseTier(String raw) {

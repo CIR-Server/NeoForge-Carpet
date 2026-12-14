@@ -90,6 +90,19 @@ public final class ServerDiagnosticsGameTests {
                 "Counter colors or dimensions could not be searched");
         test.assertTrue(run(source, "carpet shu") >= 2, "A partial root query did not show the matching rules");
 
+        if (net.neoforged.fml.ModList.get().isLoaded("create")) {
+            test.assertTrue(suggestions(source, "carpet create overflow").contains("contraptionOverflow")
+                            && suggestions(source, "carpet setDefault create contraptionOverflow pa").contains("pause")
+                            && !suggestions(source, "carpet create").contains("createContraptionOverflow"),
+                    "Grouped settings must complete the leaf and its values without flat rules");
+        }
+        if (net.neoforged.fml.ModList.get().isLoaded("createdieselgenerators")) {
+            test.assertTrue(suggestions(source, "carpet cdg efficiency").contains("distillationEfficiency")
+                            && suggestions(source, "carpet createdieselgenerators oilLocate ").contains("op")
+                            && !suggestions(source, "carpet create diesel").contains("dieselDistillationEfficiency"),
+                    "The CDG alias and the full ID should resolve the same rules outside the Create group");
+        }
+
         try {
             test.assertTrue(run(source, "carpet setDefault fakePlayerClearInventory true") > 0
                             && suggestions(source, "carpet removeDefault clearinv").contains("fakePlayerClearInventory"),

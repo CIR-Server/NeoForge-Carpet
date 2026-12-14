@@ -135,16 +135,16 @@ public final class MediumRulesSpawn {
         return level.structureManager().getStructureAt(pos, structure).isValid();
     }
 
-    // ---- renewableCoral ("FALSE" / "TRUE" / "EXPANDED") ----
+    // ---- renewableCoral ("false" / "true" / "expanded") ----
 
-    /** Coral plants and the coral features they grow are renewable in {@code TRUE} and {@code EXPANDED}. */
+    /** Coral plants and the coral features they grow are renewable in {@code true} and {@code expanded}. */
     public static boolean renewableCoralPlants() {
         String mode = CarpetSettings.renewableCoral.value();
-        return "TRUE".equalsIgnoreCase(mode) || "EXPANDED".equalsIgnoreCase(mode);
+        return "true".equals(mode) || "expanded".equals(mode);
     }
 
-    /** Coral fans only become bonemealable in {@code EXPANDED}. */
+    /** Coral fans only become bonemealable in {@code expanded}. */
     public static boolean renewableCoralFans() {
-        return "EXPANDED".equalsIgnoreCase(CarpetSettings.renewableCoral.value());
+        return "expanded".equals(CarpetSettings.renewableCoral.value());
     }
 }

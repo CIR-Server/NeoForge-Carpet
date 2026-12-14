@@ -1,5 +1,41 @@
 # Changelog / 更新日志
 
+## 1.2.0-rc1 (2026-12-14)
+
+### English
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+#### Commands and compatibility
+
+- Mod-specific rules now use `/carpet <mod_id> <rule>`. Rule replies show the current value, startup default, description and quick actions. Existing configuration keys stay valid.
+- This release candidate does not meet Create CIR Addition 3.5.5’s minimum requirement of Carpet 1.2.0. Use a separate test instance and back up your world.
+
+#### Create
+
+- `/carpet create ejectorRangeCheck` checks projected horizontal distance and height. If a receiver moves out of range during flight, the remaining items return to the sender. Enabled by default.
+- `/carpet create trainIntersectionProtection` holds scheduled trains half a block before a blocked cross signal. Ordinary signals and manual driving keep their usual behavior. Disabled by default.
+- `/carpet create contraptionSpeedLimit` accepts `false` (default) or a positive RPM limit for linear actuators, gantries and bearings. Trains and free physics are unaffected.
+
+#### Sable and Create Aeronautics
+
+- `preventPlotyardTeleport` and `safeRespawn` guard against entering Sable’s internal storage coordinates. Both are enabled by default.
+- `preventAssemblyDuplication` uses silent removal for Create mechanical arms and item drains. `preserveDisplayLinks` updates loaded display links when either endpoint moves within the dimension. Both default to `true`.
+- `assemblyBlockLimit` caps blocks per assembly. `maxActiveStructures` checks loaded structures per dimension before new assembly. Both accept `false` (default) or a positive integer. The checks cover Sable commands and Simulated’s assembly tool.
+
+### 中文
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+- 模组规则改用 `/carpet <模组ID> <规则名>`，执行时显示当前值、启动默认值、简介和快捷按钮。原有存档配置键继续兼容。
+- CIR Addition 3.5.5 要求 Carpet 1.2.0 正式版及以上。请在独立实例测试此候选版，并提前备份存档。
+- `/carpet create ejectorRangeCheck` 默认开启，按投影后的水平距离和高度限制弹射投送。飞行中目标超出范围时，剩余物品返回发射端。
+- `/carpet create trainIntersectionProtection` 默认关闭，让自动列车在受阻的连锁信号前半格停车，保留重新选路计时。
+- `/carpet create contraptionSpeedLimit` 可限制活塞、滑轮、起重机与轴承的等效转速，默认 `false`，可设为正整数 RPM。
+- `/carpet sable` 下的 `preventPlotyardTeleport` 与 `safeRespawn` 默认开启，防止玩家传送或重生到内部存储区。
+- `preventAssemblyDuplication` 对机械臂和分液池执行静默移除。`preserveDisplayLinks` 在同维度组装或拆解时更新已加载链接器的端点。两者默认开启。
+- `assemblyBlockLimit` 限制单次组装方块数，`maxActiveStructures` 按维度限制新组装时的已加载结构数。两者默认 `false`，可设为正整数，覆盖 Sable 指令与 Simulated 组装工具。
+
 ## 1.2.0beta (2026-12-12)
 
 ### English

@@ -3,7 +3,7 @@ package neoforge_carpet.config;
 import neoforge_carpet.NeoForgeCarpet;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-/** Persistent snapshots used by /carpet ae2Generators. */
+/** Persistent snapshots used by /carpet ae2 generators. */
 public final class Ae2GeneratorConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue RESONANCE_SNAPSHOT_VALID;

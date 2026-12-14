@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.Mixin;
 /**
  * chainStone behaviour for vanilla chains.
  *
- * <p>{@code chainStone} is stored as a string ({@code FALSE}/{@code TRUE}/{@code STICK_TO_ALL}),
+ * <p>{@code chainStone} is stored as a string ({@code false}/{@code true}/{@code stick_to_all}),
  * so the two conditions upstream reads from its enum become string comparisons here.</p>
  */
 @Mixin(ChainBlock.class)
@@ -27,7 +27,7 @@ public class ChainBlock_customStickyMixin implements BlockPistonBehaviourInterfa
 
     @Override
     public boolean isSticky(BlockState state) {
-        return !"FALSE".equals(CarpetSettings.chainStone.value());
+        return !"false".equals(CarpetSettings.chainStone.value());
     }
 
     @Override
@@ -39,7 +39,7 @@ public class ChainBlock_customStickyMixin implements BlockPistonBehaviourInterfa
             return false;
         }
 
-        if ("STICK_TO_ALL".equals(CarpetSettings.chainStone.value())) {
+        if ("stick_to_all".equals(CarpetSettings.chainStone.value())) {
             return true;
         }
         // `this` is the chain block instance; the cast through Object is what upstream does to

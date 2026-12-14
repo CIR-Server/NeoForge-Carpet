@@ -155,6 +155,36 @@ public final class CarpetSettings {
     public static final Setting<String> commandDynamicQuery =
             Setting.text("commandDynamicQuery", COMMAND, "rules.command_dynamic_query", "true",
                     true, "true", "ops", "1", "2", "3", "4");
+    public static final Setting<Boolean> createTrainIntersectionProtection =
+            Setting.bool("createTrainIntersectionProtection", List.of("feature", "create"),
+                    "rules.create_train_intersection_protection", false);
+    public static final Setting<Boolean> createEjectorRangeCheck =
+            Setting.bool("createEjectorRangeCheck", List.of("feature", "create"),
+                    "rules.create_ejector_range_check", true);
+    public static final Setting<String> createContraptionSpeedLimit =
+            Setting.text("createContraptionSpeedLimit", List.of("feature", "create"),
+                    "rules.create_contraption_speed_limit", "false", CarpetSettings::parseOptionalLimit,
+                    "false", "16", "32", "64", "128", "256");
+    public static final Setting<Boolean> sablePreventPlotyardTeleport =
+            Setting.bool("sablePreventPlotyardTeleport", List.of("feature", "sable"),
+                    "rules.sable_prevent_plotyard_teleport", true);
+    public static final Setting<Boolean> sablePreventAssemblyDuplication =
+            Setting.bool("sablePreventAssemblyDuplication", List.of("feature", "sable"),
+                    "rules.sable_prevent_assembly_duplication", true);
+    public static final Setting<Boolean> sableSafeRespawn =
+            Setting.bool("sableSafeRespawn", List.of("feature", "sable"),
+                    "rules.sable_safe_respawn", true);
+    public static final Setting<Boolean> sablePreserveDisplayLinks =
+            Setting.bool("sablePreserveDisplayLinks", List.of("feature", "sable"),
+                    "rules.sable_preserve_display_links", true);
+    public static final Setting<String> sableAssemblyBlockLimit =
+            Setting.text("sableAssemblyBlockLimit", List.of("feature", "sable"),
+                    "rules.sable_assembly_block_limit", "false", CarpetSettings::parseOptionalLimit,
+                    "false", "1024", "4096", "16384", "65536");
+    public static final Setting<String> sableMaxActiveStructures =
+            Setting.text("sableMaxActiveStructures", List.of("feature", "sable"),
+                    "rules.sable_max_active_structures", "false", CarpetSettings::parseOptionalLimit,
+                    "false", "16", "32", "64", "128");
     public static final Setting<Boolean> createTransferCounters =
             Setting.bool("createTransferCounters", List.of("command", "create"), "rules.create_transfer_counters", false);
     public static final Setting<String> createContraptionOverflow =
@@ -260,7 +290,7 @@ public final class CarpetSettings {
                     "rules.apoth_boss_spawner_breakable", false);
     public static final Setting<Boolean> preventLootOverflow =
             Setting.bool("preventLootOverflow", List.of("feature"),
-                    "rules.chest_loot_disc_book_limit", false);
+                    "rules.prevent_loot_overflow", false);
     public static final Setting<String> allowSpectator =
             Setting.permission("allowSpectator", List.of("command", "feature"),
                     "rules.allow_spectator", "ops", "true", "ops", "4", "3", "2", "1");
@@ -362,7 +392,7 @@ public final class CarpetSettings {
                     "rules.flippin_cactus_description", false);
     public static final Setting<String> chainStone =
             Setting.text("chainStone", List.of("experimental", "feature"), "rules.chain_stone_description",
-                    "FALSE", true, "TRUE", "FALSE", "STICK_TO_ALL");
+                    "false", true, "true", "false", "stick_to_all");
     public static final Setting<Boolean> creativePlayersLoadChunks =
             Setting.bool("creativePlayersLoadChunks", List.of("creative", "feature"),
                     "rules.creative_players_load_chunks_description", true);
@@ -375,7 +405,7 @@ public final class CarpetSettings {
                     -1, -1, 10000, "-1", "0", "10", "50");
     public static final Setting<String> thickFungusGrowth =
             Setting.text("thickFungusGrowth", List.of("survival", "feature"),
-                    "rules.thick_fungus_growth_description", "FALSE", true, "FALSE", "RANDOM", "ALL");
+                    "rules.thick_fungus_growth_description", "false", true, "false", "random", "all");
     public static final Setting<Integer> structureBlockLimit =
             Setting.integer("structureBlockLimit", CREATIVE, "rules.structure_block_limit_description",
                     48, 48, 4096, "48", "96", "192", "256");
@@ -446,8 +476,8 @@ public final class CarpetSettings {
             Setting.integer("simulationDistance", CREATIVE, "rules.simulation_distance_description",
                     0, 0, 32, "0", "12", "16", "32");
     public static final Setting<String> renewableCoral =
-            Setting.text("renewableCoral", FEATURE, "rules.renewable_coral_description", "FALSE", true,
-                    "FALSE", "TRUE", "EXPANDED");
+            Setting.text("renewableCoral", FEATURE, "rules.renewable_coral_description", "false", true,
+                    "false", "true", "expanded");
     public static final Setting<Boolean> renewableBlackstone =
             Setting.bool("renewableBlackstone", FEATURE, "rules.renewable_blackstone_description", false);
     public static final Setting<Boolean> renewableDeepslate =
@@ -504,6 +534,18 @@ public final class CarpetSettings {
     private static Setting<String> cirPermission(String name, String description, String defaultLevel) {
         return Setting.text(name, List.of("command", "create", "cir"), description, defaultLevel, true,
                 "true", "ops", "1", "2", "3", "4");
+    }
+
+    private static String parseOptionalLimit(String input) {
+        String value = input.strip();
+        if ("false".equalsIgnoreCase(value)) {
+            return "false";
+        }
+        int limit = Integer.parseInt(value);
+        if (limit < 1) {
+            throw new IllegalArgumentException("Expected false or a positive integer");
+        }
+        return Integer.toString(limit);
     }
 
     private static String parseShulkerBoxLimit(String input) {
@@ -587,7 +629,9 @@ public final class CarpetSettings {
             ModConfigSpec.ConfigValue<String> value = builder.comment(comment)
                     .define(rule.name, defaultValue,
                             option -> option instanceof String text && rule.acceptsForConfig(text));
-            ((Setting<String>) rule).bind(guarded(value, defaultValue), applied -> {
+            var setting = (Setting<String>) rule;
+            var read = guarded(value, defaultValue);
+            setting.bind(setting.strictOptions() ? () -> setting.parse(read.get()) : read, applied -> {
                 value.set(applied);
                 value.save();
             });
