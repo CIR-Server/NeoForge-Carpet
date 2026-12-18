@@ -98,7 +98,7 @@ public final class ServerDiagnosticsGameTests {
         }
         if (net.neoforged.fml.ModList.get().isLoaded("createdieselgenerators")) {
             test.assertTrue(suggestions(source, "carpet cdg efficiency").contains("distillationEfficiency")
-                            && suggestions(source, "carpet createdieselgenerators oilLocate ").contains("op")
+                            && suggestions(source, "carpet createdieselgenerators oilLocate ").contains("ops")
                             && !suggestions(source, "carpet create diesel").contains("dieselDistillationEfficiency"),
                     "The CDG alias and the full ID should resolve the same rules outside the Create group");
         }

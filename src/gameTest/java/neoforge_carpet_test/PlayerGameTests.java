@@ -137,7 +137,7 @@ public final class PlayerGameTests {
                 .withPosition(Vec3.atBottomCenterOf(test.absolutePos(start)));
         var target = server.getCommands().getDispatcher().findNode(List.of("player", "player"));
         for (String name : List.of("spawn", "kill", "shadow", "stop", "use", "attack", "jump", "move", "look", "turn",
-                "sneak", "unsneak", "sprint", "unsprint", "drop", "dropStack", "dropstack", "swapHands", "mount", "dismount",
+                "sneak", "unsneak", "sprint", "unsprint", "drop", "dropStack", "swapHands", "mount", "dismount",
                 "hotbar", "inventory", "refill")) {
             test.assertTrue(target != null && target.getChild(name) != null, "Missing /player " + name);
         }
@@ -146,6 +146,14 @@ public final class PlayerGameTests {
         test.assertTrue(spawned instanceof CarpetPlayer && spawned.connection instanceof FakePlayerNetHandler,
                 "Spawn did not create a full online player with a headless connection");
         CarpetPlayer bot = (CarpetPlayer) spawned;
+        try {
+            var dispatcher = server.getCommands().getDispatcher();
+            test.assertTrue(dispatcher.execute("player ActionBot dropstack continue", source) > 0
+                    && dispatcher.execute("player ActionBot dropStack stop", source) > 0,
+                    "Legacy player action did not execute");
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) {
+            throw new AssertionError("Cannot execute legacy player action", ex);
+        }
         test.assertTrue(bot.openMenu(new SimpleMenuProvider((id, inventory, player) -> {
             throw new AssertionError("A fake player must not construct a GUI menu");
         }, Component.literal("Checking menu"))).isEmpty(), "Fake player accepted an ordinary menu");
@@ -852,6 +860,34 @@ public final class PlayerGameTests {
         real.getInventory().setItem(2, new ItemStack(Items.PAPER, 3));
         playerList.op(profile);
         var self = real.createCommandSourceStack().withPermission(4);
+        var other = new ServerPlayer(server, level, profile("OtherOp"), ClientInformation.createDefault());
+        var otherConnection = new PacketSinkConnection();
+        NetworkRegistry.configureMockConnection(otherConnection);
+        playerList.placeNewPlayer(otherConnection, other, new CommonListenerCookie(
+                other.getGameProfile(), 0, other.clientInformation(), false, ConnectionType.NEOFORGE));
+        playerList.op(other.getGameProfile());
+        try {
+            var op = other.createCommandSourceStack().withPermission(4);
+            var console = server.createCommandSourceStack();
+            var dispatcher = server.getCommands().getDispatcher();
+            for (var caller : List.of(op, console, op.withEntity(real), console.withEntity(real), self.withEntity(other))) {
+                for (String action : List.of("attack continuous", "use once", "sneak", "hotbar 3", "dropStack all",
+                        "dropstack 2", "swapHands", "stop", "move forward", "inventory", "refill", "kill", "shadow")) {
+                    test.assertTrue(dispatcher.execute("player ShadowControl " + action, caller) == 0,
+                            "Cross-player control allowed for " + action);
+                }
+            }
+            // Brigadier counts successful forks even when the command itself returns zero.
+            dispatcher.execute("execute as ShadowControl run player ShadowControl sneak", op);
+            dispatcher.execute("execute as ShadowControl run player ShadowControl dropStack 2", op);
+            test.assertTrue(!real.isShiftKeyDown() && real.getInventory().getItem(2).getCount() == 3
+                    && playerList.getPlayer(profile.getId()) == real, "Blocked command affected the target");
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            throw new AssertionError(e);
+        } finally {
+            playerList.deop(other.getGameProfile());
+            playerList.remove(other);
+        }
         command(self, "player ShadowControl hotbar 3");
         command(self, "player ShadowControl sneak");
         test.assertTrue(real.getInventory().selected == 2 && real.isShiftKeyDown(), "A real player could not control themself");
@@ -957,6 +993,8 @@ public final class PlayerGameTests {
         }
         BlockPos tread = new BlockPos(5, 1, 0);
         blocks.put(tread, new StructureTemplate.StructureBlockInfo(tread, Blocks.STONE_SLAB.defaultBlockState(), null));
+        // A concurrently connected test player can trigger Create's spawn packet serialization.
+        structure.getField("anchor").set(carriage, BlockPos.containing(anchor));
         structure.getField("bounds").set(carriage, new AABB(-7, 0, -7, 8, 2, 8));
         Class<?> entityClass = Class.forName(root + "CarriageContraptionEntity");
         Entity entity = (Entity) entityClass.getMethod("create", Level.class, structure).invoke(null, level, carriage);
@@ -1444,6 +1482,33 @@ public final class PlayerGameTests {
         test.assertTrue(message != null && message.getContents() instanceof TranslatableContents contents
                 && contents.getKey().equals("neoforge_carpet.player.ui." + key) && fallback.equals(contents.getFallback()),
                 "Missing inventory translation key or legacy fallback for " + key);
+    }
+
+    @GameTest(template = "hopper_counter", batch = "player_completions")
+    public static void playerAliasesAreParseOnly(GameTestHelper test) {
+        var source = test.getLevel().getServer().createCommandSourceStack();
+        var dispatcher = source.getServer().getCommands().getDispatcher();
+        var target = dispatcher.getRoot().getChild("player").getChild("player");
+        test.assertTrue(target.getChild("dropStack") != null && target.getChild("dropstack") == null,
+                "Duplicate dropStack entry in player tree");
+        for (String action : List.of("attack", "use", "jump", "drop", "dropStack", "dropstack", "swapHands")) {
+            String input = "player Alex " + action + " ";
+            var choices = dispatcher.getCompletionSuggestions(dispatcher.parse(input + "c", source))
+                    .join().getList();
+            test.assertTrue(choices.size() == 1 && choices.getFirst().getText().equals("continuous"),
+                    "Duplicate continuous entry for " + action);
+            for (String mode : List.of("continue", "continuous", "interval 4", "once", "stop")) {
+                var parsed = dispatcher.parse(input + mode, source);
+                test.assertTrue(!parsed.getReader().canRead() && parsed.getContext().getCommand() != null,
+                        "Unparseable action " + action + " " + mode);
+            }
+        }
+        for (String suffix : List.of("mainhand", "offhand", "all", "12")) {
+            var parsed = dispatcher.parse("player Alex dropstack " + suffix, source);
+            test.assertTrue(!parsed.getReader().canRead() && parsed.getContext().getCommand() != null,
+                    "Legacy drop target did not parse: " + suffix);
+        }
+        test.succeed();
     }
 
     private static void command(CommandSourceStack source, String command) {

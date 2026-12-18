@@ -10,6 +10,7 @@ import neoforge_carpet.network.ClientVersionPayload;
 import neoforge_carpet.network.ClientVersionTracker;
 import neoforge_carpet.network.ClientVersionTracker.Status;
 import neoforge_carpet.network.ServerHiPayload;
+import neoforge_carpet.network.InfernalBossPayload;
 import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -229,13 +230,19 @@ public final class HandshakeGameTests {
         var field = NetworkRegistry.class.getDeclaredField("PAYLOAD_REGISTRATIONS");
         field.setAccessible(true);
         var registry = (Map<?, ?>) field.get(null);
-        for (var mode : List.of("1.1.0fix", "1.1.1", "pre-version", "unsupported", "current")) {
+        for (var mode : List.of("1.1.0fix", "1.1.1", "pre-version", "unsupported", "rc1", "current")) {
             var query = new EnumMap<ConnectionProtocol, Set<ModdedNetworkQueryComponent>>(ConnectionProtocol.class);
             registry.forEach((protocol, payloads) -> {
                 var offers = new HashSet<ModdedNetworkQueryComponent>();
                 for (var item : ((Map<?, ?>) payloads).values()) {
                     var c = new ModdedNetworkQueryComponent((PayloadRegistration<?>) item);
                     if (c.id().getNamespace().equals("neoforge_carpet") && !mode.equals("current")) {
+                        // Neither RC1 nor any earlier client could advertise the new optional boss channel.
+                        if (c.id().equals(InfernalBossPayload.TYPE.id())) continue;
+                        if (mode.equals("rc1")) {
+                            offers.add(c);
+                            continue;
+                        }
                         if (c.id().equals(ServerHiPayload.TYPE.id())) continue;
                         if (mode.equals("pre-version") && c.id().equals(ClientVersionPayload.TYPE.id())) continue;
                         if (!mode.equals("1.1.1")) {
@@ -265,9 +272,12 @@ public final class HandshakeGameTests {
                 var carpet = channels.values().stream().filter(c -> c.id().getNamespace().equals("neoforge_carpet")).toList();
                 int expected = switch (mode) {
                     case "pre-version", "unsupported" -> 0;
-                    case "current" -> 6;
+                    case "current" -> net.neoforged.fml.ModList.get().isLoaded("infernalmobs") ? 7 : 6;
+                    case "rc1" -> 6;
                     default -> 5;
                 };
+                test.assertTrue(channels.containsKey(InfernalBossPayload.TYPE.id()) == (expected == 7),
+                        "Unexpected Infernal Mobs channel for " + mode);
                 String protocol = mode.equals("1.1.0fix") ? "0.2.1" : "1.1.0";
                 System.out.println("[Negotiation] " + mode + " refused=" + refused + " channels=" + carpet.size());
                 test.assertTrue(refused.get() == mode.equals("unsupported") && carpet.size() == expected

@@ -6,7 +6,6 @@ import dev.latvian.mods.kubejs.script.BindingRegistry;
 import dev.latvian.mods.kubejs.script.ScriptType;
 import neoforge_carpet.script.annotation.AnnotationParser;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.common.NeoForge;
 
 public final class CarpetKubeJsPlugin implements KubeJSPlugin {
     @Override
@@ -14,7 +13,6 @@ public final class CarpetKubeJsPlugin implements KubeJSPlugin {
         if (supportsKubeJs() && ModList.get().isLoaded("rhino")) {
             registry.register(ScarpetKubeJsBridge.EVENTS);
             AnnotationParser.parseFunctionClass(ScarpetKubeJsBridge.class);
-            NeoForge.EVENT_BUS.addListener(ScarpetKubeJsBridge::notifyOnLogin);
         }
     }
 

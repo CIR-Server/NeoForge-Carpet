@@ -15,5 +15,6 @@ public final class ClientRuleLifecycle {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientRuleCache.clear();
+        InfernalBossOverlay.clear();
     }
 }

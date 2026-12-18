@@ -4,10 +4,6 @@ Scarpet apps use `.sc` files in the world’s `scripts/` directory. With KubeJS 
 
 原生 Scarpet 应用继续使用世界存档 `scripts/` 里的 `.sc` 文件。服务端安装适用于 Minecraft 1.21.1 的 KubeJS 7 或更高版本及其 Rhino 依赖后，也可以在 `kubejs/server_scripts/` 用 JavaScript 编写可供 Scarpet 调用的函数。
 
-When the server detects KubeJS, the single-player world owner and server operators receive a login message announcing JavaScript support.
-
-服务端检测到 KubeJS 联动后，单人存档主人与服务器 OP 登录时会收到明文提示 `[Carpet]KubeJS已安装，允许JavaScript脚本替代Scarpet`。
-
 ## Write a JavaScript function / 编写 JavaScript 函数
 
 Save this as `kubejs/server_scripts/carpet_bot_turn.js`. Start the server or run `/kubejs reload server-scripts` after saving.

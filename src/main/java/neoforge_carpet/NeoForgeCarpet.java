@@ -1,5 +1,8 @@
 package neoforge_carpet;
 
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
 import com.mojang.logging.LogUtils;
 import neoforge_carpet.compat.CirRecoveryItems;
 import neoforge_carpet.compat.CreateLoginNotices;
@@ -60,15 +63,22 @@ public final class NeoForgeCarpet {
 
     public NeoForgeCarpet(ModContainer container, IEventBus modBus) {
         container.registerConfig(ModConfig.Type.SERVER, CONFIG);
+        container.registerConfig(ModConfig.Type.SERVER, neoforge_carpet.config.BossExperienceConfig.SPEC,
+                "neoforge_carpet-boss-experience.toml");
         container.registerConfig(ModConfig.Type.SERVER, neoforge_carpet.config.Ae2GeneratorConfig.SPEC, "neoforge_carpet-ae2.toml");
         container.registerConfig(ModConfig.Type.SERVER, neoforge_carpet.config.ApothInvaderDimensionConfig.SPEC, "neoforge_carpet-dimensions.toml");
         CarpetLanguage.register(modBus);
         modBus.addListener(BotInventoryUi::register);
         modBus.addListener(ScarpetShapesPayload::register);
         modBus.addListener(CreateDeckMotionPayload::register);
+        if (ModList.get().isLoaded("infernalmobs")) {
+            modBus.addListener(neoforge_carpet.network.InfernalBossPayload::register);
+            neoforge_carpet.rules.boss.ModdedBossBars.register();
+        }
         modBus.addListener(neoforge_carpet.network.ClientVersionPayload::register);
         ScarpetRuntime.register(modBus);
         RuleHooks.init(modBus);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, neoforge_carpet.rules.boss.BossExperience::onDrop);
         neoforge_carpet.network.ClientRuleSync.register(modBus);
         neoforge_carpet.network.ClientVersionTracker.register();
         CarpetSettings.scriptsAppStore.onChange(NeoForgeCarpet::applyScriptsAppStore);
@@ -77,7 +87,6 @@ public final class NeoForgeCarpet {
         NeoForge.EVENT_BUS.addListener(VanillaCommandPermissions::onCommand);
         NeoForge.EVENT_BUS.addListener(MetricsHud::tick);
         CreateLoginNotices.register();
-        neoforge_carpet.compat.MissingModNotice.register();
         if (ModList.get().isLoaded("create_cir_addition")) {
             NeoForge.EVENT_BUS.addListener(CirRecoveryItems::tick);
             NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> CirRecoveryItems.resetNativeBin());
@@ -97,6 +106,7 @@ public final class NeoForgeCarpet {
         // Server config is loaded before the world starts, so this is the Carpet
         // startup-override pass: rules that need to touch live state apply once here.
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent event) -> {
+            CarpetSettings.migrateLegacyPermissions(CONFIG);
             applyScriptsAppStore(CarpetSettings.scriptsAppStore.value());
             RuleHooks.applyStartup(event.getServer());
             BotRoster.restoreResidents(event.getServer());
@@ -118,6 +128,17 @@ public final class NeoForgeCarpet {
             RuleHooks.clear();
             CarpetSettings.clearSessionValues();
         });
+        if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
+            modBus.addListener((FMLLoadCompleteEvent event) ->
+                LOGGER.info("""
+
+                    ╔════ ╔═══╗ ╔═══╗ ╔═══╗ ╔════ ══╦══
+                    ║     ║   ║ ║   ║ ║   ║ ║       ║
+                    ║     ╠═══╣ ╠═╦═╝ ╠═══╝ ╠═══    ║
+                    ║     ║   ║ ║  ╲  ║     ║       ║
+                    ╚════ ║   ║ ║   ╲ ║     ╚════   ║
+                    NeoForge Carpet v{} | Dedicated server | Initialization complete""", container.getModInfo().getVersion()));
+        }
     }
 
     public static boolean hopperCountersEnabled() {

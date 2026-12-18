@@ -1,6 +1,5 @@
 package neoforge_carpet_test;
 
-import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import neoforge_carpet.script.CarpetExpression;
 import neoforge_carpet.script.ScarpetRuntime;
@@ -10,22 +9,14 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ClientInformation;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.players.ServerOpListEntry;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 @GameTestHolder(PortGameTests.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -81,42 +72,6 @@ public final class ScarpetKubeJsGameTests {
         } finally {
             Files.deleteIfExists(fixture);
             dispatcher.execute("kubejs reload server-scripts", source);
-        }
-        test.succeed();
-    }
-
-    @GameTest(template = "hopper_counter", batch = "scarpet_login_notice")
-    public static void announcesKubeJsOnlyToOperators(GameTestHelper test) throws ReflectiveOperationException {
-        if (!ModList.get().isLoaded("kubejs") || !ModList.get().isLoaded("rhino")) {
-            test.succeed();
-            return;
-        }
-
-        var level = test.getLevel();
-        var server = level.getServer();
-        var profile = new GameProfile(UUID.randomUUID(), "ScarpetNotice");
-        List<String> chat = new ArrayList<>();
-        var player = new ServerPlayer(server, level, profile, ClientInformation.createDefault()) {
-            @Override
-            public void sendSystemMessage(Component message) {
-                chat.add(message.getString());
-            }
-        };
-        var bridge = Class.forName("neoforge_carpet.compat.kubejs.ScarpetKubeJsBridge");
-        var notice = bridge.getDeclaredMethod("notifyOnLogin", PlayerEvent.PlayerLoggedInEvent.class);
-        notice.setAccessible(true);
-        var login = new PlayerEvent.PlayerLoggedInEvent(player);
-        notice.invoke(null, login);
-        test.assertTrue(chat.isEmpty(), "An ordinary dedicated-server player received the KubeJS notice");
-
-        var operators = server.getPlayerList().getOps();
-        operators.add(new ServerOpListEntry(profile, 1, false));
-        try {
-            notice.invoke(null, login);
-            test.assertTrue(chat.equals(List.of("[Carpet]KubeJS已安装，允许JavaScript脚本替代Scarpet")),
-                    "An operator did not receive the exact KubeJS notice");
-        } finally {
-            operators.remove(profile);
         }
         test.succeed();
     }

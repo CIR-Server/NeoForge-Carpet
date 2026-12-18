@@ -1,5 +1,6 @@
 package neoforge_carpet.command;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
@@ -15,11 +16,13 @@ import java.util.concurrent.CompletableFuture;
 import neoforge_carpet.NeoForgeCarpet;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.player.CarpetPlayer;
+import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-final class FtbTeamCommands {
+public final class FtbTeamCommands {
+    private static final ThreadLocal<Object> SILENT_PARTY = new ThreadLocal<>();
     private static final String PACKAGE = "dev.ftb.mods.ftbteams.";
 
     private FtbTeamCommands() {
@@ -36,16 +39,10 @@ final class FtbTeamCommands {
             if (manager == null) {
                 return fail(source, language, "player.ftb_team_unavailable");
             }
-            String name = teamName(query);
-            List<Party> matches = matches(api.parties(manager), name);
-            if (matches.isEmpty()) {
-                return fail(source, language, "player.ftb_team_not_found", name);
+            Party target = resolveParty(source, api, manager, query);
+            if (target == null) {
+                return 0;
             }
-            if (matches.size() > 1) {
-                String ids = String.join(", ", matches.stream().map(Party::id).sorted().toList());
-                return fail(source, language, "player.ftb_team_ambiguous", name, ids);
-            }
-            Party target = matches.getFirst();
             Optional<?> current = (Optional<?>) api.currentTeam().invoke(manager, bot.getUUID());
             if (current.isPresent() && current.get() == target.team()) {
                 return CarpetCommands.reply(source,
@@ -67,6 +64,104 @@ final class FtbTeamCommands {
             NeoForgeCarpet.LOGGER.warn("Could not add a fake player to an FTB party", error);
         }
         return fail(source, language, "player.ftb_team_unavailable");
+    }
+
+    private static Party resolveParty(CommandSourceStack source, NativeApi api, Object manager, String query)
+            throws ReflectiveOperationException {
+        String name = teamName(query);
+        var parties = api.parties(manager);
+        var matches = matches(parties, name);
+        if (matches.isEmpty() && name.lastIndexOf('@') > 0) {
+            // Prefer a literal @ in a party name. Also accept name@id for FTB's name#id.
+            int at = name.lastIndexOf('@');
+            String id = name.substring(0, at) + "#" + name.substring(at + 1);
+            matches = parties.stream().filter(party -> party.id().equalsIgnoreCase(id)).toList();
+        }
+        if (matches.size() == 1) {
+            return matches.getFirst();
+        }
+        var language = CarpetLanguage.forSource(source);
+        if (matches.isEmpty()) {
+            fail(source, language, "player.ftb_team_not_found", name);
+        } else {
+            String ids = String.join(", ", matches.stream().map(Party::id).sorted().toList());
+            fail(source, language, "player.ftb_team_ambiguous", name, ids);
+        }
+        return null;
+    }
+
+    static boolean setDefault(CommandSourceStack source, String query, boolean saveDefault) {
+        if (CarpetSettings.NO_DEFAULT_TEAM.equals(query.strip())) {
+            CarpetSettings.ftbDefaultTeam.setFromString(CarpetSettings.NO_DEFAULT_TEAM, saveDefault);
+            return true;
+        }
+        try {
+            NativeApi api = NativeApi.INSTANCE;
+            Object manager = api == null ? null : api.activeManager();
+            if (manager != null) {
+                Party party = resolveParty(source, api, manager, query);
+                if (party == null) {
+                    return false;
+                }
+                CarpetSettings.ftbDefaultTeam.setFromString(party.id(), saveDefault);
+                return true;
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            NeoForgeCarpet.LOGGER.warn("Cannot validate the default FTB party", error);
+        }
+        fail(source, CarpetLanguage.forSource(source), "player.ftb_team_unavailable");
+        return false;
+    }
+
+    public static boolean isSilentPartyJoin(Object party) {
+        return SILENT_PARTY.get() == party;
+    }
+
+    static int joinDefault(CommandSourceStack source) throws CommandSyntaxException {
+        var player = source.getPlayerOrException();
+        var language = CarpetLanguage.forSource(source);
+        String query = CarpetSettings.ftbDefaultTeam.value();
+        if (query.isBlank() || CarpetSettings.NO_DEFAULT_TEAM.equals(query)) {
+            return fail(source, language, "player.ftb_no_default_team");
+        }
+        try {
+            NativeApi api = NativeApi.INSTANCE;
+            Object manager = api == null ? null : api.activeManager();
+            if (manager != null) {
+                Party target = resolveParty(source, api, manager, query);
+                if (target == null) {
+                    return 0;
+                }
+                if (((Collection<?>) api.members().invoke(target.team())).contains(player.getUUID())) {
+                    source.sendFailure(language.text("player.ftb_default_team_member")
+                            .withStyle(net.minecraft.ChatFormatting.RED));
+                    return 0;
+                }
+                // Same call as FTBTeamsCommands.forceAddPlayers. Never elevate a command
+                // source or interpolate names, selectors or other members into a command.
+                SILENT_PARTY.set(target.team());
+                try {
+                    return (int) api.forceJoin().invoke(target.team(), null, player.getGameProfile());
+                } finally {
+                    SILENT_PARTY.remove();
+                }
+            }
+        } catch (InvocationTargetException error) {
+            if (error.getCause() instanceof CommandSyntaxException syntax) {
+                throw syntax;
+            }
+            NeoForgeCarpet.LOGGER.warn("FTB Teams rejected a default party join", error.getCause());
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            NeoForgeCarpet.LOGGER.warn("Could not join the default FTB party", error);
+        }
+        return fail(source, language, "player.ftb_team_unavailable");
+    }
+
+    static CompletableFuture<Suggestions> suggestDefault(SuggestionsBuilder builder) {
+        if (CarpetSettings.NO_DEFAULT_TEAM.startsWith(builder.getRemaining())) {
+            builder.suggest(CarpetSettings.NO_DEFAULT_TEAM);
+        }
+        return suggest(builder);
     }
 
     static CompletableFuture<Suggestions> suggest(SuggestionsBuilder builder) {
@@ -113,7 +208,7 @@ final class FtbTeamCommands {
     }
 
     private record NativeApi(Method api, Method isManagerLoaded, Method manager, Method teams, Method currentTeam,
-                             Class<?> partyClass, Method shortName, Method name, Method joinParty) {
+                             Class<?> partyClass, Method shortName, Method name, Method joinParty, Method forceJoin, Method members) {
         private static final NativeApi INSTANCE = resolve();
 
         private static NativeApi resolve() {
@@ -126,7 +221,8 @@ final class FtbTeamCommands {
                 return new NativeApi(entry.getMethod("api"), apiClass.getMethod("isManagerLoaded"),
                         apiClass.getMethod("getManager"), managerClass.getMethod("getTeams"),
                         managerClass.getMethod("getTeamForPlayerID", UUID.class), party, teamClass.getMethod("getShortName"),
-                        teamClass.getMethod("getName"), party.getMethod("join", ServerPlayer.class));
+                        teamClass.getMethod("getName"), party.getMethod("join", ServerPlayer.class),
+                        party.getMethod("join", ServerPlayer.class, GameProfile.class), teamClass.getMethod("getMembers"));
             } catch (ReflectiveOperationException | LinkageError error) {
                 NeoForgeCarpet.LOGGER.warn("FTB Teams party API is unavailable", error);
                 return null;

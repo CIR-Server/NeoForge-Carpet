@@ -126,15 +126,8 @@ public final class Setting<T> {
 
     public static Setting<String> permission(String name, List<String> categories, String description,
                                              String defaultValue) {
-        List<String> allowed = List.of("true", "false", "ops", "0", "1", "2", "3", "4");
-        return new Setting<>(name, categories, description, defaultValue, allowed,
-                raw -> {
-                    String value = raw.strip().toLowerCase(Locale.ROOT);
-                    if (!allowed.contains(value)) {
-                        throw new IllegalArgumentException("value must be true, false, ops, or 0-4");
-                    }
-                    return value;
-                }, true, 0, 0, 0, 0);
+        return permission(name, categories, description, defaultValue,
+                "true", "false", "ops", "0", "1", "2", "3", "4");
     }
 
     public static Setting<String> permission(String name, List<String> categories, String description,
@@ -143,6 +136,10 @@ public final class Setting<T> {
         return new Setting<>(name, categories, description, defaultValue, allowed,
                 raw -> {
                     String value = raw.strip().toLowerCase(Locale.ROOT);
+                    // Accept old TOML values and command blocks without advertising the alias.
+                    if (value.equals("op")) {
+                        value = "ops";
+                    }
                     if (!allowed.contains(value)) {
                         throw new IllegalArgumentException("value must be one of " + String.join(", ", allowed));
                     }

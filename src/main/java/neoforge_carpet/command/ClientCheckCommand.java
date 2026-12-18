@@ -6,6 +6,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.network.ClientRulesPayload;
+import neoforge_carpet.network.InfernalBossPayload;
 import neoforge_carpet.network.ClientVersionPayload;
 import neoforge_carpet.network.ClientVersionTracker;
 import neoforge_carpet.network.ClientVersionTracker.Status;
@@ -23,6 +24,7 @@ final class ClientCheckCommand {
     private static final List<ClientFeature> FEATURES = List.of(
             // The flight command uses the handshake minimum, including supported 1.1.0 betas.
             new ClientFeature("check.features.limited_flight", ScarpetShapesPayload.TYPE, null, true),
+            new ClientFeature("check.features.infernal_boss_bar", InfernalBossPayload.TYPE, null, false),
             new ClientFeature("check.features.extended_health", ClientRulesPayload.TYPE, "1.0.7beta", false),
             new ClientFeature("check.features.creative_no_clip", ClientRulesPayload.TYPE, "0.3.4alpha", false),
             new ClientFeature("check.features.stacks", ClientRulesPayload.TYPE, "0.2.2alpha", false),
@@ -85,6 +87,8 @@ final class ClientCheckCommand {
                                         Predicate<CustomPacketPayload.Type<?>> hasChannel) {
         ComparableVersion installed = clientVersion == null ? null : new ComparableVersion(clientVersion);
         return FEATURES.stream()
+                .filter(feature -> feature.channel() != InfernalBossPayload.TYPE
+                        || neoforge_carpet.compat.RuleModRequirements.Group.INFERNAL.loaded())
                 .filter(feature -> !hasChannel.test(feature.channel()) || feature.requiresHandshake() && !status.compatible()
                         || installed != null && feature.firstVersion() != null
                                 && installed.compareTo(new ComparableVersion(feature.firstVersion())) < 0)

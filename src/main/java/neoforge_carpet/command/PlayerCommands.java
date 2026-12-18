@@ -32,7 +32,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec2;
@@ -132,7 +131,14 @@ public final class PlayerCommands
                                     .suggests((context, builder) -> FtbTeamCommands.suggest(builder))
                                     .executes(PlayerCommands::joinFtbTeam))));
         }
-        dispatcher.register(command);
+        var target = dispatcher.register(command).getChild("player");
+        // Brigadier 1.3.10 enumerates getChildren() for suggestions and client sync,
+        // but parses exact words through a separate literal index. Hide these aliases
+        // only from the public view so existing macros and functions still work.
+        for (String action : List.of("attack", "use", "jump", "drop", "dropStack", "dropstack", "swapHands")) {
+            target.getChild(action).getChildren().removeIf(node -> node.getName().equals("continue"));
+        }
+        target.getChildren().removeIf(node -> node.getName().equals("dropstack"));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> makeActionCommand(String actionName, ActionType type)
@@ -160,47 +166,37 @@ public final class PlayerCommands
     private static Collection<String> getPlayerSuggestions(CommandSourceStack source)
     {
         Set<String> players = new LinkedHashSet<>(List.of("Steve", "Alex"));
-        players.addAll(source.getOnlinePlayerNames());
+        for (ServerPlayer target : source.getServer().getPlayerList().getPlayers()) {
+            String name = target.getGameProfile().getName();
+            if (target instanceof CarpetPlayer || controlsSelf(source, target)) players.add(name);
+            else players.removeIf(name::equalsIgnoreCase);
+        }
         return players;
     }
 
-    private static ServerPlayer getPlayer(CommandContext<CommandSourceStack> context)
-    {
-        String playerName = StringArgumentType.getString(context, "player");
-        MinecraftServer server = context.getSource().getServer();
-        return server.getPlayerList().getPlayerByName(playerName);
+    private static boolean controlsSelf(CommandSourceStack source, ServerPlayer player) {
+        // /execute as changes the entity, but not the original command source.
+        return source.source == player && source.getEntity() == player;
     }
 
-    private static boolean cantManipulate(CommandContext<CommandSourceStack> context)
-    {
-        Player player = getPlayer(context);
+    private static ServerPlayer controlledPlayer(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
-        if (player == null)
-        {
+        String name = StringArgumentType.getString(context, "player");
+        ServerPlayer target = source.getServer().getPlayerList().getPlayerByName(name);
+        if (target == null) {
             fail(source, "missing");
-            return true;
+            return null;
         }
-        Player sender = source.getPlayer();
-        if (sender == null)
-        {
-            return false;
-        }
-
-        if (!source.getServer().getPlayerList().isOp(sender.getGameProfile()))
-        {
-            if (sender != player && !(player instanceof CarpetPlayer))
-            {
-                fail(source, "other_player");
-                return true;
-            }
-        }
-        return false;
+        if (target instanceof CarpetPlayer || controlsSelf(source, target)) return target;
+        fail(source, "other_player");
+        return null;
     }
 
     private static CarpetPlayer requireFake(CommandContext<CommandSourceStack> context)
     {
-        if (cantManipulate(context)) return null;
-        if (getPlayer(context) instanceof CarpetPlayer fake) return fake;
+        ServerPlayer target = controlledPlayer(context);
+        if (target == null) return null;
+        if (target instanceof CarpetPlayer fake) return fake;
         fail(context.getSource(), "fake_only");
         return null;
     }
@@ -221,7 +217,9 @@ public final class PlayerCommands
         if (bot == null) return 0;
         if (bot.hasProtectedInventory()) return fail(context.getSource(), "protected_inventory");
         if (!CarpetSettings.openFakePlayerInventory.value()) return fail(context.getSource(), "inventory_disabled");
-        return BotInventoryMenu.open(context.getSource().getPlayerOrException(), bot);
+        var viewer = context.getSource().getPlayerOrException();
+        if (!controlsSelf(context.getSource(), viewer)) return fail(context.getSource(), "other_player");
+        return BotInventoryMenu.open(viewer, bot);
     }
 
     private static GameProfile spawnProfile(CommandSourceStack source, String name)
@@ -474,8 +472,8 @@ public final class PlayerCommands
 
     private static int manipulate(CommandContext<CommandSourceStack> context, Consumer<EntityPlayerActionPack> action)
     {
-        if (cantManipulate(context)) return 0;
-        ServerPlayer player = getPlayer(context);
+        ServerPlayer player = controlledPlayer(context);
+        if (player == null) return 0;
         action.accept(((ServerPlayerInterface) player).getActionPack());
         return 1;
     }
@@ -487,9 +485,8 @@ public final class PlayerCommands
 
     private static int shadow(CommandContext<CommandSourceStack> context)
     {
-        if (cantManipulate(context)) return 0;
-
-        ServerPlayer player = getPlayer(context);
+        ServerPlayer player = controlledPlayer(context);
+        if (player == null) return 0;
         if (player instanceof CarpetPlayer)
         {
             fail(context.getSource(), "shadow_fake");

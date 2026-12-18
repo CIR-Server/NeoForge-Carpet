@@ -21,24 +21,16 @@ public final class CreateLoginNotices {
     private static final long DELAY_NANOS = TimeUnit.SECONDS.toNanos(2);
     private static final String PROJECT_URL = "https://github.com/CIR-Server/NeoForge-Carpet";
 
-    private final boolean createLoaded;
-    private final boolean cirAdditionLoaded;
     private final Map<UUID, Long> pending = new HashMap<>();
 
-    private CreateLoginNotices(boolean createLoaded, boolean cirAdditionLoaded) {
-        this.createLoaded = createLoaded;
-        this.cirAdditionLoaded = cirAdditionLoaded;
-    }
+    private CreateLoginNotices() {}
 
     public static void register() {
-        ModList mods = ModList.get();
-        boolean createLoaded = mods.isLoaded("create");
-        boolean cirAdditionLoaded = mods.isLoaded("create_cir_addition");
-        if (!createLoaded && !cirAdditionLoaded) {
+        if (!ModList.get().isLoaded("create")) {
             return;
         }
 
-        var notices = new CreateLoginNotices(createLoaded, cirAdditionLoaded);
+        var notices = new CreateLoginNotices();
         NeoForge.EVENT_BUS.addListener(notices::onLogin);
         NeoForge.EVENT_BUS.addListener(notices::tick);
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->
@@ -67,32 +59,19 @@ public final class CreateLoginNotices {
             ServerPlayer player = players.getPlayer(notice.getKey());
             notices.remove();
             if (player != null && isRealPlayer(player)) {
-                sendNotices(player);
+                sendNotice(player);
             }
         }
     }
 
-    private void sendNotices(ServerPlayer player) {
+    private void sendNotice(ServerPlayer player) {
         CarpetLanguage language = CarpetLanguage.forPlayer(player);
-        if (createLoaded) {
-            for (String line : language.string("login.create.body").split("\n", -1)) {
-                if (!line.isBlank()) {
-                    player.sendSystemMessage(Component.literal(line));
-                }
-            }
-            Component project = Component.literal(PROJECT_URL).withStyle(style -> style
-                    .withColor(ChatFormatting.AQUA)
-                    .withUnderlined(true)
-                    .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, PROJECT_URL)));
-            player.sendSystemMessage(language.text("login.create.link", project));
-        }
-        if (cirAdditionLoaded) {
-            for (String line : language.string("login.cir_addition").split("\n", -1)) {
-                if (!line.isBlank()) {
-                    player.sendSystemMessage(Component.literal(line));
-                }
-            }
-        }
+        Component project = Component.literal(PROJECT_URL).withStyle(style -> style
+                .withColor(ChatFormatting.AQUA)
+                .withUnderlined(true)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, PROJECT_URL)));
+        player.sendSystemMessage(Component.literal(language.string("login.create.body") + "\n")
+                .append(language.text("login.create.link", project)));
     }
 
     private static boolean isRealPlayer(ServerPlayer player) {

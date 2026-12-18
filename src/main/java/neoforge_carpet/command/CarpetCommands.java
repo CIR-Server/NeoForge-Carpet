@@ -61,12 +61,12 @@ public final class CarpetCommands {
     private static final Set<String> CLIENT_REQUIRED_RULES = Set.of(
             "allowLimitedCreativeFly", "creativeNoClip", "fogOff", "smoothClientAnimations",
             "structureBlockOutlineDistance", "structureBlockLimit", "creativeFlySpeed", "creativeFlyDrag",
-            "allowExtendedMaxHealth", "stackableShulkerBoxes", "compressedEggs", "compressedPearl",
+            "maxHealthBreakLimit", "stackableShulkerBoxes", "compressedEggs", "compressedPearl",
             "compressedBucket");
     private static final Set<String> REFRESHES_COMMANDS = Set.of(
             "commandSpawn", "commandLog", "commandProfile", "commandInfo", "commandPerimeterInfo",
             "commandDraw", "commandTrackAI", "commandLifeTime", "commandDynamicRemove", "commandDynamicQuery",
-            "commandBot", "commandTick", "commandLocate", "hopperCounters", "createTransferCounters",
+            "commandBot", "commandTick", "commandLocate", "commandSpark", "hopperCounters", "createTransferCounters",
             "cirCleanup", "cirForceCleanup", "cirSetHome",
             "cirRedstoneLinkOptimization", "cirQuantumScan", "coeLocate", "cdgOilLocate", "fakePlayerJoinTeams");
 
@@ -104,6 +104,11 @@ public final class CarpetCommands {
                 .then(ServerOwnerCommands.setOwner());
         registerRuleCommands(carpet);
         dispatcher.register(carpet);
+        if (Group.FTB_TEAMS.loaded()) {
+            dispatcher.register(literal("ftbteams").then(literal("joinDefaultTeam")
+                    .requires(source -> source.getPlayer() != null)
+                    .executes(context -> FtbTeamCommands.joinDefault(context.getSource()))));
+        }
         dispatcher.register(literal("cleanup")
                 .requires(source -> CarpetSettings.permits(source, CarpetSettings.commandItemCleanup.value()))
                 .executes(context -> itemCleanup(context.getSource())));
@@ -257,6 +262,11 @@ public final class CarpetCommands {
                         rules.then(ruleCommand(group, rule));
                     }
                 }
+                if (group == Group.FTB_TEAMS) {
+                    rules.then(literal("removeDefaultTeam").requires(CarpetCommands::canEditRules)
+                            .executes(context -> changeRule(context.getSource(), group,
+                                    CarpetSettings.ftbDefaultTeam, "", Operation.REMOVE)));
+                }
                 // Keep typed literals for client command parsing and an argument for substring search.
                 attachRuleArgument(rules, group, Operation.RULE);
                 attachRuleArgument(defaults, group, Operation.SAVE);
@@ -290,7 +300,8 @@ public final class CarpetCommands {
         }
         return command.then(argument("value", StringArgumentType.greedyString())
                 .requires(CarpetCommands::canEditRules)
-                .suggests((context, builder) -> suggestMatches(rule.suggestions().stream(), builder))
+                .suggests((context, builder) -> rule == CarpetSettings.ftbDefaultTeam
+                        ? FtbTeamCommands.suggestDefault(builder) : suggestMatches(rule.suggestions().stream(), builder))
                 .executes(context -> changeRule(context.getSource(), group, rule,
                         StringArgumentType.getString(context, "value"), Operation.RULE)));
     }
@@ -316,6 +327,9 @@ public final class CarpetCommands {
                     .requires(CarpetCommands::canEditRules)
                     .suggests((context, builder) -> {
                         Setting<?> rule = findRule(context, group);
+                        if (rule == CarpetSettings.ftbDefaultTeam) {
+                            return FtbTeamCommands.suggestDefault(builder);
+                        }
                         return rule == null ? builder.buildFuture() : suggestMatches(rule.suggestions().stream(), builder);
                     })
                     .executes(context -> {
@@ -339,7 +353,11 @@ public final class CarpetCommands {
         if (group == Group.GENERAL) {
             // Existing scripts and command blocks may still use the original flat config key.
             Setting<?> rule = CarpetSettings.find(name);
+            if (rule == CarpetSettings.commandSpark && !RuleModRequirements.available(rule)) return null;
             return rule == CarpetSettings.apothBossGuard && !BossCombatHandler.available() ? null : rule;
+        }
+        if (group == Group.INFERNAL && name.equalsIgnoreCase("maxHealth")) {
+            return CarpetSettings.maxHealthBreakLimit;
         }
         for (Setting<?> rule : CarpetSettings.rules()) {
             if (group.contains(rule) && group.leaf(rule).equalsIgnoreCase(name)) {
@@ -373,7 +391,7 @@ public final class CarpetCommands {
             return 0;
         }
         // Scarpet listens for the stable config key. Chat uses the public command path.
-        Carpet.ruleChanged(source, rule.name, value);
+        Carpet.ruleChanged(source, rule.name, rule == CarpetSettings.ftbDefaultTeam ? rule.asString() : value);
         announceRuleChange(source, rule, group.path(rule));
         refreshCommands(source, rule);
         return showRule(source, group, rule, operation);
@@ -456,13 +474,18 @@ public final class CarpetCommands {
         }
         if (!RuleModRequirements.canConfigure(rule)) {
             String key = Group.primary(rule).missingMessage();
-            if (rule == CarpetSettings.apothInvaderCataclysmDisabled) {
+            if (rule == CarpetSettings.commandSpark) {
+                key = "rules.spark_required";
+            } else if (rule == CarpetSettings.apothInvaderCataclysmDisabled) {
                 key = "rules.cataclysm_invader_required";
             } else if (rule == CarpetSettings.ceiGemCutAllowance && Group.CEI.loaded()) {
                 key = "rules.apoth_required";
             }
             source.sendFailure(CarpetLanguage.forSource(source).text(key));
             return false;
+        }
+        if (rule == CarpetSettings.ftbDefaultTeam) {
+            return FtbTeamCommands.setDefault(source, value, saveDefault);
         }
         if (rule == CarpetSettings.apothInvaderNoModWeapon
                 || rule == CarpetSettings.apothInvaderNoModArmor) {

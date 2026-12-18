@@ -34,7 +34,7 @@ public final class ClientRuleSync {
             CarpetSettings.creativeFlySpeed,
             CarpetSettings.creativeFlyDrag,
             CarpetSettings.creativeNoClip,
-            CarpetSettings.allowExtendedMaxHealth,
+            CarpetSettings.infernalMobsBossBar,
             CarpetSettings.apothBossSpawnerBreakable,
             CarpetSettings.smoothClientAnimations,
             CarpetSettings.stackableShulkerBoxes,

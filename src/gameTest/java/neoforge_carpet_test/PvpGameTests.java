@@ -1,6 +1,7 @@
 package neoforge_carpet_test;
 
 import com.mojang.authlib.GameProfile;
+import com.mojang.authlib.properties.Property;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
@@ -11,7 +12,9 @@ import java.util.concurrent.TimeUnit;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.mixin.ConnectionChannelAccessor;
 import neoforge_carpet.settings.CarpetSettings;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -29,9 +32,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -329,6 +334,55 @@ public final class PvpGameTests {
         victim.invulnerableTime = 0;
         victim.setHealth(250);
         victim.setAbsorptionAmount(absorption);
+    }
+
+    @GameTest(template = "hopper_counter", batch = "player_head_drop")
+    public static void chargedCreeperDropsVictimHeads(GameTestHelper test) throws ReflectiveOperationException {
+        var level = test.getLevel();
+        var charged = EntityType.CREEPER.create(level);
+        var ordinary = EntityType.CREEPER.create(level);
+        charged.thunderHit(level, EntityType.LIGHTNING_BOLT.create(level));
+        var blast = level.damageSources().explosion(charged, charged);
+        var rule = CarpetSettings.playerHeadDrop;
+        boolean previous = rule.value();
+        try {
+            rule.applyForSession(false);
+            checkHead(test, "HeadDisabled", blast, false);
+            run(test, "carpet playerHeadDrop true");
+            test.assertTrue(rule.value(), "Cannot enable /carpet playerHeadDrop");
+            checkHead(test, "HeadNormal", level.damageSources().explosion(ordinary, ordinary), false);
+            checkHead(test, "HeadMelee", level.damageSources().mobAttack(charged), false);
+            checkHead(test, "HeadOther", level.damageSources().explosion(null, charged), false);
+            checkHead(test, "HeadFirst", blast, true);
+            test.assertTrue(charged.canDropMobsSkull(), "Player head consumed the vanilla skull allowance");
+            charged.increaseDroppedSkulls();
+            checkHead(test, "HeadSecond", blast, true);
+        } finally {
+            rule.applyForSession(previous);
+        }
+        test.succeed();
+    }
+
+    private static void checkHead(GameTestHelper test, String name, DamageSource source, boolean expected)
+            throws ReflectiveOperationException {
+        var victim = player(test, name, "en_us");
+        victim.setPos(test.absolutePos(new BlockPos(4, 1, 1)).getCenter());
+        var texture = new Property("textures", "e30=");
+        victim.getGameProfile().getProperties().put("textures", texture);
+        test.assertTrue(victim.hurt(source, 1000) && victim.isDeadOrDying(), "Expected lethal hit on " + name);
+        var drops = test.getLevel().getEntitiesOfClass(ItemEntity.class, victim.getBoundingBox().inflate(2),
+                item -> item.getItem().is(Items.PLAYER_HEAD));
+        try {
+            test.assertTrue(drops.size() == (expected ? 1 : 0), "Unexpected head count for " + name + ": " + drops.size());
+            if (!expected) return;
+            var stack = drops.getFirst().getItem();
+            var profile = stack.get(DataComponents.PROFILE);
+            test.assertTrue(stack.getCount() == 1 && profile != null && profile.id().orElseThrow().equals(victim.getUUID())
+                    && profile.name().orElseThrow().equals(name) && profile.properties().get("textures").contains(texture),
+                    "Player head lost the victim's identity or skin");
+        } finally {
+            drops.forEach(ItemEntity::discard);
+        }
     }
 
     private static ServerPlayer player(GameTestHelper test, String name, String language) throws ReflectiveOperationException {

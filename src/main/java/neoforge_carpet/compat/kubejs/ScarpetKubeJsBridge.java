@@ -10,7 +10,6 @@ import dev.latvian.mods.kubejs.script.KubeJSContext;
 import dev.latvian.mods.rhino.Context;
 import dev.latvian.mods.rhino.NativeJSON;
 import dev.latvian.mods.rhino.json.JsonParser;
-import neoforge_carpet.player.CarpetPlayer;
 import neoforge_carpet.script.CarpetContext;
 import neoforge_carpet.script.CarpetExpression;
 import neoforge_carpet.script.annotation.ScarpetFunction;
@@ -19,12 +18,10 @@ import neoforge_carpet.script.exception.InternalExpressionException;
 import neoforge_carpet.script.external.Vanilla;
 import neoforge_carpet.script.value.Value;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 public final class ScarpetKubeJsBridge {
     static final EventGroup EVENTS = EventGroup.of("ScarpetEvents");
@@ -62,16 +59,6 @@ public final class ScarpetKubeJsBridge {
             return result instanceof Value value ? value : Value.NULL;
         } finally {
             event.caller = null;
-        }
-    }
-
-    static void notifyOnLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && !(player instanceof CarpetPlayer) && !player.isFakePlayer()) {
-            var server = player.server;
-            var profile = player.getGameProfile();
-            if (server.isSingleplayerOwner(profile) || server.getPlayerList().getOps().get(profile) != null) {
-                player.sendSystemMessage(Component.literal("[Carpet]KubeJS已安装，允许JavaScript脚本替代Scarpet"));
-            }
         }
     }
 

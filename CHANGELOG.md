@@ -1,5 +1,34 @@
 # Changelog / 更新日志
 
+## 1.2.0 (2026-12-19)
+
+### English
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+#### Commands and server tools
+
+- Find mod rules under `/carpet <mod_id> <rule>`. Use `/carpet check` to check client compatibility. Existing rule keys still work in configuration files.
+- `/player` prevents other players and the console from controlling a real player. Self-control and fake player commands remain available. FTB Teams supports a default party and `/ftbteams joinDefaultTeam`.
+- Added permission rules for profiling, Spark and location queries. Dedicated servers now show the CARPET banner and version on load. The only automatic integration message on login is for Create.
+
+#### Gameplay and integrations
+
+- Added `fastSpawner`, `playerHeadDrop` and `bossMoreExperience`. Infernal Mobs supports per-spawn health caps and elite modifiers on boss bars.
+- Added Apotheosis Boss Guard, CEI gem cutting limits, Create train and ejector safeguards, and Sable teleport and assembly safeguards.
+- Optional rules reduce idle work for Create boilers, mechanical arms, funnels, pipes, moving deployers and Applied Generators flux cells. All six are off by default. Idle arms and funnels can take up to two extra ticks to resume after repeated misses.
+
+### 中文
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+- 联动规则统一使用 `/carpet <模组 ID> <规则>`，保留旧配置键。`/carpet check` 可检查客户端兼容性。
+- `/player` 禁止他人和控制台控制真实玩家，仍可控制自己和假人。FTB Teams 新增默认队伍及 `/ftbteams joinDefaultTeam`。
+- 新增性能分析、Spark 和定位指令权限。专用服加载完成后显示 CARPET 大字与版本。进服联动提示仅保留机械动力。
+- 新增快速刷怪笼、闪电苦力怕击杀玩家掉头颅、首领经验倍率。精英怪支持按生成时的规则设置生命上限，并在首领血条展示词条。
+- 新增神化首领防护、CEI 宝石切割限制、机械动力列车与弹射器保护，以及 Sable 传送和组装保护。
+- 锅炉、动力臂、漏斗、流体管网、动态机械手和 Applied Generators 能量单元可分别开启优化，默认全部关闭。动力臂和漏斗连续搜索失败后最多延迟 2 刻恢复。
+
 ## 1.2.0-rc1 (2026-12-14)
 
 ### English

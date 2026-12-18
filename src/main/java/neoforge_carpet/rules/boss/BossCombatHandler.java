@@ -14,6 +14,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -256,10 +257,10 @@ public final class BossCombatHandler {
         float before = boss.getHealth();
         double heal = BossCombatRules.healAmount(state(boss).initialMaxHealth, global);
         boss.setHealth((float) Math.min(boss.getMaxHealth(), before + heal));
-        sendHalfHealthTitle(boss, seconds(global.berserkDurationMs), boss.getHealth() - before);
+        sendHalfHealthTitle(boss, boss.getHealth() - before);
     }
 
-    private static void sendHalfHealthTitle(LivingEntity boss, String duration, float healed) {
+    private static void sendHalfHealthTitle(LivingEntity boss, float healed) {
         if (!(boss.level() instanceof ServerLevel bossLevel)) {
             return;
         }
@@ -268,15 +269,16 @@ public final class BossCombatHandler {
         if (audience == null) {
             return;
         }
-        String recovered = String.format(Locale.ROOT, "%.1f", healed);
+        String recovered = String.format(Locale.ROOT, "%.1f", healed).replaceFirst("\\.0$", "");
         for (ServerPlayer player : audience.players()) {
             if (dragon || player.distanceToSqr(boss) <= TITLE_RANGE_SQUARED) {
                 CarpetLanguage language = CarpetLanguage.forPlayer(player);
                 player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 10));
                 player.connection.send(new ClientboundSetSubtitleTextPacket(
-                        language.text("boss_guard.half_subtitle", duration, recovered).withStyle(ChatFormatting.GOLD)));
-                player.connection.send(new ClientboundSetTitleTextPacket(
-                        language.text("boss_guard.half_title", boss.getDisplayName()).withStyle(ChatFormatting.RED)));
+                        language.text("boss_guard.half_subtitle", boss.getDisplayName(), recovered)
+                                .withStyle(ChatFormatting.GOLD)));
+                // Vanilla starts the subtitle timer only when it receives a title.
+                player.connection.send(new ClientboundSetTitleTextPacket(Component.empty()));
             }
         }
     }

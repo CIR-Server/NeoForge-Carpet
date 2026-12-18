@@ -137,6 +137,8 @@ public final class PortGameTests {
         ServerLevel level = test.getLevel();
         var channel = new EmbeddedChannel();
         ServerPlayer player = mockConnectedPlayer(test.getLevel(), "CreativeClipTest", channel);
+        // A full player tick can send optional mod packets (e.g. Twilight Forest movement sync).
+        NetworkRegistry.configureMockConnection(player.connection.getConnection());
         BlockPos wall = new BlockPos(2, 2, 2);
         test.setBlock(wall, Blocks.STONE);
         test.setBlock(wall.above(), Blocks.STONE);
@@ -1345,8 +1347,7 @@ public final class PortGameTests {
             @Override
             public void sendSystemMessage(Component message) {
                 String text = message.getString();
-                if (text.startsWith("[Carpet] 检测到已安装机械动力")
-                        || text.startsWith("[Carpet] 检测到 Create CIR Addition")
+                if (text.startsWith("[Carpet]") || text.startsWith("[CIR Addition] 检测到 NeoForge Carpet")
                         || text.startsWith("并支持追踪动态结构实体")
                         || text.startsWith("详情请访问")
                         || text.startsWith("启用回收垃圾桶多批次")) {
@@ -1369,8 +1370,7 @@ public final class PortGameTests {
 
         var mods = ModList.get();
         boolean create = mods.isLoaded("create");
-        boolean cirAddition = mods.isLoaded("create_cir_addition");
-        int expectedCount = (create ? 3 : 0) + (cirAddition ? 2 : 0);
+        int expectedCount = create ? 1 : 0;
         test.startSequence().thenWaitUntil(() ->
                 test.assertTrue(System.nanoTime() - loggedInAt >= delay, "Waiting for delayed Create notices"))
                 .thenExecuteAfter(4, () -> {
@@ -1379,17 +1379,13 @@ public final class PortGameTests {
                         test.assertTrue(notices.stream().allMatch(notice -> notice.receivedAt() - joinedAt >= delay),
                                 "A Create integration notice arrived before the delay elapsed");
                         if (create) {
-                            test.assertTrue(notices.get(1).text().getString().contains("列车时刻表保护"),
+                            test.assertTrue(notices.getFirst().text().getString().contains("列车时刻表保护"),
                                     "Create integration notice was not localized");
-                            Component message = notices.get(2).text();
+                            Component message = notices.getFirst().text();
                             test.assertTrue(message.visit((style, text) -> Optional.ofNullable(style.getClickEvent())
                                             .filter(click -> click.getAction() == ClickEvent.Action.OPEN_URL
                                                     && click.getValue().equals("https://github.com/CIR-Server/NeoForge-Carpet")),
                                     Style.EMPTY).isPresent(), "Create integration notice lost its GitHub link");
-                        }
-                        if (cirAddition) {
-                            test.assertTrue(notices.getLast().text().getString().contains("启用回收垃圾桶多批次"),
-                                    "Create CIR Addition integration notice was missing");
                         }
                     } finally {
                         players.remove(viewer);

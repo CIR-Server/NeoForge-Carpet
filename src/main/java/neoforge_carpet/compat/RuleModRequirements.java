@@ -24,6 +24,7 @@ public final class RuleModRequirements {
         GENERAL(""),
         CDG("createdieselgenerators", "cdg", "createDiesel", "cdg"),
         CREATE("create", "create", "create"),
+        APPGEN("appgen", "appgen", "appgen"),
         APOTH("apotheosis", "apoth", "apoth"),
         COE("createoreexcavation", "coe", "coe"),
         CEI("create_enchantment_industry", "cei", "cei"),
@@ -31,6 +32,7 @@ public final class RuleModRequirements {
         CCA("createaddition", "cca", "cca"),
         CARRY_ON("carryon", "carryon", "carryOn"),
         FTB_TEAMS("ftbteams"),
+        INFERNAL("infernalmobs", "infernalMobs", "infernalMobs"),
         SABLE("sable", "sable", "sable"),
         WORLD_EDIT("worldedit");
 
@@ -65,10 +67,12 @@ public final class RuleModRequirements {
                 case COE -> "rules.createoreexcavation_required";
                 case WORLD_EDIT -> "rules.worldedit_required";
                 case CARRY_ON -> "rules.carryon_required";
+                case INFERNAL -> "rules.infernalmobs_required";
                 case FTB_TEAMS -> "rules.ftbteams_required";
                 case CEI -> "rules.cei_required";
                 case CIR -> "rules.cir_required";
                 case CREATE -> "rules.create_required";
+                case APPGEN -> "rules.appgen_required";
                 case SABLE -> "rules.sable_required";
                 case APOTH -> "rules.apoth_required";
                 case GENERAL -> "rules.unknown_rule";
@@ -95,6 +99,9 @@ public final class RuleModRequirements {
         }
 
         public String leaf(Setting<?> rule) {
+            if (rule == CarpetSettings.ftbDefaultTeam) {
+                return "setDefaultTeam";
+            }
             if (rule == CarpetSettings.allowWorldEditInSurvival) {
                 return "allowInSurvival";
             }
@@ -106,6 +113,9 @@ public final class RuleModRequirements {
         }
 
         public boolean contains(Setting<?> rule) {
+            if (rule == CarpetSettings.maxHealthBreakLimit) {
+                return this == primary(rule);
+            }
             return shared(rule.name) ? this == CREATE || this == SABLE : OWNERS.get(rule.name) == this;
         }
 
@@ -114,6 +124,10 @@ public final class RuleModRequirements {
         }
 
         public static Group primary(Setting<?> rule) {
+            // The health cap remains useful without Infernal Mobs. Keep the old flat command then.
+            if (rule == CarpetSettings.maxHealthBreakLimit && INFERNAL.loaded()) {
+                return INFERNAL;
+            }
             if (shared(rule.name)) {
                 return CREATE.loaded() ? CREATE : SABLE.loaded() ? SABLE : GENERAL;
             }
@@ -122,7 +136,7 @@ public final class RuleModRequirements {
 
         private static Group classify(String name) {
             return switch (name) {
-                case "fakePlayerJoinTeams" -> FTB_TEAMS;
+                case "fakePlayerJoinTeams", "ftbDefaultTeam" -> FTB_TEAMS;
                 case "allowWorldEditInSurvival", "allowCompassTp" -> WORLD_EDIT;
                 case "physicsStructureBedsDisabled" -> SABLE;
                 default -> {
@@ -172,6 +186,9 @@ public final class RuleModRequirements {
         }
         if (ruleName.equals("ceiGemCutAllowance")) {
             return List.of("create", "create_enchantment_industry", "apotheosis");
+        }
+        if (ruleName.equals("commandSpark")) {
+            return List.of("spark");
         }
         Group group = OWNERS.getOrDefault(ruleName, Group.GENERAL);
         return switch (group) {

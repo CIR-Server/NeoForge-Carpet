@@ -30,7 +30,7 @@ public final class CarpetSettings {
     private static final List<String> CLIENT = List.of("client");
     private static final List<String> SCARPET = List.of("scarpet");
     private static final List<String> BOT = List.of("command", "bot");
-    private static final String[] MOD_COMMAND_PERMISSION_OPTIONS = {"true", "op", "1", "2", "3", "4"};
+    private static final String[] MOD_COMMAND_PERMISSION_OPTIONS = {"true", "ops", "1", "2", "3", "4"};
     public static final String NO_PLAYER_NAME_AFFIX = "#none";
 
     // Existing NeoForge Carpet rules. Key names are unchanged so stored configs survive.
@@ -65,8 +65,11 @@ public final class CarpetSettings {
     public static final Setting<String> fakePlayerClearInventory =
             Setting.text("fakePlayerClearInventory", COMMAND, "rules.fake_inventory_clear_description",
                     "firstSpawn", true, "false", "firstSpawn", "true");
+    public static final String NO_DEFAULT_TEAM = "#none";
+    public static final Setting<String> ftbDefaultTeam =
+            Setting.text("ftbDefaultTeam", COMMAND, "rules.ftb_default_team", NO_DEFAULT_TEAM, false, NO_DEFAULT_TEAM);
     public static final Setting<String> fakePlayerJoinTeams =
-            Setting.permission("fakePlayerJoinTeams", BOT, "rules.fake_player_join_teams", "op",
+            Setting.permission("fakePlayerJoinTeams", BOT, "rules.fake_player_join_teams", "ops",
                     MOD_COMMAND_PERMISSION_OPTIONS);
     public static final Setting<String> fakePlayerNamePrefix =
             Setting.text("fakePlayerNamePrefix", BOT, "rules.fake_name_prefix_description",
@@ -155,6 +158,18 @@ public final class CarpetSettings {
     public static final Setting<String> commandDynamicQuery =
             Setting.text("commandDynamicQuery", COMMAND, "rules.command_dynamic_query", "true",
                     true, "true", "ops", "1", "2", "3", "4");
+    public static final Setting<Boolean> createBetterMechanicalArm =
+            Setting.bool("createBetterMechanicalArm", List.of("optimization", "create"), "rules.better_mechanical_arm", false);
+    public static final Setting<Boolean> createBetterFunnel =
+            Setting.bool("createBetterFunnel", List.of("optimization", "create"), "rules.better_funnel", false);
+    public static final Setting<Boolean> createBetterFluidNetwork =
+            Setting.bool("createBetterFluidNetwork", List.of("optimization", "create"), "rules.better_fluid_network", false);
+    public static final Setting<Boolean> createBetterMovingDeployer =
+            Setting.bool("createBetterMovingDeployer", List.of("optimization", "create"), "rules.better_moving_deployer", false);
+    public static final Setting<Boolean> appgenBetterFluxCell =
+            Setting.bool("appgenBetterFluxCell", List.of("optimization", "appgen"), "rules.appgen_better_flux_cell", false);
+    public static final Setting<Boolean> createBetterBoiler =
+            Setting.bool("createBetterBoiler", List.of("optimization", "create"), "rules.create_better_boiler", false);
     public static final Setting<Boolean> createTrainIntersectionProtection =
             Setting.bool("createTrainIntersectionProtection", List.of("feature", "create"),
                     "rules.create_train_intersection_protection", false);
@@ -257,6 +272,8 @@ public final class CarpetSettings {
     public static final Setting<String> apothInvaderNoModArmor =
             Setting.text("apothInvaderNoModArmor", APOTHEOSIS,
                     "rules.apoth_invader_no_mod_armor", "false", false, "false", "true");
+    public static final Setting<Boolean> playerHeadDrop =
+            Setting.bool("playerHeadDrop", FEATURE, "rules.player_head_drop", false);
     public static final Setting<Boolean> thunderstormCreeperSpawn =
             Setting.bool("thunderstormCreeperSpawn", List.of("feature"),
                     "rules.thunderstorm_creeper_spawn", false);
@@ -269,9 +286,17 @@ public final class CarpetSettings {
     public static final Setting<Boolean> oreDropLimit =
             Setting.bool("oreDropLimit", List.of("feature"),
                     "rules.ore_drop_limit", true);
-    public static final Setting<Boolean> allowExtendedMaxHealth =
-            Setting.bool("allowExtendedMaxHealth", List.of("feature"),
-                    "rules.allow_extended_max_health", false);
+    public static final Setting<Boolean> infernalMobsBossBar =
+            Setting.bool("infernalMobsBossBar", List.of("client", "infernalmobs"), "rules.infernal_boss_bar", true);
+    public static final Setting<String> maxHealthBreakLimit =
+            Setting.text("maxHealthBreakLimit", FEATURE, "rules.max_health_break_limit", "false", true,
+                    "true", "4096", "2048", "false");
+    public static final Setting<String> bossMoreExperience =
+            Setting.text("bossMoreExperience", FEATURE, "rules.boss_more_experience", "false", true,
+                    "false", "2x", "4x", "8x", "16x");
+    public static final Setting<String> commandSpark =
+            Setting.permission("commandSpark", COMMAND, "rules.command_spark", "ops",
+                    "true", "ops", "1", "2", "3", "4");
     public static final Setting<Boolean> ironGolemRandomArmor =
             Setting.bool("ironGolemRandomArmor", List.of("feature"),
                     "rules.iron_golem_random_armor", false);
@@ -310,7 +335,8 @@ public final class CarpetSettings {
     public static final Setting<Boolean> lifeTimeTrackerConsidersMobcap =
             Setting.bool("lifeTimeTrackerConsidersMobcap", COMMAND, "rules.lifetime_considers_mobcap", false);
     public static final Setting<String> commandProfile =
-            Setting.permission("commandProfile", COMMAND, "rules.command_profile_description", "true");
+            Setting.permission("commandProfile", COMMAND, "rules.command_profile_description", "1",
+                    "true", "ops", "1", "2", "3", "4");
     public static final Setting<String> commandInfo =
             Setting.permission("commandInfo", COMMAND, "rules.command_info_description", "true");
     public static final Setting<String> commandPerimeterInfo =
@@ -326,10 +352,10 @@ public final class CarpetSettings {
             Setting.text("commandLocate", COMMAND, "rules.command_locate_description", "ops", true,
                     "true", "ops", "4", "3", "2", "1");
     public static final Setting<String> coeLocate =
-            Setting.permission("coeLocate", List.of("command", "create"), "rules.coe_locate", "op",
+            Setting.permission("coeLocate", List.of("command", "create"), "rules.coe_locate", "ops",
                     MOD_COMMAND_PERMISSION_OPTIONS);
     public static final Setting<String> cdgOilLocate =
-            Setting.permission("cdgOilLocate", List.of("command", "create"), "rules.cdg_oil_locate", "op",
+            Setting.permission("cdgOilLocate", List.of("command", "create"), "rules.cdg_oil_locate", "ops",
                     MOD_COMMAND_PERMISSION_OPTIONS);
     public static final Setting<Integer> perfPermissionLevel =
             Setting.integer("perfPermissionLevel", CREATIVE, "rules.perf_permission_level_description", 4, 0, 4, "2", "4");
@@ -452,6 +478,8 @@ public final class CarpetSettings {
             Setting.bool("renewableSponges", FEATURE, "rules.renewable_sponges_description", false);
     public static final Setting<Boolean> desertShrubs =
             Setting.bool("desertShrubs", FEATURE, "rules.desert_shrubs_description", false);
+    public static final Setting<String> fastSpawner =
+            Setting.text("fastSpawner", SURVIVAL, "rules.fast_spawner", "false", true, "false", "2x", "4x");
     public static final Setting<Boolean> moreLightning =
             Setting.bool("moreLightning", SURVIVAL, "rules.more_lightning_description", false);
     public static final Setting<Boolean> summonNaturalLightning =
@@ -524,6 +552,7 @@ public final class CarpetSettings {
             byName.put(rule.name.toLowerCase(Locale.ROOT), rule);
             categories.addAll(rule.categories);
         }
+        byName.put("allowextendedmaxhealth", maxHealthBreakLimit);
         BY_NAME = Map.copyOf(byName);
         RULE_CATEGORIES = List.copyOf(categories);
     }
@@ -592,7 +621,17 @@ public final class CarpetSettings {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void bind(ModConfigSpec.Builder builder, Setting<?> rule) {
         String comment = englishDescription(rule);
-        if (rule.defaultValue instanceof Boolean) {
+        if (rule == maxHealthBreakLimit) {
+            // Keep the old TOML key. RC2 wrote booleans, and admins may enter unquoted limits.
+            ModConfigSpec.ConfigValue<Object> value = builder.comment(comment)
+                    .define("allowExtendedMaxHealth", (Object) "false",
+                            option -> maxHealthBreakLimit.acceptsForConfig(String.valueOf(option)));
+            var read = guarded(value, "false");
+            maxHealthBreakLimit.bind(() -> maxHealthBreakLimit.parse(String.valueOf(read.get())), applied -> {
+                value.set(applied);
+                value.save();
+            });
+        } else if (rule.defaultValue instanceof Boolean) {
             boolean defaultValue = (Boolean) rule.defaultValue;
             ModConfigSpec.BooleanValue value = builder.comment(comment).define(rule.name, defaultValue);
             ((Setting<Boolean>) rule).bind(guarded(value, defaultValue), applied -> {
@@ -628,13 +667,41 @@ public final class CarpetSettings {
             String defaultValue = (String) rule.defaultValue;
             ModConfigSpec.ConfigValue<String> value = builder.comment(comment)
                     .define(rule.name, defaultValue,
-                            option -> option instanceof String text && rule.acceptsForConfig(text));
+                            option -> option instanceof String text && rule.acceptsForConfig(storedOption(rule, text)));
             var setting = (Setting<String>) rule;
             var read = guarded(value, defaultValue);
-            setting.bind(setting.strictOptions() ? () -> setting.parse(read.get()) : read, applied -> {
+            setting.bind(setting.strictOptions() ? () -> setting.parse(storedOption(rule, read.get())) : read, applied -> {
                 value.set(applied);
                 value.save();
             });
+        }
+    }
+
+    // Only accept retired /profile levels when reading an older TOML. Do not
+    // let NeoForge reset a previously disabled command to the new level 1 default.
+    private static String storedOption(Setting<?> rule, String raw) {
+        if (rule != commandProfile) return raw;
+        return switch (raw.strip().toLowerCase(Locale.ROOT)) {
+            case "0" -> "true";
+            case "false" -> "4";
+            default -> raw;
+        };
+    }
+
+    /** Migrate the active server config once, including a world's own override if present. */
+    public static void migrateLegacyPermissions(ModConfigSpec config) {
+        boolean changed = false;
+        for (var rule : List.of(fakePlayerJoinTeams, coeLocate, cdgOilLocate, commandProfile)) {
+            ModConfigSpec.ConfigValue<String> stored = config.getValues().get(rule.name);
+            String current = stored.get();
+            String normalized = rule.parse(storedOption(rule, current));
+            if (!normalized.equals(current)) {
+                stored.set(normalized);
+                changed = true;
+            }
+        }
+        if (changed) {
+            config.save();
         }
     }
 
