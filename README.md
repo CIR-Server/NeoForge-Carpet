@@ -420,6 +420,7 @@ Use `/carpet list bot` for bot actions and `/carpet list fakePlayer` to search b
 | `summonNaturalLightning` | 召唤自然效果的闪电 — Gives command-summoned lightning the side effects of natural lightning. <br> 让指令召唤的闪电具有自然闪电的附带效果。 | `true` / `false` (`false`) | Fabric Carpet |
 | `thickFungusGrowth` | 粗壮下界菌 — Bone meal can grow fungi on a 3×3 base. `random` uses a 6% chance. <br> 用骨粉可将菌类催生成 3×3 底座，`random` 的概率为 6%。 | `false` / `random` / `all` (`false`) | Fabric Carpet |
 | `thunderstormCreeperLightning` | 雷雨雷击苦力怕 — 玩家 64 格内的自然落雷有 30% 概率改为命中该玩家 16 格内头顶无遮挡的苦力怕。避雷针优先，指令召唤保留原坐标。 <br> Natural lightning within 64 blocks of a player has a 30% chance to target an exposed creeper within 16 blocks of that player. Lightning rods take priority. Summoned bolts keep their coordinates. | `true` / `false` (`false`) | 原创 / Original |
+| `enderDragonMobDamage` | 允许其他生物伤害末影龙。闪电苦力怕直接炸死末影龙时可掉落龙首，遵循原版生物头颅掉落限制。<br> Mobs can damage the Ender Dragon. A charged creeper can drop a dragon head on a direct kill, subject to vanilla mob skull limits. | `true` / `false` (`false`) | 原创 / Original |
 | `playerHeadDrop` | 玩家头颅掉落 — 每名被闪电苦力怕直接炸死的玩家掉落一个自己的头颅，不占用原版生物头颅掉落名额。<br> Each player killed directly by a charged creeper explosion drops their own head, independently of vanilla mob skull drops. | `true` / `false` (`false`) | 原创 / Original |
 | `thunderstormCreeperSpawn` | 雷雨闪电苦力怕 — 雷雨天自然生成的苦力怕有 25% 概率带电。 <br> During thunderstorms, each naturally spawned creeper has a 25% chance to be charged. | `true` / `false` (`false`) | 原创 / Original |
 | `tickSyncedWorldBorders` | 按游戏刻移动世界边界 — Makes world border movement advance with game time. <br> 让世界边界按游戏时间移动。 | `true` / `false` (`false`) | Fabric Carpet |
@@ -624,7 +625,7 @@ Players can use `/ftbteams joinDefaultTeam` to join the configured party silentl
 | 命令路径 / Command path | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `infernalmobs maxHealthBreakLimit` | Only newly spawned bosses use the selected cap. `true` raises it to 65,536. Existing bosses keep their cap across rule changes and reloads. <br> 只调整新生成首领的生命上限。`true` 最高 65536，`false` 沿用原版 1024。切换规则或重载存档不改变已有首领的上限。 | `true` / `4096` / `2048` / `false` (`false`) | 原创 / Original |
-| `infernalmobs bossBar` | Show elite modifiers with the active boss bar for withers, the Ender Dragon and supported modded bosses, including Cataclysm and Twilight Forest. Requires Carpet on both sides. <br> 精英凋灵、末影龙及灾变、暮色森林等模组首领的词条跟随原血条显示，保留模组自绘血条。需双端安装。 | `true` / `false` (`true`) | 原创 / Original |
+| `infernalmobs bossBar` | Keep the original boss bars and rage meters for withers, the Ender Dragon and supported modded bosses, including Cataclysm and Twilight Forest. Show a colored rarity prefix and one set of modifiers per boss below all bars. Requires Carpet on both sides. <br> 精英凋灵、末影龙及灾变、暮色森林等模组首领保留原有血条和怒气槽，名称前显示彩色稀有度，所有血条下方每只首领显示一组词条。需双端安装。 | `true` / `false` (`true`) | 原创 / Original |
 
 `infernalMobs` is an alias for `infernalmobs`. Without Infernal Mobs, use `/carpet maxHealthBreakLimit`. Existing `allowExtendedMaxHealth` settings are read from the same TOML key.
 

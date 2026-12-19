@@ -1,30 +1,28 @@
 package neoforge_carpet.client;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import neoforge_carpet.NeoForgeCarpet;
 import neoforge_carpet.mixin.client.BossHealthOverlayAccess;
 import neoforge_carpet.network.ClientRuleCache;
 import neoforge_carpet.network.InfernalBossPayload;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 
-@EventBusSubscriber(modid = NeoForgeCarpet.MOD_ID, value = Dist.CLIENT)
 public final class InfernalBossOverlay {
     // The vanilla event is the lifetime of a bar. The value holds no entity or world reference.
     private static final Map<LerpingBossEvent, Decoration> BARS = new WeakHashMap<>();
@@ -47,7 +45,7 @@ public final class InfernalBossOverlay {
         var active = overlay().neoforgeCarpet$events();
         for (var entry : BARS.entrySet()) {
             var view = entry.getValue();
-            if (view.entityId.equals(target.getUUID()) && active.get(view.getId()) == entry.getKey()) return true;
+            if (view.entityId.equals(target.getUUID()) && active.get(entry.getKey().getId()) == entry.getKey()) return true;
         }
         return false;
     }
@@ -66,60 +64,130 @@ public final class InfernalBossOverlay {
         if (!payload.entityId().equals(payload.barId())) {
             events.remove(payload.entityId());
         }
-        BARS.put(vanilla, new Decoration(payload.barId(), payload.entityId(), payload.modifiers().strip().split("\\s+")));
+        BARS.put(vanilla, new Decoration(payload.entityId(), payload.modifiers().strip().split("\\s+")));
     }
 
     public static void clear() {
         BARS.clear();
     }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
-    public static void render(CustomizeGuiOverlayEvent.BossEventProgress event) {
-        if (!nativeBarsEnabled || BARS.isEmpty() || !ClientRuleCache.bool("infernalMobsBossBar", false)) {
-            return;
-        }
-        var vanilla = event.getBossEvent();
-        var view = BARS.get(vanilla);
-        if (view == null) {
-            return;
-        }
-        var graphics = event.getGuiGraphics();
-        var font = Minecraft.getInstance().font;
-        int center = event.getX() + 91;
-        int y = event.getY();
-        if (event.getIncrement() <= 0) return;
-        if (!event.isCanceled()) {
-            view.setProgress(vanilla.getProgress());
-            event.setCanceled(true);
-            overlay().neoforgeCarpet$drawBar(graphics, event.getX(), y, view);
-            graphics.drawCenteredString(font, view.title(vanilla.getName()), center, y - 9, 0xFFFFFF);
-        }
-        // Custom renderers (Cataclysm, Twilight Forest) cancel after drawing their own bar.
-        int textY = y + Math.max(8, event.getIncrement() - font.lineHeight - 1);
-        int offset = 0;
-        for (var line : view.lines(graphics.guiWidth())) {
-            graphics.drawCenteredString(font, line, center, textY + offset, 0xFFFFFF);
-            offset += font.lineHeight + 1;
-        }
-        event.setIncrement(event.getIncrement() + offset);
+    public static boolean enabled() {
+        return nativeBarsEnabled && !BARS.isEmpty() && ClientRuleCache.bool("infernalMobsBossBar", false);
     }
 
-    private static final class Decoration extends BossEvent {
+    // A single render pass owns the temporary titles. Never rename an entity or edit the event map.
+    public static final class Frame implements AutoCloseable {
+        private final Map<UUID, Group> groups = new LinkedHashMap<>();
+        private int bottom;
+
+        public Collection<LerpingBossEvent> arrange(Collection<LerpingBossEvent> bars) {
+            for (var bar : bars) {
+                var view = BARS.get(bar);
+                if (view == null) continue;
+                var group = groups.computeIfAbsent(view.entityId, id -> new Group());
+                group.add(bar, view);
+            }
+            if (groups.isEmpty()) return bars;
+            // Keep secondary gauges beside their boss even if their ADD packets were interleaved.
+            List<LerpingBossEvent> ordered = new ArrayList<>(bars.size());
+            for (var bar : bars) {
+                var view = BARS.get(bar);
+                if (view == null) {
+                    ordered.add(bar);
+                    continue;
+                }
+                var group = groups.get(view.entityId);
+                if (bar == group.bars.getFirst()) group.appendTo(ordered);
+            }
+            return ordered;
+        }
+
+        public void record(CustomizeGuiOverlayEvent.BossEventProgress event) {
+            int step = event.getIncrement();
+            if (step <= 0) return;
+            // Cataclysm renders inside the event, cancels vanilla, and has a frame extending
+            // up to seven pixels beyond its nominal row. Include unrelated bars in the layout.
+            int padding = event.isCanceled() ? (step >= 25 ? 8 : 0) : -9;
+            bottom = Math.max(bottom, event.getY() + Math.max(9, step + padding));
+            var bar = event.getBossEvent();
+            var view = BARS.get(bar);
+            if (view != null) {
+                var group = groups.get(view.entityId);
+                if (group != null && bar == group.primary) group.visible = true;
+            }
+        }
+
+        public void draw(GuiGraphics graphics) {
+            var font = Minecraft.getInstance().font;
+            int width = graphics.guiWidth();
+            int y = bottom;
+            for (var group : groups.values()) {
+                if (!group.visible) continue;
+                for (var line : group.view.lines(width)) {
+                    graphics.drawCenteredString(font, line, width / 2, y, 0xFFFFFF);
+                    y += font.lineHeight + 1;
+                }
+                y += 2;
+            }
+        }
+
+        @Override
+        public void close() {
+            for (var group : groups.values()) {
+                if (group.primary != null && group.primary.getName() == group.title) {
+                    group.primary.setName(group.original);
+                }
+            }
+        }
+    }
+
+    private static final class Group {
+        final List<LerpingBossEvent> bars = new ArrayList<>(2);
+        LerpingBossEvent primary;
+        Decoration view;
+        Component original;
+        Component title;
+        boolean visible;
+
+        void add(LerpingBossEvent bar, Decoration decoration) {
+            bars.add(bar);
+            // Both Maledictus and Ancient Remnant send a separate, normally untitled meter.
+            if (primary != null || bar.getName().getContents() instanceof TranslatableContents text
+                    && "rage_meter".equals(text.getKey())) return;
+            primary = bar;
+            view = decoration;
+        }
+
+        void appendTo(List<LerpingBossEvent> ordered) {
+            if (primary != null) {
+                original = primary.getName();
+                title = view.title(original);
+                primary.setName(title);
+                ordered.add(primary);
+            }
+            for (var bar : bars) {
+                if (bar != primary) ordered.add(bar);
+            }
+        }
+    }
+
+    private static final class Decoration {
         private final List<Component> rows = new ArrayList<>();
         private final Component tier;
         private Component original;
+        private Component decorated;
         private final List<FormattedCharSequence> wrapped = new ArrayList<>();
         private int lastWidth;
         private net.minecraft.locale.Language language;
 
         private final UUID entityId;
 
-        Decoration(UUID id, UUID entityId, String[] mods) {
-            super(id, Component.empty(), mods.length <= 5 ? BossBarColor.GREEN
-                    : mods.length <= 10 ? BossBarColor.YELLOW : BossBarColor.RED, BossBarOverlay.PROGRESS);
+        Decoration(UUID entityId, String[] mods) {
             this.entityId = entityId;
             String rarity = mods.length <= 5 ? "rare" : mods.length <= 10 ? "ultra" : "infernal";
-            tier = Component.translatable("translation.infernalmobs:" + rarity + "Class");
+            var color = mods.length <= 5 ? ChatFormatting.GREEN
+                    : mods.length <= 10 ? ChatFormatting.YELLOW : ChatFormatting.RED;
+            tier = Component.translatable("translation.infernalmobs:" + rarity + "Class").withStyle(color);
             for (int i = 0; i < mods.length; i += 5) {
                 MutableComponent row = Component.empty();
                 for (int j = i; j < Math.min(i + 5, mods.length); j++) {
@@ -148,9 +216,10 @@ public final class InfernalBossOverlay {
         Component title(Component current) {
             if (original != current) {
                 original = current;
-                setName(tier.copy().append(" ").append(current));
+                // Only the prefix is colored. Custom renderers can still recolor the root.
+                decorated = Component.empty().append(tier).append(" ").append(current);
             }
-            return getName();
+            return decorated;
         }
     }
 }

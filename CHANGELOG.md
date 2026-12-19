@@ -1,5 +1,35 @@
 # Changelog / 更新日志
 
+## 1.2.1 (2026-12-19)
+
+### English
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+#### Boss bar fixes
+
+- Fixed duplicate Infernal Mobs modifiers and text overlapping custom boss bars. Each elite boss now shows its modifiers once, below the full stack of bars.
+- Restored the original spacing between Cataclysm health and rage bars. Rarity prefixes use green, yellow or red while the boss name keeps its original color.
+- Update both the client and server to use the corrected `/carpet infernalmobs bossBar` layout.
+
+#### New rule
+
+- `/carpet enderDragonMobDamage true` lets other mobs damage the Ender Dragon. A direct kill by a charged creeper can drop one dragon head, subject to vanilla loot and skull limits. Disabled by default.
+
+### 中文
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+#### 血条显示修复
+
+- 修复精英怪词条重复显示、遮挡模组血条的问题。每个精英 BOSS 的词条只显示一次，统一排在所有血条下方。
+- 恢复灾变 BOSS 主血条与怒气槽的原有间距。稀有度前缀分别用绿色、黄色和红色显示，保留 BOSS 名称原有颜色。
+- 使用 `/carpet infernalmobs bossBar` 时，请同步更新客户端和服务端，以获得修复后的显示效果。
+
+#### 新增规则
+
+- `/carpet enderDragonMobDamage true` 允许其他生物伤害末影龙。闪电苦力怕直接炸死末影龙时可掉落一个龙首，遵循原版生物战利品和头颅掉落限制。默认关闭。
+
 ## 1.2.0 (2026-12-19)
 
 ### English

@@ -272,6 +272,8 @@ public final class CarpetSettings {
     public static final Setting<String> apothInvaderNoModArmor =
             Setting.text("apothInvaderNoModArmor", APOTHEOSIS,
                     "rules.apoth_invader_no_mod_armor", "false", false, "false", "true");
+    public static final Setting<Boolean> enderDragonMobDamage =
+            Setting.bool("enderDragonMobDamage", FEATURE, "rules.ender_dragon_mob_damage", false);
     public static final Setting<Boolean> playerHeadDrop =
             Setting.bool("playerHeadDrop", FEATURE, "rules.player_head_drop", false);
     public static final Setting<Boolean> thunderstormCreeperSpawn =

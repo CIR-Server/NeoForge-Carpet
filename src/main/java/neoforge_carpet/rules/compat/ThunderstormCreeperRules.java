@@ -7,12 +7,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ResolvableProfile;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
@@ -30,20 +32,31 @@ public final class ThunderstormCreeperRules {
 
     public static void register() {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, ThunderstormCreeperRules::onFinalizeSpawn);
-        NeoForge.EVENT_BUS.addListener(ThunderstormCreeperRules::onPlayerDrops);
+        NeoForge.EVENT_BUS.addListener(ThunderstormCreeperRules::onChargedCreeperDrops);
     }
 
-    private static void onPlayerDrops(LivingDropsEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !CarpetSettings.playerHeadDrop.value()
+    private static void onChargedCreeperDrops(LivingDropsEvent event) {
+        var victim = event.getEntity();
+        if (!(victim instanceof ServerPlayer || victim instanceof EnderDragon)
                 || !(event.getSource().getDirectEntity() instanceof Creeper creeper)
                 || !creeper.isPowered() || !event.getSource().is(DamageTypeTags.IS_EXPLOSION)) {
             return;
         }
 
-        // Each victim contributes one head without consuming the vanilla mob skull allowance.
-        ItemStack head = new ItemStack(Items.PLAYER_HEAD);
-        head.set(DataComponents.PROFILE, new ResolvableProfile(player.getGameProfile()));
-        ItemEntity drop = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), head);
+        ItemStack head;
+        if (victim instanceof ServerPlayer player) {
+            if (!CarpetSettings.playerHeadDrop.value()) return;
+            // Player drops remain independent of the creeper's vanilla mob skull allowance.
+            head = new ItemStack(Items.PLAYER_HEAD);
+            head.set(DataComponents.PROFILE, new ResolvableProfile(player.getGameProfile()));
+        } else {
+            if (!CarpetSettings.enderDragonMobDamage.value() || !creeper.canDropMobsSkull()
+                    || !victim.level().getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)
+                    || event.getDrops().stream().anyMatch(drop -> drop.getItem().is(Items.DRAGON_HEAD))) return;
+            creeper.increaseDroppedSkulls();
+            head = new ItemStack(Items.DRAGON_HEAD);
+        }
+        ItemEntity drop = new ItemEntity(victim.level(), victim.getX(), victim.getY(), victim.getZ(), head);
         drop.setDefaultPickUpDelay();
         event.getDrops().add(drop);
     }
