@@ -51,7 +51,7 @@ public final class ClientAndIntegrationCommandGameTests {
                     default -> Integer.parseInt(mode);
                 };
                 for (int level = 0; level <= 4; level++) {
-                    for (String path : List.of("profile", "profile health", "profile entities 20",
+                    for (String path : List.of("profile", "profile health", "profile entities 20", "profile blockEntities 20",
                             "profile create 200", "profile create chunkloads minecraft:overworld")) {
                         if (!cir && path.startsWith("profile create")) continue;
                         var parsed = dispatcher.parse(path, source.withPermission(level));

@@ -1,5 +1,6 @@
 package neoforge_carpet.compat;
 
+import com.simibubi.create.content.contraptions.behaviour.MovementContext;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import neoforge_carpet.NeoForgeCarpet;
@@ -41,6 +42,33 @@ public final class CreateContraptionOverflow {
             NeoForgeCarpet.LOGGER.warn("Could not check a Create contraption's mounted storage", ex);
             return false;
         }
+    }
+
+    /** Called only by mounted actors, after Create has tried every available inventory. */
+    public static ItemStack afterInsert(IItemHandler storage, ItemStack remainder, boolean simulate,
+                                        MovementContext context) {
+        if (simulate || remainder.isEmpty() || !CarpetSettings.createContraptionOverflow.value().equals("voidSameId")
+                || context == null || !(context.world instanceof ServerLevel level) || !level.getServer().isSameThread()
+                || context.contraption == null) return remainder;
+        var manager = context.contraption.getStorage();
+        if (manager == null || manager.getAllItems() != storage) return remainder;
+        // External attachments alone (e.g. a minecart) must never authorize destruction.
+        var mounted = manager.getMountedItems();
+        if (mounted == null || mounted.getSlots() == 0) return remainder;
+        boolean matched = false;
+        int slots = mounted.getSlots();
+        for (int i = 0; i < slots; i++) {
+            int limit = mounted.getSlotLimit(i);
+            if (limit <= 0) continue;
+            ItemStack existing = mounted.getStackInSlot(i);
+            // A filter rejecting this stack is not evidence that storage is full.
+            if (existing.isEmpty() || existing.getCount() < Math.min(limit, existing.getMaxStackSize())) {
+                return remainder;
+            }
+            if (!matched && existing.is(remainder.getItem())) matched = true;
+        }
+        // Never shrink an inventory stack or touch anything that was already stored.
+        return matched ? ItemStack.EMPTY : remainder;
     }
 
     private static boolean hasSpace(IItemHandler inventory) {

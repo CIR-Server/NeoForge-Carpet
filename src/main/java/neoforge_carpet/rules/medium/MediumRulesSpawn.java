@@ -6,7 +6,6 @@ import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.random.WeightedRandomList;
@@ -37,11 +36,16 @@ import java.util.function.BooleanSupplier;
  * feed into {@code ChunkGenerator.getMobsAt}.</p>
  */
 public final class MediumRulesSpawn {
-    /** Carpet's own structure spawn overrides, keyed by (mob category, structure). */
-    private static final Map<Pair<MobCategory, ResourceKey<Structure>>, Pair<BooleanSupplier, StructureSpawnOverride>>
+    /** Carpet's monster overrides, keyed by the registered structure. */
+    private static final Map<ResourceKey<Structure>, Pair<BooleanSupplier, StructureSpawnOverride>>
             STRUCTURE_SPAWN_OVERRIDES = buildStructureSpawnOverrides();
 
     private MediumRulesSpawn() {
+    }
+
+    public static boolean hasStructureOverrides(MobCategory category) {
+        return category == MobCategory.MONSTER && (CarpetSettings.huskSpawningInTemples.value()
+                || CarpetSettings.shulkerSpawningInEndCities.value() || CarpetSettings.piglinsSpawningInBastions.value());
     }
 
     public static void register(IEventBus bus) {
@@ -65,17 +69,17 @@ public final class MediumRulesSpawn {
 
     // ---- structure spawn overrides (huskSpawningInTemples / shulkerSpawningInEndCities / piglinsSpawningInBastions) ----
 
-    private static Map<Pair<MobCategory, ResourceKey<Structure>>, Pair<BooleanSupplier, StructureSpawnOverride>>
+    private static Map<ResourceKey<Structure>, Pair<BooleanSupplier, StructureSpawnOverride>>
             buildStructureSpawnOverrides() {
-        Map<Pair<MobCategory, ResourceKey<Structure>>, Pair<BooleanSupplier, StructureSpawnOverride>> overrides =
+        Map<ResourceKey<Structure>, Pair<BooleanSupplier, StructureSpawnOverride>> overrides =
                 new HashMap<>();
-        addOverride(overrides, () -> CarpetSettings.huskSpawningInTemples.value(), MobCategory.MONSTER,
+        addOverride(overrides, () -> CarpetSettings.huskSpawningInTemples.value(),
                 BuiltinStructures.DESERT_PYRAMID, StructureSpawnOverride.BoundingBoxType.STRUCTURE,
                 WeightedRandomList.create(new MobSpawnSettings.SpawnerData(EntityType.HUSK, 1, 1, 1)));
-        addOverride(overrides, () -> CarpetSettings.shulkerSpawningInEndCities.value(), MobCategory.MONSTER,
+        addOverride(overrides, () -> CarpetSettings.shulkerSpawningInEndCities.value(),
                 BuiltinStructures.END_CITY, StructureSpawnOverride.BoundingBoxType.PIECE,
                 WeightedRandomList.create(new MobSpawnSettings.SpawnerData(EntityType.SHULKER, 10, 4, 4)));
-        addOverride(overrides, () -> CarpetSettings.piglinsSpawningInBastions.value(), MobCategory.MONSTER,
+        addOverride(overrides, () -> CarpetSettings.piglinsSpawningInBastions.value(),
                 BuiltinStructures.BASTION_REMNANT, StructureSpawnOverride.BoundingBoxType.PIECE,
                 WeightedRandomList.create(
                         new MobSpawnSettings.SpawnerData(EntityType.PIGLIN_BRUTE, 5, 1, 2),
@@ -85,11 +89,11 @@ public final class MediumRulesSpawn {
     }
 
     private static void addOverride(
-            Map<Pair<MobCategory, ResourceKey<Structure>>, Pair<BooleanSupplier, StructureSpawnOverride>> target,
-            BooleanSupplier when, MobCategory category, ResourceKey<Structure> structure,
+            Map<ResourceKey<Structure>, Pair<BooleanSupplier, StructureSpawnOverride>> target,
+            BooleanSupplier when, ResourceKey<Structure> structure,
             StructureSpawnOverride.BoundingBoxType boundingBoxType,
             WeightedRandomList<MobSpawnSettings.SpawnerData> spawns) {
-        target.put(Pair.of(category, structure),
+        target.put(structure,
                 Pair.of(when, new StructureSpawnOverride(boundingBoxType, spawns)));
     }
 
@@ -100,27 +104,21 @@ public final class MediumRulesSpawn {
     public static WeightedRandomList<MobSpawnSettings.SpawnerData> structureSpawnOverride(
             StructureManager structureManager, LongSet structureReferences, MobCategory category,
             Structure structure, BlockPos pos) {
-        ResourceLocation id = structureManager.registryAccess().registryOrThrow(Registries.STRUCTURE).getKey(structure);
-        if (id == null) {
-            return null;
-        }
-        ResourceKey<Structure> key = ResourceKey.create(Registries.STRUCTURE, id);
-        Pair<BooleanSupplier, StructureSpawnOverride> spawnData = STRUCTURE_SPAWN_OVERRIDES.get(Pair.of(category, key));
+        if (category != MobCategory.MONSTER) return null;
+        var key = structureManager.registryAccess().registryOrThrow(Registries.STRUCTURE).getResourceKey(structure);
+        if (key.isEmpty()) return null;
+        var spawnData = STRUCTURE_SPAWN_OVERRIDES.get(key.get());
         if (spawnData == null || !spawnData.getKey().getAsBoolean()) {
             return null;
         }
         StructureSpawnOverride override = spawnData.getRight();
-        if (override.boundingBox() == StructureSpawnOverride.BoundingBoxType.STRUCTURE) {
-            if (structureManager.getStructureAt(pos, structure).isValid()) {
+        boolean whole = override.boundingBox() == StructureSpawnOverride.BoundingBoxType.STRUCTURE;
+        List<StructureStart> starts = new ArrayList<>(1);
+        structureManager.fillStartsForStructure(structure, structureReferences, starts::add);
+        for (StructureStart start : starts) {
+            if (start != null && start.isValid() && (whole ? start.getBoundingBox().isInside(pos)
+                    : structureManager.structureHasPieceAt(pos, start))) {
                 return override.spawns();
-            }
-        } else {
-            List<StructureStart> starts = new ArrayList<>(1);
-            structureManager.fillStartsForStructure(structure, structureReferences, starts::add);
-            for (StructureStart start : starts) {
-                if (start != null && start.isValid() && structureManager.structureHasPieceAt(pos, start)) {
-                    return override.spawns();
-                }
             }
         }
         return null;

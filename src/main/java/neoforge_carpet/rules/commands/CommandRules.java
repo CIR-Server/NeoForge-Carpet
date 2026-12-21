@@ -41,6 +41,7 @@ public final class CommandRules {
 
     public static void register(IEventBus bus) {
         NeoForge.EVENT_BUS.addListener(CommandRules::registerCommands);
+        PerimeterSpawning.register(NeoForge.EVENT_BUS);
         setTrackingHook((player, level, pos) -> {
             if (!SpawnTracking.isActive(level.getServer())) {
                 return false;
@@ -62,6 +63,8 @@ public final class CommandRules {
     public static void clear() {
         SpawnTracking.clear();
         SpawnControls.clear();
+        PerimeterSpawning.resetAll();
+        FastTravelSpawning.clear();
     }
 
     /** Installs the black-carpet tracking hook. Pass {@code null} to remove it. */

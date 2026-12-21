@@ -2,32 +2,32 @@ package neoforge_carpet.rules.commands;
 
 import net.minecraft.world.entity.MobCategory;
 
-import java.util.EnumMap;
-import java.util.Map;
+import java.util.Arrays;
 
 // Session controls from Carpet's SpawnReporter (see NOTICE.md).
 public final class SpawnControls {
-    private static final Map<MobCategory, Integer> ROUNDS = new EnumMap<>(MobCategory.class);
+    // Read on the server thread for every eligible chunk/category pair, twice for uncapped rounds.
+    private static final int[] ROUNDS = new int[MobCategory.values().length];
     private static volatile CapScale capScale;
     private static boolean mocking;
+
+    static {
+        resetRates();
+    }
 
     private SpawnControls() {
     }
 
     public static int rounds(MobCategory category) {
-        return ROUNDS.getOrDefault(category, 1);
+        return ROUNDS[category.ordinal()];
     }
 
     public static void setRounds(MobCategory category, int rounds) {
-        if (rounds == 1) {
-            ROUNDS.remove(category);
-        } else {
-            ROUNDS.put(category, rounds);
-        }
+        ROUNDS[category.ordinal()] = rounds;
     }
 
     public static void resetRates() {
-        ROUNDS.clear();
+        Arrays.fill(ROUNDS, 1);
     }
 
     public static boolean isMocking() {

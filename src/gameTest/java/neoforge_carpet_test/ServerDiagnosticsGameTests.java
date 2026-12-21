@@ -8,6 +8,7 @@ import neoforge_carpet.compat.CirStorageSyncStats;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.MetricsHud;
+import neoforge_carpet.metrics.ServerProfiles;
 import neoforge_carpet.metrics.VillagerTracking;
 import neoforge_carpet.mixin.ConnectionChannelAccessor;
 import neoforge_carpet.rules.commands.NaturalSpawnCollision;
@@ -257,11 +258,20 @@ public final class ServerDiagnosticsGameTests {
         var output = new CommandOutput();
         var source = level.getServer().createCommandSourceStack().withSource(output);
         test.assertTrue(run(source, "profile health 20") == 1, "Could not start the health profile");
+        var health = ServerProfiles.sampler(level.getServer());
         test.startSequence()
                 .thenWaitUntil(() -> test.assertTrue(output.has("Other server work"), "Waiting for the health report"))
                 .thenExecute(() -> {
                     test.assertTrue(output.has("Average server tick over 20 ticks")
                                     && output.has("minecraft:overworld"), "Health profile omitted server or dimension timing");
+                    String levels = "root\u001elevels";
+                    var world = health.getResults().getTimes(levels).stream()
+                            .filter(row -> row.name.contains("minecraft:overworld")).findFirst().orElseThrow();
+                    String tick = levels + "\u001e" + world.name + "\u001etick\u001e";
+                    test.assertTrue(health.getEntry(tick + "blockEntities") != null
+                                    && health.getEntry(tick + "blockEntities\u001eminecraft:hopper") == null
+                                    && health.getEntry(tick + "entities\u001etick") == null,
+                            "Health sampler still timed individual block entities or mobs");
                     output.lines.clear();
                     try {
                         run(source, "profile entities 20");
@@ -271,9 +281,22 @@ public final class ServerDiagnosticsGameTests {
                 })
                 .thenWaitUntil(() -> test.assertTrue(output.has("Top 10 by time per server tick"), "Waiting for entity profiles"))
                 .thenExecute(() -> {
+                    test.assertTrue(output.has("minecraft:armor_stand") && output.has("minecraft:hopper block entity")
+                                    && output.has("updates/t") && output.has("µs/update"),
+                            "The entity profile omitted a ticking entity, block entity or per-update cost");
+                    output.lines.clear();
+                    try {
+                        run(source, "profile blockEntities 20");
+                    } catch (CommandSyntaxException ex) {
+                        throw new IllegalStateException(ex);
+                    }
+                })
+                .thenWaitUntil(() -> test.assertTrue(output.has("Top 10 block entities"), "Waiting for block entities"))
+                .thenExecute(() -> {
                     stand.discard();
-                    test.assertTrue(output.has("minecraft:armor_stand") && output.has("minecraft:hopper block entity"),
-                            "The entity profile omitted a ticking entity or block entity");
+                    test.assertTrue(output.has("by type") && output.has("minecraft:hopper block entity")
+                                    && output.has("updates/t") && !output.has("minecraft:armor_stand"),
+                            "Block-only rankings included mobs or omitted ticking hoppers");
                 })
                 .thenSucceed();
     }

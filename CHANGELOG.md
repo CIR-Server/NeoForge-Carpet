@@ -1,5 +1,61 @@
 # Changelog / 更新日志
 
+## 1.3.0beta (2026-12-21)
+
+### English
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+All nine new rules run on the server, default to `false` and work with clients that do not have Carpet. Test on a backup first, especially if farms depend on mob behavior or spawn rates.
+
+#### Profiling and server fixes
+
+- Added `/profile blockEntities [ticks]`. Both the block entity and entity reports show updates per tick and mean time per update. `/profile health` skips individual timers.
+- Reused vanilla structure references for custom spawns and skipped unnecessary checks when the overrides are off. `lagFreeSpawning` shares one biome lookup per candidate while preserving both NeoForge spawn events.
+- Reduced allocations in world border queries. Frogs keep the original long-jump draw order and skip unnecessary prey and magma cake searches when possible.
+
+#### Mob AI and spawning
+
+- `passiveMobOptimization` runs idle AI once every five ticks away from players. Villagers follow their schedule and can attempt three restocks a day. `hostileMobOptimization` pauses distant idle monsters after 100 ticks. Targets or combat wake them.
+- `perimeterSpawnOptimization` checks low terrain after 100 unsuccessful natural spawning ticks in any dimension. If every surface column is below Y=30 and no surface or underground spawning floor has zero block light, the chunk retries every 1,200 ticks. This includes slime chunks. Automatic modded hostile spawns stop there. Structure spawns, spawners, spawn eggs and commands remain available.
+- `adjacentChunkOptimization` allows one in five natural attempts around connected optimized chunks in the Overworld. Farm indicators and structure references keep normal rates. Full inspections take priority over neighboring chunks.
+- `noSpawningWhileMovingFast` pauses natural spawns triggered by players moving at least 1.5 blocks per tick. The mountain exception only applies to slower flight or Sable travel at Y≥180. Other eligible players still trigger spawns.
+
+#### Create
+
+- Added `/carpet create betterChute`. Stationary chutes and funnels can share slot changes from item vaults and Create Diesel Generators bulk fermenters. Fixed exact extraction of stacked items with `betterFunnel`.
+- Removed extra retry delays from `betterMechanicalArm` and `betterFunnel`. Arms check depot contents before simulating output. Empty belts skip movement calculations. `betterFluidNetwork` checks busy pipes for inactivity less often while idle pipes still check for changes every tick.
+- `seatMobOptimization` pauses idle passengers. `coveredBeltOptimization` skips loose item pickup on fully covered empty horizontal belts. Direct inputs still work.
+- `bearingCollisionOptimization` retains working block collisions on unattended rotors. If mobs were present in the first minute, 30 clear samples 40 ticks apart are required. Power interruptions and stalled drills preserve progress. Players approaching even the far end of a long arm and nearby explosions reset the check.
+- **Item loss warning.** `/carpet create contraptionOverflow voidSameId` discards excess items if mounted storage is full and the item ID is already present. It ignores names, enchantments and other components. The default remains `drop`.
+
+### 简体中文
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+新增九项服务端规则，默认均为 `false`，客户端无需安装 Carpet。建议先在存档副本上测试，尤其要留意依赖生物行为或刷怪频率的农场。
+
+#### 性能分析与服务端修复
+
+- 新增 `/profile blockEntities [刻数]`。方块实体和实体耗时榜都显示每刻更新次数与单次平均耗时。`/profile health` 跳过单个实体和方块实体的计时。
+- 自定义结构刷怪复用原版已读取的结构信息，相关规则均关闭时跳过额外检查。`lagFreeSpawning` 对同一候选位置只查询一次群系，保留两次 NeoForge 刷怪事件。
+- 减少世界边界查询产生的临时对象。青蛙保留长跳落点的原有抽取顺序，在条件允许时跳过无效的猎物和岩浆蛋糕搜索。
+
+#### 生物 AI 与自然刷怪
+
+- `passiveMobOptimization` 让远离玩家的空闲被动生物每五刻更新一次 AI。村民按作息活动，每天可尝试补货三次。`hostileMobOptimization` 让远处的空闲怪物在生成 100 刻后暂停 AI，发现目标或遭到攻击时唤醒。
+- `perimeterSpawnOptimization` 在任意维度连续 100 个自然刷怪刻失败后检查低地。若区块各列地表均低于 Y=30，且地表与地下均无方块光为零的可刷怪落脚点，改为每 1200 刻重试一次。史莱姆区块同样适用。区块内暂停模组敌对生物自动生成，保留结构生成、刷怪笼、刷怪蛋和指令。
+- `adjacentChunkOptimization` 仅作用于主世界。相连的优化区块外围每五次自然刷怪尝试放行一次。有农场特征或结构记录的区块保持正常频率。优先检查空置域，再检查相邻区块。
+- `noSpawningWhileMovingFast` 暂停每刻移动至少 1.5 格的玩家触发的自然刷怪。山地豁免只适用于 Y≥180 的低速飞行或搭乘 Sable 物理结构。其他符合条件的玩家仍可触发刷怪。
+
+#### 机械动力
+
+- 新增 `/carpet create betterChute`。固定溜槽和漏斗可共享物品保险库与柴油动力大型发酵储罐的槽位变更记录。修复 `betterFunnel` 定量提取压缩物品时丢失堆叠上限的问题。
+- 移除 `betterMechanicalArm` 和 `betterFunnel` 的额外重试等待。动力臂先检查置物台物品和加工产物，取空时跳过输出模拟。空传送带跳过空载运输计算。`betterFluidNetwork` 降低工作管道的空闲检查频率，休眠管段仍逐刻检查唤醒条件。
+- `seatMobOptimization` 暂停坐垫上空闲生物的 AI。`coveredBeltOptimization` 让全段遮挡的水平空带跳过掉落物吸收，保留漏斗、溜槽等直接输入。
+- `bearingCollisionOptimization` 在无人值守时保留旋转结构的工作方块碰撞。首分钟有生物时，改为每 40 刻检查一次，连续 30 次无生物才启用。应力中断或钻头暂时卡停时保留进度。玩家靠近轴承或长臂末端、附近发生爆炸时重新检测。
+- **物品销毁提醒。** `/carpet create contraptionOverflow voidSameId` 只在随车容器满仓时销毁库存中已有同 ID 的新增溢出物。名称、附魔等组件不参与判断。默认仍为 `drop`。
+
 ## 1.2.1 (2026-12-19)
 
 ### English

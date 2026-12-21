@@ -101,11 +101,10 @@ public final class LootOverflowGameTests {
                 gems++;
                 continue;
             }
-            if (isEquipment(item)) {
-                equipment++;
-            }
             ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
             if (id.getNamespace().equals("minecraft")) {
+                // The equipment cap covers vanilla gear. Modded knives count against their mod's slot limit.
+                if (isEquipment(item)) equipment++;
                 continue;
             }
             List<ItemStack> groups = namespaceGroups.computeIfAbsent(id.getNamespace(), key -> new ArrayList<>());

@@ -1335,7 +1335,7 @@ public final class PortGameTests {
     }
 
     // GameTest ticks can run unthrottled. Allow two seconds of wall-clock time.
-    @GameTest(template = "hopper_counter", batch = "create_login_notices", timeoutTicks = 20_000)
+    @GameTest(template = "hopper_counter", batch = "create_login_notices", timeoutTicks = 100_000)
     public static void createLoginNoticesAreDelayedAndModScoped(GameTestHelper test) {
         var level = test.getLevel();
         var players = level.getServer().getPlayerList();

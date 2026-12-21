@@ -23,7 +23,8 @@ final class ProfileCommands {
                 .requires(source -> CarpetSettings.allows(source, CarpetSettings.commandProfile))
                 .executes(context -> ServerProfiles.start(context.getSource(), DEFAULT_TICKS, ServerProfiles.Mode.HEALTH))
                 .then(report("health", ServerProfiles.Mode.HEALTH))
-                .then(report("entities", ServerProfiles.Mode.ENTITIES)));
+                .then(report("entities", ServerProfiles.Mode.ENTITIES))
+                .then(report("blockEntities", ServerProfiles.Mode.BLOCK_ENTITIES)));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> report(String name, ServerProfiles.Mode mode) {

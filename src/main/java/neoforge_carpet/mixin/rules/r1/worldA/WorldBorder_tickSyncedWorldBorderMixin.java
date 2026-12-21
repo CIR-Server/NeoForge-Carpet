@@ -1,6 +1,7 @@
 // Ported from Carpet: NeoForged 1.0.8 (MIT); behaviour matches Fabric Carpet 1.4.147.
 package neoforge_carpet.mixin.rules.r1.worldA;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import neoforge_carpet.rules.r1.R1WorldRules;
 import neoforge_carpet.settings.CarpetSettings;
 
@@ -18,7 +19,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * tickSyncedWorldBorders: world border lerps advance with game ticks instead of wall-clock time.
@@ -96,72 +96,55 @@ public abstract class WorldBorder_tickSyncedWorldBorderMixin {
         }
     }
 
-    @Inject(method = "getSize", at = @At("RETURN"), cancellable = true)
-    private void neoforgeCarpet$tickSyncedSize(CallbackInfoReturnable<Double> cir) {
-        if (!this.carpet$tickSynced) {
-            return;
-        }
-        double tickDuration = this.carpet$tickSyncDuration / 50.0D;
-        double progress = tickDuration <= 0.0D ? 1.0D : this.carpet$tickSyncTicks / tickDuration;
-        cir.setReturnValue(progress < 1.0D
-                ? Mth.lerp(progress, this.carpet$tickSyncFrom, this.carpet$tickSyncTo)
-                : this.carpet$tickSyncTo);
+    // Boundary checks run for each ticking block entity, chunk and spawn candidate.
+    // Keep the original primitive return values on the common path without boxing or callback objects.
+    @ModifyReturnValue(method = "getSize", at = @At("RETURN"))
+    private double neoforgeCarpet$tickSyncedSize(double original) {
+        if (!carpet$tickSynced) return original;
+        double tickDuration = carpet$tickSyncDuration / 50.0D;
+        double progress = tickDuration <= 0.0D ? 1.0D : carpet$tickSyncTicks / tickDuration;
+        return progress < 1.0D ? Mth.lerp(progress, carpet$tickSyncFrom, carpet$tickSyncTo) : carpet$tickSyncTo;
     }
 
-    @Inject(method = "getMinX", at = @At("RETURN"), cancellable = true)
-    private void neoforgeCarpet$tickSyncedMinX(CallbackInfoReturnable<Double> cir) {
-        if (this.carpet$tickSynced) {
-            cir.setReturnValue(neoforgeCarpet$clampedCenterMin(((WorldBorder) (Object) this).getCenterX()));
-        }
+    @ModifyReturnValue(method = "getMinX", at = @At("RETURN"))
+    private double neoforgeCarpet$tickSyncedMinX(double original) {
+        return carpet$tickSynced ? neoforgeCarpet$clampedCenterMin(((WorldBorder) (Object) this).getCenterX()) : original;
     }
 
-    @Inject(method = "getMaxX", at = @At("RETURN"), cancellable = true)
-    private void neoforgeCarpet$tickSyncedMaxX(CallbackInfoReturnable<Double> cir) {
-        if (this.carpet$tickSynced) {
-            cir.setReturnValue(neoforgeCarpet$clampedCenterMax(((WorldBorder) (Object) this).getCenterX()));
-        }
+    @ModifyReturnValue(method = "getMaxX", at = @At("RETURN"))
+    private double neoforgeCarpet$tickSyncedMaxX(double original) {
+        return carpet$tickSynced ? neoforgeCarpet$clampedCenterMax(((WorldBorder) (Object) this).getCenterX()) : original;
     }
 
-    @Inject(method = "getMinZ", at = @At("RETURN"), cancellable = true)
-    private void neoforgeCarpet$tickSyncedMinZ(CallbackInfoReturnable<Double> cir) {
-        if (this.carpet$tickSynced) {
-            cir.setReturnValue(neoforgeCarpet$clampedCenterMin(((WorldBorder) (Object) this).getCenterZ()));
-        }
+    @ModifyReturnValue(method = "getMinZ", at = @At("RETURN"))
+    private double neoforgeCarpet$tickSyncedMinZ(double original) {
+        return carpet$tickSynced ? neoforgeCarpet$clampedCenterMin(((WorldBorder) (Object) this).getCenterZ()) : original;
     }
 
-    @Inject(method = "getMaxZ", at = @At("RETURN"), cancellable = true)
-    private void neoforgeCarpet$tickSyncedMaxZ(CallbackInfoReturnable<Double> cir) {
-        if (this.carpet$tickSynced) {
-            cir.setReturnValue(neoforgeCarpet$clampedCenterMax(((WorldBorder) (Object) this).getCenterZ()));
-        }
+    @ModifyReturnValue(method = "getMaxZ", at = @At("RETURN"))
+    private double neoforgeCarpet$tickSyncedMaxZ(double original) {
+        return carpet$tickSynced ? neoforgeCarpet$clampedCenterMax(((WorldBorder) (Object) this).getCenterZ()) : original;
     }
 
-    @Inject(method = "getLerpRemainingTime", at = @At("RETURN"), cancellable = true)
-    private void neoforgeCarpet$tickSyncedRemainingTime(CallbackInfoReturnable<Long> cir) {
-        if (!this.carpet$tickSynced) {
-            return;
-        }
-        double remainingTicks = this.carpet$tickSyncDuration / 50.0D - this.carpet$tickSyncTicks;
-        if (remainingTicks <= 0.0D) {
-            cir.setReturnValue(0L);
-            return;
-        }
+    @ModifyReturnValue(method = "getLerpRemainingTime", at = @At("RETURN"))
+    private long neoforgeCarpet$tickSyncedRemainingTime(long original) {
+        if (!carpet$tickSynced) return original;
+        double remainingTicks = carpet$tickSyncDuration / 50.0D - carpet$tickSyncTicks;
+        if (remainingTicks <= 0.0D) return 0L;
         double tps = 1000.0D / Math.max(R1WorldRules.millisecondsPerTick(), 1.0D);
-        cir.setReturnValue((long) (remainingTicks / tps * 1000.0D));
+        return (long) (remainingTicks / tps * 1000.0D);
     }
 
-    @Inject(method = "getCollisionShape", at = @At("RETURN"), cancellable = true)
-    private void neoforgeCarpet$tickSyncedCollisionShape(CallbackInfoReturnable<VoxelShape> cir) {
-        if (!this.carpet$tickSynced) {
-            return;
-        }
+    @ModifyReturnValue(method = "getCollisionShape", at = @At("RETURN"))
+    private VoxelShape neoforgeCarpet$tickSyncedCollisionShape(VoxelShape original) {
+        if (!carpet$tickSynced) return original;
         WorldBorder border = (WorldBorder) (Object) this;
-        cir.setReturnValue(Shapes.join(
+        return Shapes.join(
                 Shapes.INFINITY,
                 Shapes.box(
                         Math.floor(border.getMinX()), Double.NEGATIVE_INFINITY, Math.floor(border.getMinZ()),
                         Math.ceil(border.getMaxX()), Double.POSITIVE_INFINITY, Math.ceil(border.getMaxZ())),
-                BooleanOp.ONLY_FIRST));
+                BooleanOp.ONLY_FIRST);
     }
 
     @Unique

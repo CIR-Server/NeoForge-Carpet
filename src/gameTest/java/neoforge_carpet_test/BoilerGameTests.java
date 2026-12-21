@@ -76,6 +76,14 @@ public final class BoilerGameTests {
                 engine.tick();
             }
             test.assertTrue(shaft.engineEfficiency == 0.125f, "Passive output missing");
+            // The last water sample can notify neighbours and queue a fresh heat check.
+            // Simulate a complete tank/engine tick before asserting a stable shaft.
+            if (tank.boiler.needsHeatLevelUpdate) {
+                tank.tick();
+                engine.tick();
+            }
+            test.assertTrue(!tank.boiler.needsHeatLevelUpdate && shaft.engineEfficiency == 0.125f,
+                    "Boiler did not settle after its water update");
             var key = shaft.enginePos;
             engine.tick();
             test.assertTrue(key == shaft.enginePos, "Stable engine rewrote shaft output");

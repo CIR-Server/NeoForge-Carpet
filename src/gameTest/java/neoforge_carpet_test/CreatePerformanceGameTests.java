@@ -4,12 +4,21 @@ import com.simibubi.create.content.contraptions.behaviour.MovementContext;
 import com.simibubi.create.content.fluids.PipeConnection;
 import com.simibubi.create.content.kinetics.deployer.DeployerFakePlayer;
 import com.simibubi.create.content.kinetics.deployer.DeployerMovementBehaviour;
+import com.simibubi.create.content.kinetics.belt.BeltBlock;
+import com.simibubi.create.content.kinetics.belt.BeltBlockEntity;
+import com.simibubi.create.content.kinetics.belt.transport.BeltInventory;
+import com.simibubi.create.content.kinetics.belt.transport.TransportedItemStack;
 import com.simibubi.create.content.kinetics.mechanicalArm.ArmBlockEntity;
+import com.simibubi.create.content.logistics.funnel.BeltFunnelBlock;
+import com.simibubi.create.content.logistics.funnel.FunnelBlockEntity;
 import com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPointType;
 import java.util.Set;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import neoforge_carpet.compat.CreateIdleRetry;
+import com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPoint;
+import com.simibubi.create.content.logistics.depot.DepotBehaviour;
+import com.simibubi.create.content.logistics.depot.DepotBlockEntity;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import neoforge_carpet.compat.CreatePipeState;
 import neoforge_carpet.compat.MovingDeployer;
 import neoforge_carpet.settings.CarpetSettings;
@@ -32,19 +41,9 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(PortGameTests.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class CreatePerformanceGameTests {
-    @GameTest(template = "hopper_counter", batch = "retry_window")
-    public static void boundedRetry(GameTestHelper test) {
-        var retry = new CreateIdleRetry();
-        var state = Blocks.STONE.defaultBlockState();
-        for (int tick = 0; tick < 9; tick++) {
-            boolean delayed = retry.defer(tick, state);
-            test.assertTrue(delayed == (tick == 2 || tick == 3 || tick == 5 || tick == 6), "retry " + tick);
-            if (!delayed) retry.record(tick < 7);
-        }
-        retry.record(true);
-        test.assertTrue(!retry.defer(9, Blocks.GLASS.defaultBlockState()), "missed state change");
-        retry.record(true);
-        test.assertTrue(!retry.defer(12, state), "stale retry after gap");
+    @GameTest(template = "hopper_counter", batch = "create_arm_inputs")
+    public static void armInspectsOnlyPresentStacks(GameTestHelper test) throws ReflectiveOperationException {
+        if (ModList.get().isLoaded("create")) Fixtures.armInputs(test);
         test.succeed();
     }
 
@@ -60,7 +59,156 @@ public final class CreatePerformanceGameTests {
         Fixtures.transfer(test);
     }
 
+    @GameTest(template = "hopper_counter", batch = "create_empty_belt")
+    public static void emptyBeltKeepsDirectionAndInputs(GameTestHelper test) {
+        if (ModList.get().isLoaded("create")) Fixtures.emptyBelt(test);
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "create_funnel_fallback")
+    public static void unknownFunnelInputNeverSleeps(GameTestHelper test) throws ReflectiveOperationException {
+        if (ModList.get().isLoaded("create")) Fixtures.funnel(test);
+        test.succeed();
+    }
+
     private static class Fixtures {
+        static void emptyBelt(GameTestHelper test) {
+            var level = test.getLevel();
+            var pos = test.absolutePos(new BlockPos(1, 2, 1));
+            var block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:belt"));
+            var state = block.defaultBlockState().setValue(BeltBlock.HORIZONTAL_FACING, Direction.EAST);
+            var type = ((EntityBlock) block).newBlockEntity(pos, state).getType();
+            class Belt extends BeltBlockEntity {
+                int movements;
+                float rpm = 16;
+                Belt() { super(type, pos, state); }
+                @Override public float getSpeed() { return rpm; }
+                @Override public Direction getMovementFacing() { movements++; return super.getMovementFacing(); }
+            }
+            var belt = new Belt();
+            belt.setLevel(level);
+            belt.setController(pos);
+            belt.beltLength = 3;
+            var inventory = new BeltInventory(belt);
+            inventory.tick();
+            boolean positive = inventory.write(level.registryAccess()).getBoolean("PositiveOrder");
+            belt.movements = 0;
+            inventory.tick();
+            test.assertTrue(belt.movements == 0, "empty belt calculated movement");
+            belt.rpm = -16;
+            inventory.tick();
+            test.assertTrue(positive != inventory.write(level.registryAccess()).getBoolean("PositiveOrder"),
+                    "empty belt missed a direction change");
+            belt.movements = 0;
+            var input = new TransportedItemStack(Items.APPLE.getDefaultInstance());
+            input.beltPosition = 1.5f;
+            inventory.addItem(input);
+            inventory.tick();
+            test.assertTrue(belt.movements > 0 && input.beltPosition != 1.5f && inventory.getTransportedItems().size() == 1,
+                    "queued item did not move on the first tick");
+        }
+
+        static void funnel(GameTestHelper test) throws ReflectiveOperationException {
+            var level = test.getLevel();
+            var pos = test.absolutePos(new BlockPos(1, 3, 1));
+            var block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:brass_belt_funnel"));
+            var state = block.defaultBlockState().setValue(BeltFunnelBlock.SHAPE, BeltFunnelBlock.Shape.PUSHING);
+            var type = ((EntityBlock) block).newBlockEntity(pos, state).getType();
+            class Funnel extends FunnelBlockEntity {
+                int filters;
+                Funnel() { super(type, pos, state); }
+                @Override public int getAmountToExtract() { filters++; return super.getAmountToExtract(); }
+            }
+            var rule = CarpetSettings.createBetterFunnel;
+            boolean previous = rule.value();
+            var data = (net.minecraft.world.level.storage.ServerLevelData) level.getLevelData();
+            long time = data.getGameTime();
+            var below = level.getBlockState(pos.below());
+            var depot = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:depot"));
+            try {
+                level.setBlockAndUpdate(pos.below(), depot.defaultBlockState());
+                var funnel = new Funnel();
+                funnel.setLevel(level);
+                var activate = FunnelBlockEntity.class.getDeclaredMethod("activateExtractingBeltFunnel");
+                activate.setAccessible(true);
+                rule.applyForSession(true);
+                for (int i = 0; i < 5; i++) {
+                    data.setGameTime(time + i);
+                    activate.invoke(funnel);
+                    test.assertTrue(funnel.filters == i + 1, "unexpected filter scan at tick " + i);
+                }
+                rule.applyForSession(false);
+                data.setGameTime(time + 5);
+                activate.invoke(funnel);
+                test.assertTrue(funnel.filters == 6, "disabled funnel optimization retained a retry");
+            } finally {
+                rule.applyForSession(previous);
+                data.setGameTime(time);
+                level.setBlockAndUpdate(pos.below(), below);
+            }
+        }
+
+        static void armInputs(GameTestHelper test) throws ReflectiveOperationException {
+            var level = test.getLevel();
+            var pos = test.absolutePos(new BlockPos(1, 2, 1));
+            var block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:mechanical_arm"));
+            var state = block.defaultBlockState();
+            var type = ((EntityBlock) block).newBlockEntity(pos, state).getType();
+            class Arm extends ArmBlockEntity {
+                Arm() { super(type, pos, state); }
+                int probe(ArmInteractionPoint point, int slot) { return getDistributableAmount(point, slot); }
+            }
+            var arm = new Arm();
+            arm.setLevel(level);
+            var depot = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:depot")).defaultBlockState();
+            var at = pos.west();
+            level.setBlockAndUpdate(at, depot);
+            var inputType = ArmInteractionPointType.getPrimaryType(level, at, depot);
+            var input = inputType.createPoint(level, at, depot);
+            class Output extends ArmInteractionPoint {
+                int probes;
+                Output() { super(inputType, arm.getLevel(), arm.getBlockPos(), depot); }
+                @Override public boolean isValid() { return true; }
+                @Override public ItemStack insert(ArmBlockEntity owner, ItemStack stack, boolean simulate) {
+                    probes++;
+                    return ItemStack.EMPTY;
+                }
+            }
+            var out = new Output();
+            var outputs = ArmBlockEntity.class.getDeclaredField("outputs");
+            outputs.setAccessible(true);
+            outputs.set(arm, java.util.List.of(out));
+            var rule = CarpetSettings.createBetterMechanicalArm;
+            boolean previous = rule.value();
+            try {
+                rule.applyForSession(false);
+                int normal = input.getSlotCount(arm);
+                for (int i = 0; i < normal; i++) arm.probe(input, i);
+                test.assertTrue(normal == 9 && out.probes == 9, "missing vanilla depot baseline");
+                out.probes = 0;
+                rule.applyForSession(true);
+                test.assertTrue(input.getSlotCount(arm) == 0, "empty depot scanned");
+                for (int i = 0; i < normal; i++) arm.probe(input, i);
+                test.assertTrue(out.probes == 0, "offered empty stacks to output");
+                var be = (DepotBlockEntity) level.getBlockEntity(at);
+                var field = DepotBehaviour.class.getDeclaredField("processingOutputBuffer");
+                field.setAccessible(true);
+                var buffer = (ItemStackHandler) field.get(be.getBehaviour(DepotBehaviour.TYPE));
+                buffer.setStackInSlot(7, new ItemStack(Items.APPLE, 3));
+                test.assertTrue(input.getSlotCount(arm) == 9 && arm.probe(input, 8) == 3, "missed last processing slot");
+                buffer.extractItem(7, 3, false);
+                test.assertTrue(input.getSlotCount(arm) == 0, "stale buffer after pickup");
+                be.setHeldItem(new ItemStack(Items.IRON_INGOT, 5));
+                test.assertTrue(input.getSlotCount(arm) == 1 && arm.probe(input, 0) == 5 && out.probes == 2, "missed main stack");
+                be.clearContent();
+                test.assertTrue(input.getSlotCount(arm) == 0, "stale buffer after clear");
+                rule.applyForSession(false);
+                test.assertTrue(input.getSlotCount(arm) == normal, "disabled rule still trimmed depot");
+            } finally {
+                rule.applyForSession(previous);
+            }
+        }
+
         static void transfer(GameTestHelper test) throws ReflectiveOperationException {
             var level = test.getLevel();
             var pos = test.absolutePos(new BlockPos(1, 2, 1));
@@ -129,11 +277,11 @@ public final class CreatePerformanceGameTests {
             var level = test.getLevel();
             var pos = test.absolutePos(new BlockPos(1, 2, 1));
             var server = level.getServer();
-            var rules = java.util.List.of(CarpetSettings.createBetterMechanicalArm, CarpetSettings.createBetterFunnel,
+            var rules = java.util.List.of(CarpetSettings.createBetterMechanicalArm, CarpetSettings.createBetterFunnel, CarpetSettings.createBetterChute,
                     CarpetSettings.createBetterFluidNetwork, CarpetSettings.createBetterMovingDeployer);
             var previous = rules.stream().map(r -> r.value()).toList();
             try {
-                for (String key : new String[]{"betterMechanicalArm","betterFunnel","betterFluidNetwork","betterMovingDeployer"})
+                for (String key : new String[]{"betterMechanicalArm","betterFunnel","betterChute","betterFluidNetwork","betterMovingDeployer"})
                     server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "carpet create " + key + " true");
                 test.assertTrue(rules.stream().allMatch(r -> r.value()), "missing Create performance command");
                 Class.forName("com.simibubi.create.content.kinetics.deployer.DeployerHandler");
@@ -174,10 +322,10 @@ public final class CreatePerformanceGameTests {
                 for (int i = 0; i < 10; i++) test.runAfterDelay(i + 1, arm::tick);
                 test.runAfterDelay(12, () -> {
                     try {
-                        test.assertTrue(arm.calls == 3, "arm scan count " + arm.calls);
+                        test.assertTrue(arm.calls == 7, "arm scan count " + arm.calls);
                         CarpetSettings.createBetterMechanicalArm.applyForSession(false);
                         arm.tick();
-                        test.assertTrue(arm.calls == 4, "disabled arm failed to wake");
+                        test.assertTrue(arm.calls == 8, "disabled arm failed to wake");
                         test.succeed();
                     } finally {
                         for (int i = 0; i < rules.size(); i++) rules.get(i).applyForSession(previous.get(i));

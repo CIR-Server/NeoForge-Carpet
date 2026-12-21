@@ -78,6 +78,8 @@ public final class NeoForgeCarpet {
         modBus.addListener(neoforge_carpet.network.ClientVersionPayload::register);
         ScarpetRuntime.register(modBus);
         RuleHooks.init(modBus);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, neoforge_carpet.rules.ai.MobActivity::onTarget);
+        NeoForge.EVENT_BUS.addListener(neoforge_carpet.rules.ai.MobActivity::onDamage);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, neoforge_carpet.rules.boss.BossExperience::onDrop);
         neoforge_carpet.network.ClientRuleSync.register(modBus);
         neoforge_carpet.network.ClientVersionTracker.register();
@@ -86,6 +88,9 @@ public final class NeoForgeCarpet {
         NeoForge.EVENT_BUS.addListener(CarpetCommands::register);
         NeoForge.EVENT_BUS.addListener(VanillaCommandPermissions::onCommand);
         NeoForge.EVENT_BUS.addListener(MetricsHud::tick);
+        if (ModList.get().isLoaded("create")) {
+            NeoForge.EVENT_BUS.addListener(neoforge_carpet.compat.BearingOptimizer::explosion);
+        }
         CreateLoginNotices.register();
         if (ModList.get().isLoaded("create_cir_addition")) {
             NeoForge.EVENT_BUS.addListener(CirRecoveryItems::tick);

@@ -1,5 +1,7 @@
 package neoforge_carpet.settings;
 
+import neoforge_carpet.rules.commands.FastTravelSpawning;
+import neoforge_carpet.rules.commands.PerimeterSpawning;
 import net.minecraft.commands.CommandSourceStack;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -162,12 +164,20 @@ public final class CarpetSettings {
             Setting.bool("createBetterMechanicalArm", List.of("optimization", "create"), "rules.better_mechanical_arm", false);
     public static final Setting<Boolean> createBetterFunnel =
             Setting.bool("createBetterFunnel", List.of("optimization", "create"), "rules.better_funnel", false);
+    public static final Setting<Boolean> createBetterChute =
+            Setting.bool("createBetterChute", List.of("optimization", "create"), "rules.better_chute", false);
     public static final Setting<Boolean> createBetterFluidNetwork =
             Setting.bool("createBetterFluidNetwork", List.of("optimization", "create"), "rules.better_fluid_network", false);
     public static final Setting<Boolean> createBetterMovingDeployer =
             Setting.bool("createBetterMovingDeployer", List.of("optimization", "create"), "rules.better_moving_deployer", false);
     public static final Setting<Boolean> appgenBetterFluxCell =
             Setting.bool("appgenBetterFluxCell", List.of("optimization", "appgen"), "rules.appgen_better_flux_cell", false);
+    public static final Setting<Boolean> createSeatMobOptimization =
+            Setting.bool("createSeatMobOptimization", List.of("optimization", "create"), "rules.create_seat_mob_optimization", false);
+    public static final Setting<Boolean> createCoveredBeltOptimization =
+            Setting.bool("createCoveredBeltOptimization", List.of("optimization", "create"), "rules.create_covered_belt_optimization", false);
+    public static final Setting<Boolean> createBearingCollisionOptimization =
+            Setting.bool("createBearingCollisionOptimization", List.of("optimization", "create"), "rules.create_bearing_collision_optimization", false);
     public static final Setting<Boolean> createBetterBoiler =
             Setting.bool("createBetterBoiler", List.of("optimization", "create"), "rules.create_better_boiler", false);
     public static final Setting<Boolean> createTrainIntersectionProtection =
@@ -204,7 +214,7 @@ public final class CarpetSettings {
             Setting.bool("createTransferCounters", List.of("command", "create"), "rules.create_transfer_counters", false);
     public static final Setting<String> createContraptionOverflow =
             Setting.text("createContraptionOverflow", List.of("feature", "create"), "rules.create_contraption_overflow",
-                    "drop", true, "drop", "pause");
+                    "drop", true, "drop", "pause", "voidSameId");
     public static final Setting<Boolean> createContraptionDrillStoneHardness =
             Setting.bool("createContraptionDrillStoneHardness", List.of("feature", "create"),
                     "rules.create_contraption_drill_stone_hardness", false);
@@ -395,6 +405,19 @@ public final class CarpetSettings {
             Setting.bool("tntDoNotUpdate", List.of("creative", "tnt"), "rules.tnt_do_not_update_description", false);
     public static final Setting<Boolean> movableAmethyst =
             Setting.bool("movableAmethyst", FEATURE, "rules.movable_amethyst_description", false);
+    public static final Setting<Boolean> passiveMobOptimization =
+            Setting.bool("passiveMobOptimization", OPTIMIZATION, "rules.passive_mob_optimization", false);
+    public static final Setting<Boolean> hostileMobOptimization =
+            Setting.bool("hostileMobOptimization", OPTIMIZATION, "rules.hostile_mob_optimization", false);
+    public static final Setting<Boolean> perimeterSpawnOptimization =
+            Setting.bool("perimeterSpawnOptimization", OPTIMIZATION, "rules.perimeter_spawn_optimization", false)
+                    .onChange(enabled -> PerimeterSpawning.resetAll());
+    public static final Setting<Boolean> adjacentChunkOptimization =
+            Setting.bool("adjacentChunkOptimization", OPTIMIZATION, "rules.adjacent_chunk_optimization", false)
+                    .onChange(enabled -> PerimeterSpawning.resetNeighbors());
+    public static final Setting<Boolean> noSpawningWhileMovingFast =
+            Setting.bool("noSpawningWhileMovingFast", OPTIMIZATION, "rules.no_spawning_while_moving_fast", false)
+                    .onChange(enabled -> FastTravelSpawning.clear());
     public static final Setting<Boolean> lagFreeSpawning =
             Setting.bool("lagFreeSpawning", OPTIMIZATION, "rules.lag_free_spawning_description", false);
     public static final Setting<Boolean> fastRedstoneDust =

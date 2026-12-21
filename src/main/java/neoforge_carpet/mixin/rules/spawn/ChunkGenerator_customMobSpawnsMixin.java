@@ -1,6 +1,7 @@
 // Ported from Carpet: NeoForged 1.0.8 (MIT); behaviour matches Fabric Carpet 1.4.147.
 package neoforge_carpet.mixin.rules.spawn;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import neoforge_carpet.rules.medium.MediumRulesSpawn;
 import net.minecraft.core.BlockPos;
@@ -19,34 +20,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Map;
 
-/**
- * Port of {@code ChunkGenerator_customMobSpawnsMixin}: lets {@code huskSpawningInTemples},
- * {@code shulkerSpawningInEndCities} and {@code piglinsSpawningInBastions} inject Carpet's own
- * structure spawn overrides into {@code ChunkGenerator.getMobsAt}.
- *
- * <p>Upstream injects inside vanilla's structure loop with
- * {@code locals = LocalCapture.CAPTURE_FAILHARD} and captures
- * {@code (Map, Iterator, Map.Entry)}. On this NeoForge 21.1.267 / 1.21.1 runtime the recompiled
- * {@code getMobsAt} has no local-variable-table entry for the synthetic for-each iterator (and its
- * LVT is not slot-ordered), so that capture cannot be reproduced safely. The injection is therefore
- * done at HEAD over the very same {@code StructureManager#getAllStructuresAt} map, which yields the
- * same first-match result: Carpet's override is only consulted for structures it actually defines
- * (desert pyramid / end city / bastion remnant) and returns {@code null} whenever every rule is off,
- * leaving vanilla to finish the method untouched.</p>
- */
+/** Read vanilla's structure references before it tests its own overrides. This keeps Carpet's
+ * precedence for overlapping structures without requesting a second chunk or using iterator locals. */
 @Mixin(ChunkGenerator.class)
 public abstract class ChunkGenerator_customMobSpawnsMixin {
-    @Inject(method = "getMobsAt", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getMobsAt", at = @At(value = "INVOKE", target = "Ljava/util/Map;entrySet()Ljava/util/Set;"),
+            cancellable = true)
     private void carpet$customMobSpawns(Holder<Biome> biome, StructureManager structureManager,
-                                        MobCategory category, BlockPos pos,
-                                        CallbackInfoReturnable<WeightedRandomList<MobSpawnSettings.SpawnerData>> cir) {
-        if (structureManager == null) {
-            return;
-        }
-        Map<Structure, LongSet> structures = structureManager.getAllStructuresAt(pos);
-        if (structures == null || structures.isEmpty()) {
-            return;
-        }
+                                       MobCategory category, BlockPos pos,
+                                       CallbackInfoReturnable<WeightedRandomList<MobSpawnSettings.SpawnerData>> cir,
+                                       @Local Map<Structure, LongSet> structures) {
+        if (structures.isEmpty() || !MediumRulesSpawn.hasStructureOverrides(category)) return;
         for (Map.Entry<Structure, LongSet> entry : structures.entrySet()) {
             WeightedRandomList<MobSpawnSettings.SpawnerData> override = MediumRulesSpawn.structureSpawnOverride(
                     structureManager, entry.getValue(), category, entry.getKey(), pos);

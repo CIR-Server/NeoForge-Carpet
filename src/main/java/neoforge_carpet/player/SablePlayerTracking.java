@@ -1,17 +1,29 @@
 package neoforge_carpet.player;
 
 import neoforge_carpet.NeoForgeCarpet;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.ModList;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
-final class SablePlayerTracking {
+public final class SablePlayerTracking {
     private static final SablePlayerTracking ACCESS = load();
     private final Method getTracking;
     private final Method setTracking;
     private final Method getCollision;
     private final Field collisionTracking;
+
+    public static boolean onStructure(ServerPlayer player) {
+        if (ACCESS == null) return false;
+        try {
+            if (ACCESS.getTracking.invoke(player) != null) return true;
+            var vehicle = player.getRootVehicle();
+            return vehicle != player && ACCESS.getTracking.invoke(vehicle) != null;
+        } catch (ReflectiveOperationException | IllegalArgumentException ex) {
+            return false;
+        }
+    }
 
     static Object suspend(CarpetPlayer player) {
         return ACCESS == null || player.isPassenger() ? null : ACCESS.suspendTracking(player);

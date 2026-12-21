@@ -19,17 +19,28 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "com.simibubi.create.content.fluids.FluidTransportBehaviour", remap = false)
 abstract class CreateIdlePipeMixin {
     @Unique private boolean carpet$skipSettled;
+    @Unique private long carpet$nextDryProbe;
 
-    // No persisted graph. Check pressure and every connection afresh, after super.tick().
+    // Back off only the extra dry-run probe. While busy, run Create's full tick every time.
+    // A pipe may sleep only after rechecking every connection on the SAME tick.
     @Inject(method = "tick", cancellable = true, require = 0, at = @At(value = "INVOKE",
             target = "Ljava/util/Map;values()Ljava/util/Collection;"))
     private void carpet$checkPipe(CallbackInfo ci) {
         var pipe = (FluidTransportBehaviour) (Object) this;
         carpet$skipSettled = CarpetSettings.createBetterFluidNetwork.value()
                 && pipe.getWorld() instanceof ServerLevel && !pipe.blockEntity.isVirtual();
-        if (!carpet$skipSettled || pipe.phase != FluidTransportBehaviour.UpdatePhase.IDLE) return;
+        if (!carpet$skipSettled || pipe.phase != FluidTransportBehaviour.UpdatePhase.IDLE) {
+            carpet$nextDryProbe = 0;
+            return;
+        }
+        long now = pipe.getWorld().getGameTime();
+        if (now < carpet$nextDryProbe) return;
         for (var connection : pipe.interfaces.values()) {
-            if (!(connection instanceof CreatePipeState state) || !state.carpet$dryInternal()) return;
+            if (!(connection instanceof CreatePipeState state) || !state.carpet$dryInternal()) {
+                // Stagger retries across the network, including after a pump reverses.
+                carpet$nextDryProbe = now + 20 - Math.floorMod(now + pipe.getPos().hashCode(), 20);
+                return;
+            }
         }
         ci.cancel();
     }

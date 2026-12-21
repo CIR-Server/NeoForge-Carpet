@@ -998,6 +998,8 @@ public final class PlayerGameTests {
         structure.getField("bounds").set(carriage, new AABB(-7, 0, -7, 8, 2, 8));
         Class<?> entityClass = Class.forName(root + "CarriageContraptionEntity");
         Entity entity = (Entity) entityClass.getMethod("create", Level.class, structure).invoke(null, level, carriage);
+        // The synthetic carriage has no Train to assign this ID before pairing.
+        entityClass.getField("trainId").set(entity, java.util.UUID.randomUUID());
         entity.setPos(anchor);
         level.addFreshEntity(entity);
         CarpetPlayer bot = CarpetPlayer.spawn(level, profile("RailSeatBot"), anchor.add(.5, 0, -1.5), 0, 0, GameType.SURVIVAL, false);

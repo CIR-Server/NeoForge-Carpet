@@ -19,7 +19,7 @@ Mod Language Support: English (US) /简体中文 (中国大陆) /繁體中文 �
 NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github.com/gnembon/fabric-carpet) for Minecraft 1.21.1. It brings Carpet's server-side rules, diagnostics, fake players and Scarpet to NeoForge, with optional client-side UI and rendering.
 
 > [!WARNING]
-> Back up your world before installing or upgrading, and test on a copy of the save. Do not install it alongside Rolling Gate, Carpet Neoforged, Bedsheet or Curtain.
+> **Beta release.** Back up your world and test on a copy before upgrading. Spawn and AI rules can change farm output. Do not install it alongside Rolling Gate, Carpet Neoforged, Bedsheet or Curtain.
 
 ### Requirements and installation
 
@@ -32,14 +32,19 @@ NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github
 3. Restart and run `/carpet version` to check the installed version. On multiplayer servers the command also shows your client version or handshake status.
 4. Remove older NeoForge Carpet JARs; do not run two versions side by side.
 
-Optional integrations and tested versions are listed in the shared [optional integrations table](#integrations). Create CIR Addition 3.6.0 requires NeoForge Carpet 1.2.0 stable or later on dedicated servers.
+See [optional integrations](#integrations) for mod compatibility. Carpet works without Create CIR Addition. If you use Create CIR Addition 3.7.0beta on a dedicated server, it requires Carpet 1.2.0 or later on the server.
 
 Dedicated servers print the CARPET banner, loaded version and status at the end of mod initialization. When Create is installed, players get one localized Create message with a project link two seconds after joining.
 
 ### Highlights
 
+The [changelog](CHANGELOG.md) lists nine new server rules. All default to `false` and work without Carpet on the client. To check a change, run `/profile blockEntities 300` or `/profile entities 300` before and after enabling one rule under the same load.
+
 **Vanilla**
-- `lagFreeSpawning` skips safe collision scans; budding blocks and primed TNT use data-pack tags.
+- `passiveMobOptimization` reduces AI updates for idle passive mobs away from players. `hostileMobOptimization` pauses distant idle monsters after their first 100 ticks. See [mob and spawning rules](#rules-survival) for wake conditions and exceptions.
+- `/carpet perimeterSpawnOptimization true` checks low cleared chunks after 100 unsuccessful natural spawning ticks. Capped, disabled and simulated rounds do not count. It checks the surface first, then underground cavities. Only block light counts, even during the day. Passing chunks retry once every 1200 ticks (60 seconds at 20 TPS). This includes slime chunks, so check the output of any lit slime farms.
+- `lagFreeSpawning` reuses the biome for a single spawn attempt and skips redundant collision scans. With all three custom structure spawning rules off, Carpet skips its extra structure lookup.
+- Vanilla frogs use indexed long-jump draws with the same weights and random sequence. With My Nether’s Delight, empty areas skip the magma cake search. Both optimizations run independently of AI throttling.
 - Vanilla-style TNT, budding-block and spawn protections keep their original tags and fall back safely when optional mods are absent.
 
 **NeoForge**
@@ -54,6 +59,7 @@ Dedicated servers print the CARPET banner, loaded version and status at the end 
 - Optional Create and Apotheosis paths check that the mod is loaded and disable themselves when absent.
 
 **Mod integrations**
+- The [Create rules](#rules-create) cover inventory scans, seated mobs, covered belts and rotating bearings. Try `/carpet create betterChute true` for chutes attached to large item vaults. `/carpet create bearingCollisionOptimization true` keeps working blocks active on eligible unattended farms.
 - Standing fake players respect Create carriage collisions and follow moving trains more reliably; clients interpolate the bot in carriage coordinates.
 - Apotheosis invader equipment and drops preserve affixes, enchantments, rarity and drop chances; a same-rarity affix item is guaranteed on death, and Deeper and Darker armor can replace top-tier gear.
 - `apotheosis invaderCataclysmDisabled`, `apotheosis invaderSpawnInModdedDimensions` and `apotheosis invaderSpawnNearHavenDisabled` control Cataclysm picks, modded-dimension spawning and Haven-player proximity.
@@ -90,7 +96,7 @@ The project uses the [MIT License](LICENSE) from Fabric Carpet. The Boss Guard c
 NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) 的非官方 NeoForge 移植版，面向 Minecraft 1.21.1。它把 Carpet 的服务端规则、诊断、假人和 Scarpet 带到 NeoForge，并提供可选的客户端界面与渲染。
 
 > [!WARNING]
-> 安装或升级前请备份存档，并在副本上测试。不要与 Rolling Gate、Carpet Neoforged、Bedsheet 或 Curtain 同时安装。
+> **当前为测试版。** 安装或升级前请备份存档，并在副本上测试。刷怪与 AI 规则可能改变农场产量。不要与 Rolling Gate、Carpet Neoforged、Bedsheet 或 Curtain 同时安装。
 
 ### 环境与安装
 
@@ -103,14 +109,19 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 3. 重启后用 `/carpet version` 确认安装版本。联机时还会显示自己的客户端版本或握手状态。
 4. 删除旧的 NeoForge Carpet JAR，不要同时运行两个版本。
 
-可选联动及已测试版本见共用[可选联动表](#integrations)。专用服安装 Create CIR Addition 3.6.0 时，需要 NeoForge Carpet 1.2.0 正式版或更高版本。
+兼容信息见[可选联动表](#integrations)。Carpet 可独立运行。若专用服同时安装 Create CIR Addition 3.7.0beta，服务端需要 Carpet 1.2.0 或更高版本。
 
 专用服完成模组初始化时，控制台显示 CARPET 大字、实际版本和加载状态。若已安装机械动力，玩家进服两秒后只收到一条带项目链接的机械动力联动提示。
 
 ### 功能亮点
 
+[更新日志](CHANGELOG.md)列出的九项新增服务端规则默认均为 `false`，客户端无需安装 Carpet。建议每次只开启一项规则，保持相同负载，在开关前后分别用 `/profile blockEntities 300` 或 `/profile entities 300` 对比耗时。
+
 **原版**
-- `lagFreeSpawning` 跳过已确认安全的空间碰撞扫描；母岩和已点燃 TNT 采用数据包标签。
+- `passiveMobOptimization` 降低远离玩家的空闲被动生物的 AI 更新频率。`hostileMobOptimization` 允许远处的空闲怪物在生成 100 刻后暂停 AI。唤醒条件和例外见[生物与刷怪规则](#rules-survival)。
+- `/carpet perimeterSpawnOptimization true` 在连续 100 个有自然刷怪尝试的游戏刻均失败后，先检查地表，再检查地下空腔。已达上限、关闭的类别和模拟刷怪不计入失败。只看方块光，白天的天空光也不算。通过的区块每 1200 刻（20 TPS 下 60 秒）重试一次。史莱姆区块同样适用，开启后请留意有照明的史莱姆农场产量。
+- `lagFreeSpawning` 复用单次刷怪尝试的群系结果并跳过已确认安全的空间碰撞扫描。三项自定义结构刷怪规则全部关闭时，Carpet 跳过额外的结构查询。
+- 原版青蛙的长跳落点使用权重索引，保留原权重和随机序列。安装下界乐事后，附近确定没有岩浆蛋糕时跳过逐格搜索。两项优化均不依赖 AI 降频。
 - 原版 TNT、母岩相关规则和生成保护沿用标签；缺少可选模组时安全回退。
 
 **NeoForge**
@@ -125,6 +136,7 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 - Create / Apotheosis 可选路径先检查模组；未安装时自动关闭。
 
 **具体模组联动**
+- [机械动力规则](#rules-create)涵盖库存扫描、坐垫生物、封闭传送带和旋转轴承。溜槽连接大型保险库时可尝试 `/carpet create betterChute true`。`/carpet create bearingCollisionOptimization true` 可让符合条件的无人值守农场只保留工作方块的碰撞检测。
 - 站立假人检查 Create 车厢碰撞体，在低速过弯和缓坡上更稳地跟随列车；安装本模组的客户端按车厢坐标插值假人。
 - 神化入侵者装备和掉落保留词条、附魔、稀有度与掉落率；死亡时保底一件同品质词条物品，幽邃黑暗护甲可替换高稀有度装备。
 - `apotheosis invaderCataclysmDisabled`、`apotheosis invaderSpawnInModdedDimensions`、`apotheosis invaderSpawnNearHavenDisabled` 分别控制灾变候选、模组维度生成和居所玩家附近禁刷。
@@ -230,7 +242,8 @@ Square brackets mark optional arguments. Use `/carpet <rule> [value]` for genera
 | `/log tps` | Tab 刻速与耗时 — Shows the colored TPS and MSPT footer. <br> 在 Tab 页脚显示彩色 TPS 与 MSPT。 | Toggle / 开关 | Fabric Carpet |
 | `/owner` | 查询服主 — Shows the current owner or prompts the player to set one through the console. <br> 显示当前服主，或提示通过控制台设置。 | — | 原创 / Original |
 | `/perimeterinfo` | 刷怪范围检查 — Scans loaded columns between 24 and 128 blocks from the center and reports ground, water and optional mob-specific candidates. <br> 检查距中心 24 至 128 格的已加载区域，报告地面、水中及指定生物的候选点。 | `[<pos> [mob]]` | Fabric Carpet |
-| `/profile entities` | 实体耗时分析 — Ranks ticking entities and block entities by updates and time per server tick. <br> 按每刻更新次数和用时排行实体与方块实体。 | `[ticks]` | Fabric Carpet |
+| `/profile blockEntities` | 方块实体耗时分析 — Ranks block entity types by time per tick across dimensions. Each row includes updates per tick and mean time per update. Other time includes iteration, eligibility checks and sampling overhead. <br> 单列各维度方块实体耗时前十，同时显示每刻更新次数和单次平均耗时。其余耗时包括遍历、更新条件检查和采样开销。 | `[ticks]` | 原创 / Original |
+| `/profile entities` | 实体耗时分析 — Ranks entities and block entities by updates and time per tick, with mean time per update. <br> 按每刻更新次数和用时排行实体与方块实体，并显示单次平均耗时。 | `[ticks]` | Fabric Carpet |
 | `/profile health` | 游戏刻耗时分析 — Reports average server tick time and timings by dimension and subsystem. <br> 报告服务端平均刻耗时，并按维度和子系统列出用时。 | `[ticks]` | Fabric Carpet |
 | `/script` | Scarpet 脚本 — Runs Scarpet apps and expressions. With KubeJS and Rhino, `kubejs_call` can invoke server-side JavaScript functions. <br> 加载 Scarpet 应用或运行表达式。安装 KubeJS 及 Rhino 时可用 `kubejs_call` 调用服务端 JavaScript 函数。 | `load`, `unload`, `run`, `invoke` and more / 等 | Fabric Carpet |
 | `/spawn list` and `/spawn entities` | 刷怪候选与实体查询 — Checks spawn candidates or lists loaded entities in the current dimension. Add a mob category for clickable coordinates and `all` to include persistent mobs. <br> 检查候选刷怪类型或查询当前维度已加载实体。指定生物类别后列出可点击传送的坐标，追加 `all` 纳入持久生物。 | `list <pos>`, `entities [category [all]]` | Fabric Carpet |
@@ -307,7 +320,7 @@ On startup, Carpet updates legacy `op` values to `ops` for `fakePlayerJoinTeams`
 | `commandLifeTime` | 寿命报告权限 — Controls access to `/lifetime` reports and the Lifetime HUD. Operators control the session. <br> 控制寿命报告和 HUD 的查看权限，管理员负责启停追踪。 | Permission / 权限 (`ops`) | Fabric Carpet |
 | `commandLog` | 日志订阅权限 — Controls access to log subscriptions. <br> 控制订阅实时日志的权限。 | Permission / 权限 (`true`) | Fabric Carpet |
 | `commandPerimeterInfo` | 边界扫描权限 — Controls access to `/perimeterinfo` spawn-candidate scans. <br> 控制使用 `/perimeterinfo` 扫描刷怪候选点的权限。 | Permission / 权限 (`true`) | Fabric Carpet |
-| `commandProfile` | Minimum level for `/profile`, including `health`, `entities` and CIR 3.5.5's `create` and `create chunkloads`. Existing `true` settings stay public. Legacy `0` becomes `true` and `false` becomes `4`. <br> 设置 `/profile` 的最低权限，涵盖耗时报告和 CIR 3.5.5 的机械动力采样、强加载查询。默认 1 级，`ops` 为 2 级。已保存的 `true` 保持公开，旧值 `0` 迁移为 `true`，`false` 迁移为 `4`。 | `true` / `ops` / `1` / `2` / `3` / `4` (`1`) | Fabric Carpet |
+| `commandProfile` | Minimum level for `/profile`, including `health`, `entities`, `blockEntities` and Create CIR Addition's `create` and `create chunkloads`. Existing `true` settings stay public. Legacy `0` becomes `true` and `false` becomes `4`. <br> 设置 `/profile` 的最低权限，涵盖耗时报告和 Create CIR Addition 的机械动力采样、强加载查询。默认 1 级，`ops` 为 2 级。已保存的 `true` 保持公开，旧值 `0` 迁移为 `true`，`false` 迁移为 `4`。 | `true` / `ops` / `1` / `2` / `3` / `4` (`1`) | Fabric Carpet |
 | `commandScript` | 脚本指令权限 — Controls access to the Scarpet command. <br> 控制使用 Scarpet 指令的权限。 | Permission / 权限 (`true`) | Fabric Carpet |
 | `commandScriptACE` | 执行 Scarpet 代码的权限 — Controls arbitrary Scarpet evaluation and app loading. <br> 控制执行任意 Scarpet 代码和加载应用的权限。 | Permission / 权限 (`ops`) | Fabric Carpet |
 | `commandSpawn` | 刷怪查询权限 — Controls access to the read-only spawn queries. <br> 控制使用只读刷怪查询指令的权限。 | Permission / 权限 (`ops`) | Fabric Carpet |
@@ -377,6 +390,11 @@ Use `/carpet list bot` for bot actions and `/carpet list fakePlayer` to search b
 | `ctrlQCraftingFix` | Ctrl+Q 扔出整组合成结果 — Makes Ctrl+Q drop the full stack from the crafting result slot. <br> 在合成结果槽按 Ctrl+Q 时丢弃整组产物。 | `true` / `false` (`false`) | Fabric Carpet |
 | `desertShrubs` | 干旱树苗变枯灌木 — Turns saplings into dead bushes in hot, dry conditions. <br> 让炎热干燥处的树苗变为枯灌木。 | `true` / `false` (`false`) | Fabric Carpet |
 | `disablePVP` | 禁止 PvP — Disables vanilla PvP immediately. Dedicated servers save `pvp=false` and restore the previous setting when the rule is turned off. <br> 立即关闭原版 PvP。专用服写入 `pvp=false`，关闭规则时恢复原来的设置。 | `true` / `false` (`false`) | 原创 / Original |
+| `perimeterSpawnOptimization` | 空置域判定 — Works in all dimensions. All surface columns must be below Y=30. Any usable spawning floor with zero block light at foot level, on the surface or in a cavity, keeps normal rates. Player mining or placement, removal of a light source, or damage to a tracked spawn-proof surface restores normal rates. Automatic modded hostiles are blocked, with spawners, eggs and commands exempt. Successful retries and unrelated machine edits keep the interval. <br> 所有维度均可生效。全部地表低于 Y=30 后，检查地表与地下空腔。任一可刷怪落脚点的方块光为 0，就保留正常频率。玩家挖放方块、拆除光源或破坏防刷地表时解除降频。靠照明防刷的列不监测普通地表变化。暂停模组敌对生物自动生成，保留刷怪笼、刷怪蛋和指令。重试成功或机器改动普通内部方块不解除降频。同次开服期间卸载再加载区块会保留状态。 | `true` / `false` (`false`) | 原创 / Original |
+| `adjacentChunkOptimization` | 优化相邻区块 — Overworld only. Requires `perimeterSpawnOptimization`. Two or more edge-connected optimized chunks reduce natural attempts to one in five per category in the surrounding one-chunk ring, including corners. Roofed spawn platforms, portals, spawners, iron and snow golems, Guard Villagers and structure references keep full rates. The ring cannot spread further. <br> 仅主世界生效。开启空置域判定后，至少两个共边的完整优化区块让外围一圈（含斜角）按生物类别每 5 次自然刷怪尝试放行 1 次。遮光刷怪平台、传送门、刷怪笼、铁傀儡、雪傀儡、警卫村民和结构区块保持原频率。外围不会继续扩散。 | `true` / `false` (`false`) | 原创 / Original |
+| `noSpawningWhileMovingFast` | 高速移动时不刷怪 — At 30 blocks/s or faster, pause the player’s natural spawn attempts even over mountains. Slower travel at Y≥180 qualifies while gliding, riding Sable structures or flying in creative only if the spawn area has no terrain above Y=120. Other eligible players still trigger spawns. <br> 每刻移动至少 1.5 格（20 TPS 时每秒 30 格），包括贴地和山区移动，暂停该玩家触发的自然刷怪。低于此速度时，仅在 Y≥180 滑翔、搭乘 Sable 物理结构或创造飞行且刷怪范围内没有 Y>120 的地形时暂停。其他正常玩家覆盖的区块保持刷怪。 | `true` / `false` (`false`) | 原创 / Original |
+| `passiveMobOptimization` | 被动生物极限优化 — Idle passive mobs use one AI tick in five outside the 3×3 chunk area around real players. Targets and damage wake them. A trader party gets one 30-second approach. Quiet villagers visit known workstations, meeting points and beds, with restock attempts at 2500, 5500 and 8500. <br> 周围九区块无真人且无交互目标时，被动生物 AI 降频 80%。发现目标或受伤时唤醒。行商及羊驼只在生成时追踪一次，最长 30 秒。村民按作息前往已绑定的工作站、集合点和床，每天第 2500、5500、8500 刻在有效工作站旁尝试补货。 | `true` / `false` (`false`) | 原创 / Original |
+| `hostileMobOptimization` | 敌对生物极限优化 — After the first 100 ticks, idle hostiles beyond 64 blocks and their follow range pause AI. Players, attack or interaction targets and combat damage wake them. Bosses, wardens and active raiders keep their AI. <br> 前 100 刻正常索敌，此后玩家在 64 格和索敌范围外时，空闲怪物暂停 AI。玩家靠近、出现敌对或交互目标、遭到攻击时唤醒，单纯环境伤害不唤醒。首领、监守者与袭击中的怪物保留原有 AI。 | `true` / `false` (`false`) | 原创 / Original |
 | `fastSpawner` | 快速刷怪笼 — Active vanilla spawner blocks count down by 1, 2 or 4 ticks per tick. Spawn count, player range and nearby mob limits stay unchanged. <br> 普通刷怪笼激活时加快冷却倒计时，保留每次生成数量、玩家距离和附近生物上限。试炼刷怪笼和刷怪笼矿车不受影响。 | `false` / `2x` / `4x` (`false`) | 原创 / Original |
 | `fastRedstoneDust` | 快速红石粉 — Uses Carpet’s breadth-first dust updates outside Sable structures. The update order can affect circuits that depend on exact vanilla timing. <br> 在 Sable 物理结构外使用 Carpet 的广度优先红石粉更新。依赖原版更新顺序的电路可能表现不同。 | `true` / `false` (`false`) | Fabric Carpet |
 | `fillLimit` | /fill 单次修改上限 — Maximum blocks a single `/fill` may change. <br> 单次 `/fill` 指令可修改的方块上限。 | `1`–`1000000` (`32768`) | Fabric Carpet |
@@ -387,7 +405,7 @@ Use `/carpet list bot` for bot actions and `/carpet list fakePlayer` to search b
 | `interactionUpdates` | 交互放置邻居更新 — Controls neighbor updates from ordinary block placement. Placement on Sable structures keeps its updates. <br> 控制普通世界放置方块时是否更新邻居。Sable 结构上的放置照常更新。 | `true` / `false` (`true`) | Fabric Carpet |
 | `ironGolemRageDamage` | 铁傀儡受伤加攻 — Every 20 health actually lost to entity attacks grants +2.5 attack damage, capped at +10; healing does not reset. <br> 铁傀儡每因实体攻击实际失去 20 点生命值，攻击力 +2.5，最多 +10；治疗不重置。 | `true` / `false` (`false`) | 原创 / Original |
 | `ironGolemRandomArmor` | 铁傀儡随机护甲 — Newly spawned iron golems get 8-20 armor. <br> 新生成的铁傀儡获得 8-20 点随机护甲。 | `true` / `false` (`false`) | 原创 / Original |
-| `lagFreeSpawning` | 自然刷怪优化 — Skips redundant block collision scans in clear spawn spaces. Complex shapes use the native check, and NeoForge spawn events and entity collisions still apply. <br> 跳过已确认无碰撞的刷怪空间扫描。复杂方块形状走原版检查，仍会执行 NeoForge 刷怪事件和实体碰撞判断。 | `true` / `false` (`false`) | Fabric Carpet |
+| `lagFreeSpawning` | 自然刷怪优化 — Reuses the biome once when validating the same spawn candidate and skips redundant collision scans in clear spaces. Keeps NeoForge spawn events, mob caps and entity collisions. <br> 同一次自然刷怪尝试在校验同一位置时复用一次群系结果。跳过已确认安全的空间扫描，保留 NeoForge 刷怪事件、刷怪上限和实体碰撞。 | `true` / `false` (`false`) | Fabric Carpet |
 | `lightningKillsDropsFix` | 闪电击杀掉落物保护 — Keeps lightning from destroying the drops of entities it kills. <br> 保护被闪电击杀实体的掉落物。 | `true` / `false` (`false`) | Fabric Carpet |
 | `limitedPVPDamage` | PvP 最终伤害上限 — Caps health damage dealt by one player to another after reductions and absorption. Values are health points. <br> 在减伤与吸收生命值结算后限制玩家之间的单次伤害，单位为生命值。 | `false`, `300`, `200`, `150`, `100`, `80`, `60`, `40` (`false`) | 原创 / Original |
 | `liquidDamageDisabled` | 阻止液体冲毁方块 — Prevents flowing liquids from breaking blocks. <br> 阻止流动液体冲毁方块。 | `true` / `false` (`false`) | Fabric Carpet |
@@ -535,15 +553,19 @@ Use `/carpet list apotheosis` to browse this category in game. Boss Guard and it
 | `create cannonNoConsume` | 蓝图加农炮不消耗 — 打印时不消耗物品，相邻容器视为创造板条箱。 <br> Schematicannon printing consumes no items and treats adjacent inventories as creative crates. | `true` / `false` (`false`) | 原创 / Original |
 | `create contraptionDrillRemovesLava` | 动态结构钻头清除岩浆源 — Contraption drills replace source lava at Y >= -59 with air. Lava at Y <= -60 and flowing lava are left alone. <br> 动态结构动力钻头经过 Y >= -59 的岩浆源时将其替换为空气；Y <= -60 及以下和流动岩浆不处理。 | `true` / `false` (`false`) | 原创 / Original |
 | `create contraptionDrillStoneHardness` | 动态结构钻头统一硬度 — Mechanical drills mounted on Create contraptions calculate breaking time with stone hardness for all blocks they can break. Bedrock and other protected blocks retain Create's usual protection. <br> Create 动态结构上的动力钻头按石头硬度计算所有可破坏方块的钻掘耗时。基岩等方块沿用 Create 的破坏限制。 | `true` / `false` (`false`) | 原创 / Original |
-| `create contraptionOverflow` | 动态结构满仓暂停 — With `pause`, a moving drill or saw waits before breaking a block when its mounted inventory is full, then retries when space frees up. Uses Create's stall behavior and requires mounted storage with native item collection enabled. `drop` uses Create's usual overflow drops. <br> `pause` 会在移动钻头或动力锯破坏方块前检查随车库存，满仓时使用 Create 的停机机制等候，有空位后重试。需要随车库存并开启 Create 的原生收集。`drop` 沿用 Create 的溢出掉落。 | `drop` (default / 默认), `pause` | 原创 / Original |
+| `create contraptionOverflow` | 动态结构满仓处理 — `drop` keeps normal drops. `pause` stalls moving drills or saws until storage frees up. `voidSameId` tries native insertion first, then destroys only the excess matching an item ID already in completely full mounted storage. Covers harvesting, tree cutting, moving funnels and dispenser returns. Names, enchantments and other components do not distinguish items. <br> `drop` 正常掉落。`pause` 让移动钻头和动力锯等待库存腾空。`voidSameId` 先正常入库，全部随车容器满后只销毁库存中已有同 ID 的新增余量。适用于采收、伐木、移动漏斗和发射器回收。**只比较物品 ID，名称、附魔等数据不参与判断。** | `drop` (default / 默认), `pause`, `voidSameId` | 原创 / Original |
 | `create contraptionSpeedLimit` | 按等效转速限制活塞、滑轮、起重机和轴承的运动速度，单位 RPM。列车与自由物理运动不受影响。 <br> Cap actuator, gantry and bearing movement at the equivalent RPM. Trains and free physics are unaffected. | `false` / 正整数 / positive integer (`false`) | 原创 / Original |
 | `create deployerKeepsGantryScaffolding` | 机械手保留起重机部件 — Contraption deployers place gantry shafts and Create scaffolding without consuming them. These blocks produce no drops when broken by a contraption. <br> 动态结构机械手放置起重机杆和机械动力脚手架时不消耗；这些方块被动态结构破坏时不会掉落。 | `true` / `false` (`false`) | 原创 / Original |
 | `create ejectorRangeCheck` | 按真实世界水平距离与高度检查弹射置物台的投送范围，沿用机械动力的配置上限。 <br> Check the real horizontal range and height of weighted ejector transfers against Create's configured range. | `true` / `false` (`true`) | 原创 / Original |
 | `create trainControlPermission` | 列车操作权限 — Controls manual driving and assigning or retrieving schedules. `owner` allows the train owner and operators. `ops` allows operators. Automated scheduling and seated fake conductors use their usual behavior. <br> 管理手动驾驶与交付、取回时刻表的权限。`owner` 允许所有者与管理员，`ops` 仅允许管理员。自动调度和就座的假人司机照常运行。 | `true` (default / 默认), `owner`, `ops` | 原创 / Original |
-| `create betterMechanicalArm` | 空闲动力臂优化 — After two unsuccessful input searches, mechanical arms retry every 3 ticks. Pickup can start 2 ticks later. <br> 闲置动力臂连续两次找不到输入后，每 3 刻重试一次。可能晚 2 刻发现物品。 | `true` / `false` (`false`) | 原创 / Original |
-| `create betterFunnel` | 漏斗重试优化 — After two failed extractions onto a belt, funnels retry every 3 ticks. Output can resume 2 ticks later. <br> 向传送带输出的漏斗连续两次提取失败后，每 3 刻重试一次。恢复输出可能晚 2 刻。 | `true` / `false` (`false`) | 原创 / Original |
-| `create betterFluidNetwork` | 流体管网优化 — Skip dry, unpressurized internal pipes and completed flow progress updates. Keep endpoint and pump supply checks. <br> 跳过无压力、无流动的内部管段和已完成的流动进度更新。保留端点与泵的供液检查。 | `true` / `false` (`false`) | 原创 / Original |
+| `create betterMechanicalArm` | 动力臂输入优化 — Check the depot's held item and processing outputs before scanning. Empty pickups skip output simulation. Arm movement, input order and redstone checks keep their normal timing. <br> 先检查置物台主格和加工产物，取空时跳过输出模拟。保留动力臂原有的运动速度、取货顺序和红石响应。 | `true` / `false` (`false`) | 原创 / Original |
+| `create betterFunnel` | 漏斗输入优化 — Fixed funnels watch item vaults and Create Diesel Generators bulk fermenters. They skip empty ranges, preserve exact extraction and recheck new stock on the next normal attempt. Other inventories use Create's normal checks. <br> 固定漏斗监听物品保险库和柴油动力大型发酵储罐的槽位变化。跳过中间的连续空槽，按原定时机和指定数量提取，保留压缩物品的堆叠上限。其他库存沿用原逻辑。 | `true` / `false` (`false`) | 原创 / Original |
+| `create betterChute` | 溜槽输入优化 — Fixed chutes and smart chutes share the same inventory change tracking. Both suction directions, exact quantities, airflow and output timing are preserved. <br> 固定溜槽和智能溜槽也可监听上述库存。保留双向取货、精确数量、气流和原有输出节奏。 | `true` / `false` (`false`) | 原创 / Original |
+| `create betterFluidNetwork` | 流体管网优化 — Busy pipes retry the idle check every 20 ticks. Flow and pump updates still run every tick. Dry internal pipes check for pressure and topology changes each tick. <br> 工作管段每 20 刻重新检查能否休眠，流体传输和泵仍按原频率工作。已休眠的内部管段每刻检查压力和连接变化。 | `true` / `false` (`false`) | 原创 / Original |
 | `create betterMovingDeployer` | 动态机械手优化 — Skip item attribute hooks for empty-handed moving deployers. Mods adding empty-hand attributes may be affected. <br> 动态结构上的机械手空手时跳过物品属性事件。依赖空手属性的模组可能受影响。 | `true` / `false` (`false`) | 原创 / Original |
+| `create seatMobOptimization` | 坐垫生物优化 — Idle passengers on stationary or contraption seats check for targets every 10 ticks. After waking they stay active for 200 ticks past the last target. <br> 固定坐垫和动态结构坐垫上的生物空闲时暂停 AI，每 10 刻检查目标，唤醒后连续 200 刻没有目标再暂停。 | `true` / `false` (`false`) | 原创 / Original |
+| `create coveredBeltOptimization` | 传送带极限优化 — Empty horizontal belts with full blocks over every segment, including glass, skip loose item pickup. Covers are rechecked every 50 ticks. Funnels, chutes and other direct inputs keep working. <br> 水平空带全段被完整方块覆盖时跳过掉落物吸收，玻璃也计入遮挡。每 50 刻复查，不影响漏斗、溜槽等直接输入。 | `true` / `false` (`false`) | 原创 / Original |
+| `create bearingCollisionOptimization` | 轴承动态结构极限优化 — Unattended rotating bearings keep actor collisions after 60 clear seconds. A busy first minute requires 30 consecutive clear checks 40 ticks apart. Active rotors check mobs every tick. The bearing saves its result across power loss, reassembly and tool stalls. Shell checks exclude harvested blocks. Local explosions and players approaching the bearing or the sweep of a long arm reset the result. <br> 适用于树场、刷石机和自动农场。周围九区块无玩家时首分钟逐刻监测，出现生物或碰撞则改为每 40 刻采样，连续 30 次无生物才启用。仅跳过非工作方块碰撞。启用后逐刻检查生物，开放机器有生物时恢复完整碰撞。封闭判定排除产物方块。应力中断、重新组装及工作方块碰撞减速时保留轴承上的记录，玩家靠近轴承或长臂扫过的区域，或区块内发生爆炸时才清除。 | `true` / `false` (`false`) | 原创 / Original |
 | `create betterBoiler` | 更好的锅炉 — Skip idle tank segments, duplicate water updates and unchanged steam engine output on the server. Create still handles heat, water sampling and stress. <br> 稳定运行时跳过从属储罐的空转，减少重复供水同步和蒸汽引擎输出计算。主储罐仍按 Create 的原有规则采样供水、判断热源和计算应力。 | `true` / `false` (`false`) | 原创 / Original |
 | `create trainIntersectionProtection` | 当预定路线的连锁信号受阻时，让自动列车停在入口前半格。 <br> Hold scheduled trains half a block before a blocked cross signal on their selected route. | `true` / `false` (`false`) | 原创 / Original |
 | `create transferCounters` | 机械动力吞吐计数 — Counts items actually transferred at registered brass funnels and smart chute outputs, including transfers into containers. Use `/counter create <x> <y> <z> add` to register a point. <br> 统计已登记黄铜漏斗及智能溜槽出口实际搬运的物品，包括转入容器的物品。用 `/counter create <x> <y> <z> add` 登记计数点。 | `true` / `false` (`false`) | 原创 / Original |

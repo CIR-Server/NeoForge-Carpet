@@ -2,7 +2,6 @@ package neoforge_carpet.metrics;
 
 import neoforge_carpet.i18n.CarpetLanguage;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -31,14 +30,19 @@ public final class ServerProfiles {
     }
 
     public enum Mode {
-        HEALTH, ENTITIES
+        HEALTH, ENTITIES, BLOCK_ENTITIES
     }
 
     public static int start(CommandSourceStack source, int ticks, Mode mode) {
         MinecraftServer server = source.getServer();
-        session = new Session(source, ticks, mode, new ActiveProfiler(Util::getNanos, server::getTickCount, false));
+        session = new Session(source, ticks, mode, new ReportProfiler(server, mode));
         CarpetLanguage language = CarpetLanguage.forSource(source);
-        send(source, language.text(mode == Mode.HEALTH ? "profile.start_health" : "profile.start_entities", ticks));
+        String key = switch (mode) {
+            case HEALTH -> "profile.start_health";
+            case ENTITIES -> "profile.start_entities";
+            case BLOCK_ENTITIES -> "profile.start_block_entities";
+        };
+        send(source, language.text(key, ticks));
         return 1;
     }
 
@@ -114,22 +118,39 @@ public final class ServerProfiles {
     }
 
     private static void entities(Session active, CarpetLanguage language, ProfileResults results) {
+        boolean blocksOnly = active.mode == Mode.BLOCK_ENTITIES;
+        long blockTime = 0;
         List<Entry> entries = new ArrayList<>();
         for (ResultField world : children(results, LEVELS)) {
             String tick = path(path(LEVELS, world.name), "tick");
-            collect(active.profiler, results, path(path(tick, "entities"), "tick"), world.name, false, entries);
-            collect(active.profiler, results, path(tick, "blockEntities"), world.name, true, entries);
+            if (!blocksOnly) {
+                collect(active.profiler, results, path(path(tick, "entities"), "tick"), world.name, false, entries);
+            }
+            String blocks = path(tick, "blockEntities");
+            blockTime += nanos(active.profiler, blocks);
+            collect(active.profiler, results, blocks, world.name, true, entries);
         }
-        send(active.source, language.text("profile.top_counts"));
-        entries.stream().sorted(Comparator.comparingLong(Entry::count).reversed()).limit(10)
-                .forEach(entry -> send(active.source, language.text("profile.entity_row", entryLabel(language, entry),
-                        String.format(Locale.ROOT, "%.1f", (double) entry.count / active.ticks))));
-        send(active.source, language.text("profile.top_time"));
+        if (blocksOnly) {
+            // Sum *all* named children, not just the ten rows shown. The remainder includes
+            // world-level iteration, ticking eligibility, profiler overhead and unnamed work.
+            long typed = entries.stream().mapToLong(Entry::elapsed).sum();
+            send(active.source, language.text("profile.block_totals", time(active.milliseconds(blockTime)),
+                    time(active.milliseconds(typed)), time(active.milliseconds(Math.max(0L, blockTime - typed)))));
+            send(active.source, language.text("profile.top_blocks"));
+        } else {
+            send(active.source, language.text("profile.top_counts"));
+            entries.stream().sorted(Comparator.comparingLong(Entry::count).reversed()).limit(10)
+                    .forEach(entry -> send(active.source, language.text("profile.entity_row", entryLabel(language, entry),
+                            String.format(Locale.ROOT, "%.1f", (double) entry.count / active.ticks))));
+            send(active.source, language.text("profile.top_time"));
+        }
         entries.stream().sorted(Comparator.comparingLong(Entry::elapsed).reversed()).limit(10)
-                .forEach(entry -> send(active.source, language.text("profile.entity_row", entryLabel(language, entry),
-                        time(active.milliseconds(entry.elapsed)))));
+                .forEach(entry -> send(active.source, language.text("profile.timing_row", entryLabel(language, entry),
+                        time(active.milliseconds(entry.elapsed)),
+                        String.format(Locale.ROOT, "%.2f", (double) entry.count / active.ticks),
+                        String.format(Locale.ROOT, "%.2f", entry.elapsed / (1_000.0 * entry.count)))));
         if (entries.isEmpty()) {
-            send(active.source, language.text("profile.no_entities"));
+            send(active.source, language.text(blocksOnly ? "profile.no_block_entities" : "profile.no_entities"));
         }
     }
 
