@@ -9,9 +9,9 @@
 </p>
 
 ### Language and tables / 语言与表格
-[English](#english) · [简体中文](#中文) · [Table of contents / 表格目录](#rules) · [Changelog](CHANGELOG.md)
+#### [English](#english) · [简体中文](#中文) · [Table of contents / 表格目录](#rules) · [Changelog](CHANGELOG.md)
 
-Mod Language Support: English (US) /简体中文 (中国大陆) /繁體中文 （台灣）
+Mod Language Support: English (US) /简体中文 (中国大陆) /繁體中文 (台灣)
 
 <a id="english"></a>
 ## English
