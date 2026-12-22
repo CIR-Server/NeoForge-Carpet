@@ -12,6 +12,7 @@ import neoforge_carpet.network.ClientVersionTracker.Status;
 import neoforge_carpet.network.ServerHiPayload;
 import neoforge_carpet.network.InfernalBossPayload;
 import neoforge_carpet.settings.CarpetSettings;
+import net.minecraft.ChatFormatting;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
@@ -56,6 +57,7 @@ import java.util.stream.Collectors;
 public final class HandshakeGameTests {
     private static final class Peer extends ServerGamePacketListenerImpl {
         final List<String> messages = new ArrayList<>();
+        final List<ClientboundSystemChatPacket> chat = new ArrayList<>();
         final List<ServerHiPayload> requests = new ArrayList<>();
         int snapshots;
 
@@ -79,7 +81,10 @@ public final class HandshakeGameTests {
         }
 
         @Override public void send(Packet<?> packet, PacketSendListener listener) {
-            if (packet instanceof ClientboundSystemChatPacket message) messages.add(message.content().getString());
+            if (packet instanceof ClientboundSystemChatPacket message) {
+                messages.add(message.content().getString());
+                chat.add(message);
+            }
             if (packet instanceof ClientboundCustomPayloadPacket custom) {
                 if (custom.payload() instanceof ServerHiPayload hi) requests.add(hi);
                 if (custom.payload() instanceof ClientRulesPayload) snapshots++;
@@ -220,6 +225,78 @@ public final class HandshakeGameTests {
                 test.assertTrue(ClientVersionTracker.version(player) == null, "Leaked login");
                 ((EmbeddedChannel) peer.getConnection().channel()).finishAndReleaseAll();
                 CarpetSettings.fogOff.applyForSession(old);
+            }
+        }
+        test.succeed();
+    }
+
+    // GameTest advances simulated ticks faster than wall time. Age only the test connection.
+    private static void ageLogin(ServerPlayer player, long seconds) throws Exception {
+        var method = ClientVersionTracker.class.getDeclaredMethod("session", ServerPlayer.class);
+        method.setAccessible(true);
+        var session = method.invoke(null, player);
+        var joined = session.getClass().getDeclaredField("joinedAt");
+        joined.setAccessible(true);
+        joined.setLong(session, System.nanoTime() - java.util.concurrent.TimeUnit.SECONDS.toNanos(seconds));
+    }
+
+    @GameTest(template = "hopper_counter", batch = "client_hello")
+    public static void upgradeNoticeNeedsConfirmedOlderVersion(GameTestHelper test) throws Exception {
+        var level = test.getLevel();
+        var profile = new GameProfile(UUID.randomUUID(), "UpgradeTest");
+        String current = ClientVersionPayload.localVersion();
+        String expected = "[Carpet]客户端版本较低，请及时升级以启用最新客户端功能，服务端当前版本" + current + "。";
+        record Case(String version, boolean hi, boolean late, boolean notifyPlayer) {}
+        for (var scenario : List.of(
+                new Case(null, false, false, false),         // no Carpet
+                new Case("", false, false, false),           // legacy channels only
+                new Case("", true, false, false),            // no reply
+                new Case("1.0.7", false, false, false),
+                new Case("1.1.0", false, false, false),
+                new Case("1.1.0fix", false, false, true),
+                new Case("1.1.1", false, true, true),
+                new Case("1.2.1", true, true, true),
+                new Case("1.3.0beta", true, false, true),
+                new Case("1.2.1-unknown", true, false, false),
+                new Case(current, true, false, false),
+                new Case(current + "+local", true, false, false),
+                new Case("99.0.0", true, false, false))) {
+            var player = new ServerPlayer(level.getServer(), level, profile, ClientInformation.createDefault());
+            CarpetLanguage.setPreference(player, CarpetLanguage.byCode("zh_cn"));
+            var peer = new Peer(player, scenario.version() != null, scenario.hi());
+            try {
+                event("onLogin", new PlayerEvent.PlayerLoggedInEvent(player));
+                if (scenario.version() != null) {
+                    if (scenario.late()) {
+                        ageLogin(player, 6);
+                        advance(player, 220);
+                        test.assertTrue(peer.chat.isEmpty(), "No message before a late Hello");
+                    } else {
+                        ageLogin(player, 4);
+                    }
+                    if (!scenario.version().isEmpty()) {
+                        peer.deliver(new ClientVersionPayload(scenario.version(), "minecraft,neoforge_carpet"));
+                    }
+                    if (!scenario.late()) {
+                        advance(player, 110);
+                        test.assertTrue(peer.chat.isEmpty(), "Early notice " + scenario);
+                        ageLogin(player, 5);
+                    }
+                }
+                advance(player, 1);
+                if (scenario.notifyPlayer()) {
+                    test.assertTrue(peer.chat.size() == 1, "Expected one notice " + scenario);
+                    var message = peer.chat.getFirst();
+                    test.assertTrue(!message.overlay() && expected.equals(message.content().getString())
+                            && ChatFormatting.YELLOW.getColor().equals(message.content().getStyle().getColor().getValue()),
+                            "Expected yellow localized chat " + message);
+                    peer.deliver(new ClientVersionPayload(scenario.version(), "minecraft,neoforge_carpet"));
+                }
+                advance(player, 300);
+                test.assertTrue(peer.chat.size() == (scenario.notifyPlayer() ? 1 : 0), "Unexpected notice " + scenario);
+            } finally {
+                event("onLogout", new PlayerEvent.PlayerLoggedOutEvent(player));
+                ((EmbeddedChannel) peer.getConnection().channel()).finishAndReleaseAll();
             }
         }
         test.succeed();

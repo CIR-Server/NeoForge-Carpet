@@ -1,6 +1,7 @@
 package neoforge_carpet.rules.commands;
 
 import java.util.ArrayList;
+import neoforge_carpet.rules.compat.ae2.Ae2AnchorSpawning;
 import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -86,6 +87,8 @@ public final class PerimeterMobEvents {
     // spawners must still work. Check the actual target, including border offsets.
     public static boolean blocked(ServerLevel level, BlockPos pos, EntityType<?> type,
                                   boolean hostile, MobSpawnType reason) {
+        // Pack offsets can cross chunk borders. Only NATURAL is suppressed by an anchor.
+        if (reason == MobSpawnType.NATURAL && Ae2AnchorSpawning.blocked(level, ChunkPos.asLong(pos))) return true;
         if (!CarpetSettings.perimeterSpawnOptimization.value() || !hostile || !automatic(reason)
                 || "minecraft".equals(BuiltInRegistries.ENTITY_TYPE.getKey(type).getNamespace())
                 || !level.getServer().isSameThread()) return false;

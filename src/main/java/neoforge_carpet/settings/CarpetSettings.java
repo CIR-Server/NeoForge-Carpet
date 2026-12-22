@@ -170,6 +170,9 @@ public final class CarpetSettings {
             Setting.bool("createBetterFluidNetwork", List.of("optimization", "create"), "rules.better_fluid_network", false);
     public static final Setting<Boolean> createBetterMovingDeployer =
             Setting.bool("createBetterMovingDeployer", List.of("optimization", "create"), "rules.better_moving_deployer", false);
+    public static final Setting<Boolean> ae2SpatialAnchorNoSpawning =
+            Setting.bool("ae2SpatialAnchorNoSpawning", List.of("feature", "ae2"),
+                    "rules.ae2_spatial_anchor_no_spawning", false);
     public static final Setting<Boolean> appgenBetterFluxCell =
             Setting.bool("appgenBetterFluxCell", List.of("optimization", "appgen"), "rules.appgen_better_flux_cell", false);
     public static final Setting<Boolean> createSeatMobOptimization =

@@ -51,10 +51,7 @@ final class QuietVillager {
             if (activity == Activity.REST) return;
             villager.stopSleeping();
         }
-        MemoryModuleType<GlobalPos> memory = activity == Activity.WORK ? MemoryModuleType.JOB_SITE
-                : activity == Activity.REST ? MemoryModuleType.HOME
-                : activity == Activity.MEET ? MemoryModuleType.MEETING_POINT : null;
-        GlobalPos destination = memory == null ? null : brain.getMemory(memory).orElse(null);
+        GlobalPos destination = destination(villager, activity);
         if (destination == null || !destination.dimension().equals(level.dimension())
                 || !level.isLoaded(destination.pos()) || !destination.pos().closerToCenterThan(villager.position(), 48)) {
             villager.stopInPlace();
@@ -73,6 +70,11 @@ final class QuietVillager {
             }
             return;
         }
+        arrive(villager, level, pos, activity, restock, false);
+    }
+
+    static void arrive(Villager villager, ServerLevel level, BlockPos pos, Activity activity,
+                       boolean restock, boolean anchored) {
         villager.stopInPlace();
         if (activity == Activity.REST) {
             var state = level.getBlockState(pos);
@@ -83,11 +85,19 @@ final class QuietVillager {
             var hit = level.clip(new ClipContext(villager.getEyePosition(), Vec3.atCenterOf(pos),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, villager));
             if (hit.getType() != HitResult.Type.MISS && !hit.getBlockPos().equals(pos)) return;
+            if (anchored) AnchorVillager.work(level, villager);
             // Let vanilla roll over the previous trading day. The quiet schedule allows a third attempt.
             if (villager.shouldRestock() || villager.getOffers().stream().anyMatch(offer -> offer.needsRestock())) {
                 villager.restock();
             }
         }
+    }
+
+    static GlobalPos destination(Villager villager, Activity activity) {
+        MemoryModuleType<GlobalPos> memory = activity == Activity.WORK ? MemoryModuleType.JOB_SITE
+                : activity == Activity.REST ? MemoryModuleType.HOME
+                : activity == Activity.MEET ? MemoryModuleType.MEETING_POINT : null;
+        return memory == null ? null : villager.getBrain().getMemory(memory).orElse(null);
     }
 
     void resume(Mob mob) {

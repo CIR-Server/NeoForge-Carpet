@@ -1,6 +1,7 @@
 package neoforge_carpet.mixin.rules.spawn;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import neoforge_carpet.rules.ai.AnchorChunk;
 import neoforge_carpet.rules.commands.FastTravelSpawning;
 import neoforge_carpet.rules.commands.PerimeterSpawning;
 import net.minecraft.core.BlockPos;
@@ -11,7 +12,14 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(LevelChunk.class)
-abstract class PerimeterChunkMixin implements PerimeterSpawning.Access, FastTravelSpawning.Terrain {
+abstract class PerimeterChunkMixin implements PerimeterSpawning.Access, FastTravelSpawning.Terrain, AnchorChunk.Holder {
+    @Unique private AnchorChunk carpet$anchorChunk;
+
+    @Override public AnchorChunk carpet$anchorChunk() {
+        if (carpet$anchorChunk == null) carpet$anchorChunk = new AnchorChunk();
+        return carpet$anchorChunk;
+    }
+
     @Unique private int carpet$terrain;
 
     @Override public int carpet$terrain() { return carpet$terrain; }

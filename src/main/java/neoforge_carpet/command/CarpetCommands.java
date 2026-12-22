@@ -262,6 +262,10 @@ public final class CarpetCommands {
                         rules.then(ruleCommand(group, rule));
                     }
                 }
+                if (group == Group.AE2) {
+                    // Only the generator controls require level 4. Other AE2 rules use normal Carpet permissions.
+                    rules.then(Ae2GeneratorCommands.command());
+                }
                 if (group == Group.FTB_TEAMS) {
                     rules.then(literal("removeDefaultTeam").requires(CarpetCommands::canEditRules)
                             .executes(context -> changeRule(context.getSource(), group,
@@ -279,10 +283,6 @@ public final class CarpetCommands {
             }
         }
         carpet.then(save).then(remove);
-        if (ModList.get().isLoaded("ae2")) {
-            carpet.then(literal("ae2").requires(source -> source.hasPermission(4))
-                    .then(Ae2GeneratorCommands.command()));
-        }
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> ruleCommand(Group group, Setting<?> rule) {
@@ -394,7 +394,12 @@ public final class CarpetCommands {
         Carpet.ruleChanged(source, rule.name, rule == CarpetSettings.ftbDefaultTeam ? rule.asString() : value);
         announceRuleChange(source, rule, group.path(rule));
         refreshCommands(source, rule);
-        return showRule(source, group, rule, operation);
+        int result = showRule(source, group, rule, operation);
+        if (rule == CarpetSettings.ae2SpatialAnchorNoSpawning && CarpetSettings.ae2SpatialAnchorNoSpawning.value()) {
+            reply(source, language.text("rules.ae2_anchor_ai_warning")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+        }
+        return result;
     }
 
     private static void announceRuleChange(CommandSourceStack source, Setting<?> rule, String path) {

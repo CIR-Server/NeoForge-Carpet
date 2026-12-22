@@ -59,9 +59,27 @@ public final class CreatePerformanceGameTests {
         Fixtures.transfer(test);
     }
 
+    @GameTest(template = "hopper_counter", batch = "create_defaults")
+    public static void createOptimizationsAreOptIn(GameTestHelper test) {
+        int checked = 0;
+        for (var rule : CarpetSettings.rules()) {
+            if (!rule.categories.contains("create") || !rule.categories.contains("optimization")) continue;
+            test.assertTrue(Boolean.FALSE.equals(rule.defaultValue), "unexpected opt-out optimization " + rule.name);
+            checked++;
+        }
+        test.assertTrue(checked >= 9, "missing Create optimization rules");
+        test.succeed();
+    }
+
     @GameTest(template = "hopper_counter", batch = "create_empty_belt")
     public static void emptyBeltKeepsDirectionAndInputs(GameTestHelper test) {
-        if (ModList.get().isLoaded("create")) Fixtures.emptyBelt(test);
+        var rule = CarpetSettings.createCoveredBeltOptimization;
+        boolean old = rule.value();
+        try {
+            if (ModList.get().isLoaded("create")) Fixtures.emptyBelt(test);
+        } finally {
+            rule.applyForSession(old);
+        }
         test.succeed();
     }
 
@@ -73,6 +91,13 @@ public final class CreatePerformanceGameTests {
 
     private static class Fixtures {
         static void emptyBelt(GameTestHelper test) {
+            for (boolean enabled : new boolean[]{false, true}) {
+                CarpetSettings.createCoveredBeltOptimization.applyForSession(enabled);
+                emptyBelt(test, enabled);
+            }
+        }
+
+        static void emptyBelt(GameTestHelper test, boolean enabled) {
             var level = test.getLevel();
             var pos = test.absolutePos(new BlockPos(1, 2, 1));
             var block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:belt"));
@@ -94,18 +119,26 @@ public final class CreatePerformanceGameTests {
             boolean positive = inventory.write(level.registryAccess()).getBoolean("PositiveOrder");
             belt.movements = 0;
             inventory.tick();
-            test.assertTrue(belt.movements == 0, "empty belt calculated movement");
+            // CIR independently skips the empty item iterator after Create has updated the direction.
+            // Only the unpatched Create baseline always calls getMovementFacing on an empty belt.
+            if (enabled) {
+                test.assertTrue(belt.movements == 0, "empty belt calculated movement");
+            } else if (!ModList.get().isLoaded("create_cir_addition")) {
+                test.assertTrue(belt.movements > 0, "Carpet changed the unoptimized Create movement loop");
+            }
+            test.assertTrue(positive == inventory.write(level.registryAccess()).getBoolean("PositiveOrder"),
+                    "empty belt changed direction at constant speed, Carpet enabled=" + enabled);
             belt.rpm = -16;
             inventory.tick();
             test.assertTrue(positive != inventory.write(level.registryAccess()).getBoolean("PositiveOrder"),
-                    "empty belt missed a direction change");
+                    "empty belt missed a direction change, Carpet enabled=" + enabled);
             belt.movements = 0;
             var input = new TransportedItemStack(Items.APPLE.getDefaultInstance());
             input.beltPosition = 1.5f;
             inventory.addItem(input);
             inventory.tick();
             test.assertTrue(belt.movements > 0 && input.beltPosition != 1.5f && inventory.getTransportedItems().size() == 1,
-                    "queued item did not move on the first tick");
+                    "queued item did not move on the first tick, Carpet enabled=" + enabled);
         }
 
         static void funnel(GameTestHelper test) throws ReflectiveOperationException {

@@ -23,15 +23,22 @@ abstract class MobActivityMixin implements MobActivity.Wakeable {
     }
 
     @Override
+    public boolean carpet$scheduledWalk() {
+        return carpet$activity != null && carpet$activity.scheduledWalk();
+    }
+
+    @Override
     public boolean carpet$approachingPlayer() {
         return carpet$activity != null && carpet$activity.approachingPlayer();
     }
 
     @Override
-    public void carpet$wake(boolean attack) {
+    public void carpet$wake(boolean attack, boolean damaged) {
         Mob mob = (Mob) (Object) this;
         MobActivity.Mode mode = MobActivity.mode(mob);
-        if (mode != null && (attack || mode != MobActivity.Mode.HOSTILE)) {
+        // Target selection alone must not wake an anchor-frozen mob. Any actual
+        // damage, even environmental damage, releases this particular mob.
+        if (mode == MobActivity.Mode.ANCHOR ? damaged : mode != null && (attack || mode != MobActivity.Mode.HOSTILE)) {
             carpet$state(mode).wake(mob.tickCount);
         }
     }

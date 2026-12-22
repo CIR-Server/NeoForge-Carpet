@@ -2,6 +2,7 @@ package neoforge_carpet.rules.ai;
 
 import neoforge_carpet.player.CarpetPlayer;
 import neoforge_carpet.rules.boss.BossTypes;
+import neoforge_carpet.rules.compat.ae2.Ae2AnchorSpawning;
 import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -12,14 +13,21 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.AbstractGolem;
+import net.minecraft.world.entity.animal.Dolphin;
+import net.minecraft.world.entity.animal.Panda;
 import net.minecraft.world.entity.animal.frog.Frog;
+import net.minecraft.world.entity.animal.goat.Goat;
+import net.minecraft.world.entity.animal.horse.Llama;
 import net.minecraft.world.entity.animal.horse.TraderLlama;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.npc.Villager;
@@ -27,15 +35,20 @@ import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 
 /** Transient, server-only decisions. No entity flags or world rules are changed. */
 public final class MobActivity {
-    public enum Mode { PASSIVE, HOSTILE, SEAT }
+    public enum Mode { PASSIVE, HOSTILE, SEAT, ANCHOR, ANCHOR_VILLAGER }
     public interface Wakeable {
-        void carpet$wake(boolean attack);
+        default void carpet$wake(boolean attack) {
+            carpet$wake(attack, false);
+        }
+        void carpet$wake(boolean attack, boolean damaged);
         boolean carpet$approachingPlayer();
+        boolean carpet$scheduledWalk();
     }
 
     private final Mode mode;
@@ -43,8 +56,10 @@ public final class MobActivity {
     private int nextScan;
     private boolean foundTarget;
     private boolean resting;
+    private boolean anchorAwake;
     private BlockPos tradeDestination;
     private QuietVillager schedule;
+    private AnchorVillager anchorSchedule;
 
     public MobActivity(Mode mode) {
         this.mode = mode;
@@ -57,7 +72,19 @@ public final class MobActivity {
     public static Mode mode(Mob mob) {
         boolean hostile = mob instanceof Enemy || mob.getType().getCategory() == MobCategory.MONSTER;
         Mode mode;
-        if (mob.isPassenger()) {
+        if (CarpetSettings.ae2SpatialAnchorNoSpawning.value() && mob.level() instanceof ServerLevel level
+                && Ae2AnchorSpawning.blocked(level, mob.chunkPosition().toLong())) {
+            if (mob instanceof Villager || mob instanceof Piglin) {
+                if (AnchorChunk.trading(mob, level)) return null;
+            }
+            if (mob instanceof Villager) mode = Mode.ANCHOR_VILLAGER;
+            else if (hostile || neutral(mob)) mode = Mode.ANCHOR;
+            else {
+                if (passive(mob)) AnchorChunk.stopOldPath(mob, level);
+                // Preserve normal goals, feeding, reproduction and other non-navigation work.
+                return null;
+            }
+        } else if (mob.isPassenger()) {
             if (!CarpetSettings.createSeatMobOptimization.value() || !CreateSeats.isSeat(mob)) return null;
             mode = Mode.SEAT;
         } else if (hostile) {
@@ -79,6 +106,22 @@ public final class MobActivity {
         return mode;
     }
 
+    static boolean passive(Mob mob) {
+        return !(mob instanceof Enemy) && mob.getType().getCategory() != MobCategory.MONSTER && !neutral(mob)
+                && (mob.getType().getCategory() != MobCategory.MISC || mob instanceof Animal
+                || mob instanceof AbstractVillager || mob instanceof AbstractGolem) && !BossTypes.isBoss(mob);
+    }
+
+    public boolean scheduledWalk() {
+        return anchorSchedule != null && anchorSchedule.quiet();
+    }
+
+    // NeutralMob covers persistent anger. Several retaliating animals use ordinary goals instead.
+    private static boolean neutral(Mob mob) {
+        return mob instanceof NeutralMob || mob instanceof Llama || mob instanceof Panda
+                || mob instanceof Dolphin || mob instanceof Goat;
+    }
+
     public static void onTarget(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
         if (!event.getEntity().level().isClientSide() && event.getNewAboutToBeSetTarget() instanceof Wakeable target) {
             target.carpet$wake(true);
@@ -90,7 +133,7 @@ public final class MobActivity {
                 || !(event.getEntity() instanceof Wakeable target)) return;
         var source = event.getSource();
         target.carpet$wake(source.getEntity() instanceof LivingEntity
-                || source.getDirectEntity() instanceof Projectile || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION));
+                || source.getDirectEntity() instanceof Projectile || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION), true);
     }
 
     public boolean approachingPlayer() {
@@ -99,13 +142,37 @@ public final class MobActivity {
 
     public void release(Mob mob) {
         if (schedule != null) schedule.resume(mob);
+        if (anchorSchedule != null) anchorSchedule.resume((Villager) mob);
     }
 
     public void wake(int tick) {
+        if (mode == Mode.ANCHOR) {
+            // This state is discarded when the chunk ceases to be anchor-only or the mob reloads.
+            anchorAwake = true;
+            resting = false;
+            return;
+        }
         awakeUntil = tick + (mode == Mode.SEAT ? 200 : 100);
     }
 
     public boolean skip(Mob mob, ServerLevel level, boolean loaded) {
+        if (mode == Mode.ANCHOR_VILLAGER) {
+            if (anchorSchedule == null) anchorSchedule = new AnchorVillager();
+            return anchorSchedule.tick((Villager) mob, level);
+        }
+        if (mode == Mode.ANCHOR) {
+            if (anchorAwake) return false;
+            if (mob instanceof Piglin piglin && !piglin.isBaby() && barterInProgress(piglin, level)) {
+                resting = false;
+                return false;
+            }
+            if (!resting) mob.getNavigation().stop();
+            resting = true;
+            clearInputs(mob);
+            mob.setZza(0);
+            mob.setDeltaMovement(Vec3.ZERO);
+            return true;
+        }
         int tick = mob.tickCount;
         if (mode == Mode.PASSIVE && !loaded && traderApproach(mob, level)) return active(mob);
         if (mob instanceof AbstractVillager merchant && merchant.isTrading()) {
@@ -144,6 +211,23 @@ public final class MobActivity {
         if (!resting && mode != Mode.PASSIVE) mob.getNavigation().stop();
         resting = true;
         clearInputs(mob);
+        return true;
+    }
+
+    private boolean barterInProgress(Piglin piglin, ServerLevel level) {
+        // Admiration of other gold items must also be allowed to expire before
+        // vanilla will accept an ingot in the same hand.
+        if (piglin.getOffhandItem().isPiglinCurrency() || piglin.tickCount < awakeUntil
+                || piglin.getBrain().hasMemoryValue(MemoryModuleType.ADMIRING_ITEM)) return true;
+        // Run vanilla sensors long enough to pick up thrown currency. A failed pickup
+        // never grants the whole chunk an exemption.
+        if (Math.floorMod(piglin.tickCount + piglin.getId(), 20) != 0 || !piglin.canPickUpLoot()) return false;
+        var items = new java.util.ArrayList<ItemEntity>(1);
+        level.getEntities(EntityType.ITEM, piglin.getBoundingBox().inflate(9),
+                item -> item.isAlive() && item.getItem().isPiglinCurrency() && piglin.closerThan(item, 9)
+                        && piglin.wantsToPickUp(item.getItem()) && piglin.hasLineOfSight(item), items, 1);
+        if (items.isEmpty()) return false;
+        awakeUntil = piglin.tickCount + 40;
         return true;
     }
 

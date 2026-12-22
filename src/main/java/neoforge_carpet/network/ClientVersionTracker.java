@@ -2,21 +2,31 @@ package neoforge_carpet.network;
 
 import io.netty.util.AttributeKey;
 import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.player.CarpetPlayer;
+import net.minecraft.ChatFormatting;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.apache.maven.artifact.versioning.ComparableVersion;
 
 import java.util.Arrays;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /** The session follows the network connection across respawns, never the UUID across reconnects. */
 public final class ClientVersionTracker {
     public static final String MIN_CLIENT_VERSION = "1.1.0";
     private static final AttributeKey<Session> SESSION = AttributeKey.valueOf("neoforge_carpet:handshake");
     private static final int TIMEOUT = 200;
+    private static final long NOTICE_DELAY = TimeUnit.SECONDS.toNanos(5);
+    // Reject ambiguous development labels. The release suffix matters even when the three numbers match.
+    private static final Pattern RELEASE = Pattern.compile(
+            "(\\d+\\.\\d+\\.\\d+(?:-?(?:alpha|beta|rc|fix)(?:[.-]?\\d+)?)?)(?:\\+[0-9a-z.-]+)?",
+            Pattern.CASE_INSENSITIVE);
 
     public enum Status {
         NO_CHANNEL, WAITING, TIMED_OUT, TOO_OLD, LEGACY_CHANNELS, COMPATIBLE;
@@ -27,6 +37,8 @@ public final class ClientVersionTracker {
     }
 
     private static final class Session {
+        final long joinedAt = System.nanoTime();
+        boolean upgradePending;
         int age;
         String version;
         Set<String> mods = Set.of();
@@ -76,7 +88,13 @@ public final class ClientVersionTracker {
     private static void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         Session session = session(player);
-        if (session == null || session.status != Status.WAITING) return;
+        if (session == null) return;
+        if (session.upgradePending && System.nanoTime() - session.joinedAt >= NOTICE_DELAY) {
+            session.upgradePending = false;
+            player.sendSystemMessage(CarpetLanguage.forPlayer(player)
+                    .text("login.client_upgrade", ClientVersionPayload.localVersion()).withStyle(ChatFormatting.YELLOW));
+        }
+        if (session.status != Status.WAITING) return;
         int age = ++session.age;
         if (age == 40 || age == 100) {
             requestVersion(player);
@@ -96,11 +114,23 @@ public final class ClientVersionTracker {
         session.version = version.strip();
         session.mods = mods == null || mods.isBlank() ? Set.of() : Set.copyOf(Arrays.asList(mods.split(",")));
         session.status = atLeast(session.version, MIN_CLIENT_VERSION) ? Status.COMPATIBLE : Status.TOO_OLD;
+        // Negotiating a legacy channel or timing out never proves that a particular version is installed.
+        session.upgradePending = session.status == Status.COMPATIBLE
+                && needsUpgrade(session.version, ClientVersionPayload.localVersion());
         NeoForgeCarpet.LOGGER.info("[Carpet] {} reported client {}, server {}, status {}",
                 player.getGameProfile().getName(), session.version, ClientVersionPayload.localVersion(), session.status);
         if (session.status == Status.COMPATIBLE && player.connection.hasChannel(ServerHiPayload.TYPE)) {
             ClientRuleSync.send(player);
         }
+    }
+
+    private static boolean needsUpgrade(String client, String server) {
+        var reported = RELEASE.matcher(client);
+        var local = RELEASE.matcher(server);
+        if (!reported.matches() || !local.matches()) return false;
+        var installed = new ComparableVersion(reported.group(1));
+        return installed.compareTo(new ComparableVersion(MIN_CLIENT_VERSION)) > 0
+                && installed.compareTo(new ComparableVersion(local.group(1))) < 0;
     }
 
     public static Status status(ServerPlayer player) {

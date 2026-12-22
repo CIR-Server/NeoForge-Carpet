@@ -1,5 +1,37 @@
 # Changelog / 更新日志
 
+## 1.3.0-rc1 (2026-12-23)
+
+### English
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+#### Client version reminder
+
+- Five seconds after login, players with a confirmed older client receive one yellow message showing the server version. Late replies trigger the reminder when they arrive.
+- Clients without Carpet, clients running 1.1.0 or earlier, and connections without a confirmed version receive no reminder. The client mod remains optional.
+
+#### AE2 spatial anchors and Create
+
+- Added `/carpet ae2 spatialAnchorNoSpawning`, off by default. In chunks loaded exclusively by AE2 spatial anchors, it stops natural spawning, pauses most hostile and neutral mobs until damaged, and limits passive mob pathfinding.
+- Villagers can still breed and trade, including through Trading Depots. Piglins can still barter. Normal behavior resumes when a player, a Carpet fake player or another chunk loader keeps the chunk loaded.
+- Create optimizations that can affect gameplay default to off. Belt tests now cover direction changes and first-tick item input with and without Create CIR Addition.
+
+### 中文
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+#### 客户端升级提醒
+
+- 玩家进入游戏 5 秒后，若确认客户端版本较旧，将收到一次黄色升级提示，包含当前服务端版本号。握手回包迟到时，在确认版本后补发。
+- 未安装 Carpet、版本为 1.1.0 及更早版本，或无法确认版本时均不提示。客户端仍可选装。
+
+#### AE2 空间锚与机械动力
+
+- 新增 `/carpet ae2 spatialAnchorNoSpawning`，默认关闭。开启后，仅由空间锚加载的区块停止自然刷怪。大多数敌对与中立生物暂停 AI，受伤后恢复。被动生物的常规寻路频率降低。
+- 保留村民繁殖、村民交易、交易置物台和猪灵交易。真人、Carpet 假人或其他区块加载器同时加载该区块时，恢复正常行为。
+- 可能影响玩法的机械动力优化默认关闭。传送带测试覆盖安装和未安装 Create CIR Addition 时的反转及首刻进料。
+
 ## 1.3.0beta (2026-12-21)
 
 ### English

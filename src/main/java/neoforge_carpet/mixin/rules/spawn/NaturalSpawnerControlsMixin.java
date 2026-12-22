@@ -11,6 +11,7 @@ import neoforge_carpet.rules.commands.PerimeterSpawning;
 import neoforge_carpet.rules.commands.SpawnCandidate;
 import neoforge_carpet.rules.commands.SpawnControls;
 import neoforge_carpet.rules.commands.SpawnTracking;
+import neoforge_carpet.rules.compat.ae2.Ae2AnchorSpawning;
 import neoforge_carpet.settings.CarpetSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -46,6 +47,10 @@ abstract class NaturalSpawnerControlsMixin {
     private static void carpet$skipNaturalPass(ServerLevel level, LevelChunk chunk, NaturalSpawner.SpawnState state,
             boolean enemies, boolean friendlies, boolean periodic, CallbackInfo ci) {
         if (SpawnControls.isMocking()) return;
+        if (Ae2AnchorSpawning.blocked(level, chunk.getPos().toLong())) {
+            ci.cancel();
+            return;
+        }
         // Visit the travel check first so a cooled-down mountain is still observed.
         if (CarpetSettings.noSpawningWhileMovingFast.value() && FastTravelSpawning.skip(level, chunk)) {
             ci.cancel();

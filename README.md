@@ -32,7 +32,7 @@ NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github
 3. Restart and run `/carpet version` to check the installed version. On multiplayer servers the command also shows your client version or handshake status.
 4. Remove older NeoForge Carpet JARs; do not run two versions side by side.
 
-See [optional integrations](#integrations) for mod compatibility. Carpet works without Create CIR Addition. If you use Create CIR Addition 3.7.0beta on a dedicated server, it requires Carpet 1.2.0 or later on the server.
+See [optional integrations](#integrations) for mod compatibility. Carpet works without Create CIR Addition. If you use Create CIR Addition 3.7.0-rc1 on a dedicated server, it requires Carpet 1.2.0 or later on the server.
 
 Dedicated servers print the CARPET banner, loaded version and status at the end of mod initialization. When Create is installed, players get one localized Create message with a project link two seconds after joining.
 
@@ -54,7 +54,7 @@ The [changelog](CHANGELOG.md) lists nine new server rules. All default to `false
 - Completed Scarpet chunk, damage, death, riding, contact, explosion and lightning callbacks; `draw_shape` renders on supported clients and falls back to particles otherwise.
 - `/cleanup` removes item entities; `/xpcleanup` removes experience orbs and landed Touhou Little Maid power points and reports both counts.
 - `/counter` colours item names and supports fraction multipliers; `/lifetime` separates spawn and removal causes and now tracks P-point entities.
-- Any player can run `/carpet check` to compare client and server versions and see which client features their connection may lack. The server accepts compatible older clients and players without Carpet. Limited creative flight draws a client-only 3×3-chunk boundary.
+- Any player can run `/carpet check` to compare client and server versions and see which client features their connection may lack. The server accepts compatible older clients and players without Carpet. Five seconds after login, players who report an older Carpet version above 1.1.0 receive one yellow upgrade notice. Late reports are handled when they arrive. Unconfirmed versions stay silent. Limited creative flight draws a client-only 3×3-chunk boundary.
 - Rules for missing optional mods stay hidden.
 - Optional Create and Apotheosis paths check that the mod is loaded and disable themselves when absent.
 
@@ -109,7 +109,7 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 3. 重启后用 `/carpet version` 确认安装版本。联机时还会显示自己的客户端版本或握手状态。
 4. 删除旧的 NeoForge Carpet JAR，不要同时运行两个版本。
 
-兼容信息见[可选联动表](#integrations)。Carpet 可独立运行。若专用服同时安装 Create CIR Addition 3.7.0beta，服务端需要 Carpet 1.2.0 或更高版本。
+兼容信息见[可选联动表](#integrations)。Carpet 可独立运行。若专用服同时安装 Create CIR Addition 3.7.0-rc1，服务端需要 Carpet 1.2.0 或更高版本。
 
 专用服完成模组初始化时，控制台显示 CARPET 大字、实际版本和加载状态。若已安装机械动力，玩家进服两秒后只收到一条带项目链接的机械动力联动提示。
 
@@ -131,7 +131,7 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 - 补齐 Scarpet 的区块、伤害、死亡、乘骑、接触、爆炸和闪电回调；`draw_shape` 在支持客户端渲染，否则回退粒子。
 - `/cleanup` 清理掉落物；`/xpcleanup` 清理经验球和落地的车万女仆 P点，并分别回报数量。
 - `/counter` 按材料与稀有度上色并支持分数乘数；`/lifetime` 区分生成/消失原因，并新增 P点实体追踪。
-- 任意玩家都可用 `/carpet check` 对比双端版本，并查看当前连接可能无法使用的客户端功能。服务端支持兼容的旧客户端，未安装 Carpet 的玩家也可以加入。受限创造飞行显示仅客户端可见的 3×3 区块边界。
+- 任意玩家都可用 `/carpet check` 对比双端版本，并查看当前连接可能无法使用的客户端功能。服务端支持兼容的旧客户端，未安装 Carpet 的玩家也可以加入。若客户端明确上报的版本高于 1.1.0 且低于服务端，进入游戏 5 秒后会收到一次黄色升级提示。迟到的回包在确认后补发，版本不明时不提示。受限创造飞行显示仅客户端可见的 3×3 区块边界。
 - 缺少可选模组时隐藏对应规则。
 - Create / Apotheosis 可选路径先检查模组；未安装时自动关闭。
 
@@ -523,7 +523,18 @@ Use `/carpet list apotheosis` to browse this category in game. Boss Guard and it
 
 | 子指令 / Subcommand | 介绍 / Description | 可选参数 / Optional arguments | 权限 / Permission |
 | --- | --- | --- | --- |
+| `ae2 spatialAnchorNoSpawning` | Only chunks held exclusively by AE2 spatial anchors stop natural spawning and pause hostile and neutral mob AI. Damage wakes that mob for the current period of anchor-only loading. Players, Carpet fake players and other loaders such as Create Power Loader restore normal behavior. The usual AI exemptions for bosses, protected structure mobs, wardens, active raiders and mounts carrying passengers still apply. Spawners, eggs and commands still work. Villagers can breed and trade, and piglins can barter. <br> 仅由 AE2 空间锚加载的区块停止自然刷怪，敌对和中立生物暂停 AI 并保持静止。生物受伤后在本次独占加载期间保持清醒。真人、Carpet 假人或其他加载器（含机械动力的动力加载器）同时加载时恢复正常。保留 Boss、受保护的结构怪物、监守者、参与袭击的生物和载有乘客的生物等 AI 豁免。刷怪笼、刷怪蛋和指令仍然有效。村民繁殖、村民与猪灵交易不受影响，支持交易置物台。 | `true` / `false` (`false`) | 规则权限 / Rule permissions |
 | `ae2 generators` | AE2 发电机控制 — Run `/carpet ae2 generators` to view generator settings. If Create CIR Addition is installed, it must be version 3.5.5beta or later. <br> 使用 `/carpet ae2 generators` 查看发电配置。若同时安装 Create CIR Addition，其版本须达到 3.5.5beta。 | `crystalResonance <true\|false>`, `vibrationChamber <low\|normal\|boost>`, `refresh` | Level 4 / 4 级 |
+
+**Spatial anchor AI / 空间锚区块的 AI**
+
+- Passive mobs keep their AI. The first animal to request a new path uses the chunk's shared allowance for 2,400 game ticks, even if the search fails. Villagers use their own schedule.
+- Villagers try one route per schedule phase to a known workstation, meeting point or bed. A failed route stops further scheduled searches until normal loading resumes. At ticks 2,500, 5,500 and 8,500 each day, villagers at a valid workstation can work and restock.
+- Breeding runs through vanilla AI. A successful villager trade (including a Trading Floor depot) or piglin barter restores full AI for that species in the trader's chunk until it unloads. Neither exemption enables natural spawning.
+
+- 被动生物保留普通 AI。每区块由最先发起寻路的生物使用一次机会，失败也计入，2,400 游戏刻后恢复额度。村民单独按时刻表行动。
+- 村民每个日程阶段最多尝试一次前往已知的工作站、集合点或床。寻路失败后，暂停日程寻路直到恢复正常加载。每天第 2,500、5,500、8,500 刻，在有效工作站旁的村民可以工作和补货。
+- 村民繁殖沿用原版 AI。村民交易（含交易置物台）或猪灵以物易物成功后，交易者所在区块的同类恢复完整 AI，直到区块卸载。两类交易互相独立，均不恢复自然刷怪。
 
 [↑ Table of contents / 返回目录](#rules)
 
@@ -546,6 +557,10 @@ Use `/carpet list apotheosis` to browse this category in game. Boss Guard and it
 <a id="rules-create"></a>
 ### Create / 机械动力
 
+Create optimizations are off by default. Explicit per-world settings survive upgrades.
+
+机械动力优化规则默认全部关闭，升级时保留世界已保存的设置。
+
 [Shared `/dynamic` permissions / 共用结构指令权限](#rules-dynamic)
 
 | 命令路径 / Command path | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
@@ -564,7 +579,7 @@ Use `/carpet list apotheosis` to browse this category in game. Boss Guard and it
 | `create betterFluidNetwork` | 流体管网优化 — Busy pipes retry the idle check every 20 ticks. Flow and pump updates still run every tick. Dry internal pipes check for pressure and topology changes each tick. <br> 工作管段每 20 刻重新检查能否休眠，流体传输和泵仍按原频率工作。已休眠的内部管段每刻检查压力和连接变化。 | `true` / `false` (`false`) | 原创 / Original |
 | `create betterMovingDeployer` | 动态机械手优化 — Skip item attribute hooks for empty-handed moving deployers. Mods adding empty-hand attributes may be affected. <br> 动态结构上的机械手空手时跳过物品属性事件。依赖空手属性的模组可能受影响。 | `true` / `false` (`false`) | 原创 / Original |
 | `create seatMobOptimization` | 坐垫生物优化 — Idle passengers on stationary or contraption seats check for targets every 10 ticks. After waking they stay active for 200 ticks past the last target. <br> 固定坐垫和动态结构坐垫上的生物空闲时暂停 AI，每 10 刻检查目标，唤醒后连续 200 刻没有目标再暂停。 | `true` / `false` (`false`) | 原创 / Original |
-| `create coveredBeltOptimization` | 传送带极限优化 — Empty horizontal belts with full blocks over every segment, including glass, skip loose item pickup. Covers are rechecked every 50 ticks. Funnels, chutes and other direct inputs keep working. <br> 水平空带全段被完整方块覆盖时跳过掉落物吸收，玻璃也计入遮挡。每 50 刻复查，不影响漏斗、溜槽等直接输入。 | `true` / `false` (`false`) | 原创 / Original |
+| `create coveredBeltOptimization` | 传送带极限优化 — Steady empty belts skip movement calculations. Empty horizontal belts with full blocks over every segment, including glass, skip loose item pickup. Covers are rechecked every 50 ticks. Funnels, chutes and other direct inputs keep working. <br> 空带稳定运转时跳过空转计算。水平空带全段被完整方块覆盖时跳过掉落物吸收，玻璃也计入遮挡。每 50 刻复查，不影响漏斗、溜槽等直接输入。 | `true` / `false` (`false`) | 原创 / Original |
 | `create bearingCollisionOptimization` | 轴承动态结构极限优化 — Unattended rotating bearings keep actor collisions after 60 clear seconds. A busy first minute requires 30 consecutive clear checks 40 ticks apart. Active rotors check mobs every tick. The bearing saves its result across power loss, reassembly and tool stalls. Shell checks exclude harvested blocks. Local explosions and players approaching the bearing or the sweep of a long arm reset the result. <br> 适用于树场、刷石机和自动农场。周围九区块无玩家时首分钟逐刻监测，出现生物或碰撞则改为每 40 刻采样，连续 30 次无生物才启用。仅跳过非工作方块碰撞。启用后逐刻检查生物，开放机器有生物时恢复完整碰撞。封闭判定排除产物方块。应力中断、重新组装及工作方块碰撞减速时保留轴承上的记录，玩家靠近轴承或长臂扫过的区域，或区块内发生爆炸时才清除。 | `true` / `false` (`false`) | 原创 / Original |
 | `create betterBoiler` | 更好的锅炉 — Skip idle tank segments, duplicate water updates and unchanged steam engine output on the server. Create still handles heat, water sampling and stress. <br> 稳定运行时跳过从属储罐的空转，减少重复供水同步和蒸汽引擎输出计算。主储罐仍按 Create 的原有规则采样供水、判断热源和计算应力。 | `true` / `false` (`false`) | 原创 / Original |
 | `create trainIntersectionProtection` | 当预定路线的连锁信号受阻时，让自动列车停在入口前半格。 <br> Hold scheduled trains half a block before a blocked cross signal on their selected route. | `true` / `false` (`false`) | 原创 / Original |

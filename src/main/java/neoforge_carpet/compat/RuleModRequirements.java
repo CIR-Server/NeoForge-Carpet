@@ -24,6 +24,7 @@ public final class RuleModRequirements {
         GENERAL(""),
         CDG("createdieselgenerators", "cdg", "createDiesel", "cdg"),
         CREATE("create", "create", "create"),
+        AE2("ae2", "ae2", "ae2"),
         APPGEN("appgen", "appgen", "appgen"),
         APOTH("apotheosis", "apoth", "apoth"),
         COE("createoreexcavation", "coe", "coe"),
@@ -72,6 +73,7 @@ public final class RuleModRequirements {
                 case CEI -> "rules.cei_required";
                 case CIR -> "rules.cir_required";
                 case CREATE -> "rules.create_required";
+                case AE2 -> "rules.ae2gen_unavailable";
                 case APPGEN -> "rules.appgen_required";
                 case SABLE -> "rules.sable_required";
                 case APOTH -> "rules.apoth_required";

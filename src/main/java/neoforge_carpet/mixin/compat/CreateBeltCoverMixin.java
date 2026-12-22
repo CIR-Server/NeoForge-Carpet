@@ -33,7 +33,8 @@ abstract class CreateBeltCoverMixin implements CoveredBelt {
     @ModifyExpressionValue(method = "tick", require = 0, at = @At(value = "INVOKE", ordinal = 0,
             target = "Lcom/simibubi/create/content/kinetics/belt/BeltBlockEntity;getSpeed()F"))
     private float carpet$skipEmptyMovement(float speed) {
-        if (speed == 0 || !items.isEmpty() || !(belt.getLevel() instanceof ServerLevel) || belt.isVirtual()) return speed;
+        if (!CarpetSettings.createCoveredBeltOptimization.value() || speed == 0 || !items.isEmpty()
+                || !(belt.getLevel() instanceof ServerLevel) || belt.isVirtual()) return speed;
         return beltMovementPositive == (belt.getDirectionAwareBeltMovementSpeed() > 0) ? 0 : speed;
     }
 

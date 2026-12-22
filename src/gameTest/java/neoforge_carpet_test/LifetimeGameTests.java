@@ -763,10 +763,21 @@ public final class LifetimeGameTests {
             console.run("carpet commandDynamicRemove true");
             String publicRemoval = console.run(removal, 0);
             console.run("carpet commandDynamicQuery 3");
-            test.assertTrue(!publicCreate.equals(console.run("dynamic create", 2))
-                    && !publicSable.equals(console.run("dynamic sable", 2)), "Level two bypassed query permission");
-            test.assertTrue(publicCreate.equals(console.run("dynamic create", 3))
-                    && publicSable.equals(console.run("dynamic sable", 3)), "Level three could not query structures");
+            // Create can reply with either a pending scan or the completed report. Both identify the
+            // dimension. Check Brigadier permissions directly instead of comparing asynchronous replies.
+            var server = test.getLevel().getServer();
+            var source = server.createCommandSourceStack().withSource(console).withLevel(test.getLevel());
+            var dynamic = server.getCommands().getDispatcher().getRoot().getChild("dynamic");
+            for (String mod : List.of("create", "sable")) {
+                var node = dynamic.getChild(mod);
+                test.assertTrue(!node.canUse(source.withPermission(2)), "Level two bypassed " + mod + " query permission");
+                test.assertTrue(node.canUse(source.withPermission(3)), "Level three could not query " + mod);
+                String reply = console.run("dynamic " + mod, 3);
+                String expected = ModList.get().isLoaded(mod)
+                        ? test.getLevel().dimension().location().toString()
+                        : (mod.equals("create") ? publicCreate : publicSable);
+                test.assertTrue(reply.contains(expected), "Unexpected " + mod + " query feedback: " + reply);
+            }
             test.assertTrue(publicRemoval.equals(console.run(removal, 0)), "Changing query permission altered removal");
             if (!ModList.get().isLoaded("create")) {
                 for (String change : List.of("createTransferCounters true", "createContraptionOverflow pause",
