@@ -15,7 +15,7 @@ abstract class AnchorTongueMixin {
     // A denied path would blacklist edible magma cubes, including for seated frogs.
     @WrapMethod(method = "canPathfindToTarget")
     private boolean carpet$tongueProbe(Frog frog, LivingEntity target, Operation<Boolean> original) {
-        if (!CarpetSettings.ae2SpatialAnchorNoSpawning.value()) return original.call(frog, target);
+        if (!CarpetSettings.ae2SpatialAnchorLazyMobs.value()) return original.call(frog, target);
         var probe = (AnchorChunk.Probe) frog.getNavigation();
         probe.carpet$tongueCheck(true);
         try {

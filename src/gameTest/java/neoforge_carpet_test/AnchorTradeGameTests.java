@@ -126,7 +126,7 @@ public final class AnchorTradeGameTests {
         test.assertTrue((boolean) force.invoke(loader, level, owner, chunk), "AE2 test ticket");
         // The arena is already entity-ticking. Replace its vanilla force ticket
         // with AE2 for these synchronous assertions, then restore it before the next tick.
-        var rule = CarpetSettings.ae2SpatialAnchorNoSpawning;
+        var rule = CarpetSettings.ae2SpatialAnchorLazyMobs;
         boolean old = rule.value();
         boolean arena = level.setChunkForced(chunk.x, chunk.z, false);
         try {
@@ -205,7 +205,7 @@ public final class AnchorTradeGameTests {
                     && frog.getNavigation().createPath(pos.east(6), 0) == null, "Tongue check or frog path cooldown");
             b.aiStep();
             test.assertTrue(b.updates == 1, "Path restriction suppressed non-path AI");
-            var anchor = CarpetSettings.ae2SpatialAnchorNoSpawning;
+            var anchor = CarpetSettings.ae2SpatialAnchorLazyMobs;
             anchor.applyForSession(false);
             try {
                 b.setOnGround(true);

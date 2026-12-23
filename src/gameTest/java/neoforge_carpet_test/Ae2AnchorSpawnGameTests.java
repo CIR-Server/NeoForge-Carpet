@@ -1,9 +1,13 @@
 package neoforge_carpet_test;
 
+import com.electronwill.nightconfig.toml.TomlParser;
+import com.electronwill.nightconfig.toml.TomlWriter;
 import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import neoforge_carpet.NeoForgeCarpet;
+import neoforge_carpet.config.CarpetServerConfig;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.player.CarpetPlayer;
 import neoforge_carpet.rules.ai.MobActivity;
@@ -31,6 +35,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LocalMobCapCalculator;
 import net.minecraft.world.level.NaturalSpawner;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.config.ModConfigs;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.world.chunk.TicketController;
 import net.neoforged.neoforge.event.entity.living.MobSpawnEvent.SpawnPlacementCheck;
@@ -46,6 +52,32 @@ public final class Ae2AnchorSpawnGameTests {
     }
 
     @GameTest(template = "hopper_counter", batch = "ae2_anchor_spawn")
+    public static void spatialAnchorRuleMigratesBeforeConfigCorrection(GameTestHelper test) {
+        // Exercise the registered spec against independent TOML data, never the live world.
+        var spec = ModConfigs.getModConfigs(NeoForgeCarpet.MOD_ID).stream()
+                .map(ModConfig::getSpec).filter(CarpetServerConfig.class::isInstance).findFirst().orElseThrow();
+        String oldKey = "ae2SpatialAnchorNoSpawning";
+        String key = "ae2SpatialAnchorLazyMobs";
+        test.assertTrue(CarpetSettings.find(oldKey) == CarpetSettings.ae2SpatialAnchorLazyMobs,
+                "legacy command blocks must resolve to the same rule");
+        var config = new TomlParser().parse(oldKey + " = true");
+        test.assertTrue(!spec.isCorrect(config), "old anchor key must trigger migration");
+        spec.correct(config);
+        var reloaded = new TomlParser().parse(new TomlWriter().writeToString(config));
+        test.assertTrue(!reloaded.contains(oldKey) && Boolean.TRUE.equals(reloaded.get(key))
+                && spec.isCorrect(reloaded), "anchor opt-in was not persisted across reload");
+        reloaded.set(key, false);
+        reloaded.set(oldKey, true);
+        spec.correct(reloaded);
+        test.assertTrue(!reloaded.contains(oldKey) && Boolean.FALSE.equals(reloaded.get(key)),
+                "legacy true overrode explicit false");
+        reloaded.remove(key);
+        spec.correct(reloaded);
+        test.assertTrue(Boolean.FALSE.equals(reloaded.get(key)), "fresh anchor setting was not opt-in");
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "ae2_anchor_spawn")
     public static void onlyLiveSpatialAnchorTicketsBlockNaturalSpawns(GameTestHelper test) throws Exception {
         ServerLevel level = test.getLevel();
         var server = level.getServer();
@@ -57,7 +89,7 @@ public final class Ae2AnchorSpawnGameTests {
             public void sendSystemMessage(Component message) { messages.add(message); }
         });
         var dispatcher = server.getCommands().getDispatcher();
-        var rule = CarpetSettings.ae2SpatialAnchorNoSpawning;
+        var rule = CarpetSettings.ae2SpatialAnchorLazyMobs;
         var ae2 = dispatcher.getRoot().getChild("carpet").getChild("ae2");
         test.assertTrue(!rule.defaultValue, "anchor spawn rule must be opt-in");
         if (!ModList.get().isLoaded("ae2")) {
@@ -65,7 +97,8 @@ public final class Ae2AnchorSpawnGameTests {
             test.succeed();
             return;
         }
-        test.assertTrue(ae2 != null && ae2.getChild("spatialAnchorNoSpawning") != null
+        test.assertTrue(ae2 != null && ae2.getChild("spatialAnchorLazyMobs") != null
+                && ae2.getChild("spatialAnchorNoSpawning") == null
                 && !ae2.getChild("generators").canUse(source.withPermission(2))
                 && ae2.getChild("generators").canUse(source.withPermission(4)), "AE2 command tree or permission");
         // Use the installed mod's own ticket service, without making AE2 a build dependency.
@@ -93,14 +126,14 @@ public final class Ae2AnchorSpawnGameTests {
             test.assertTrue((boolean) force.invoke(loader, level, first, pos), "AE2 force failed");
             NaturalSpawner.spawnForChunk(level, chunk, state, true, true, true);
             test.assertTrue(visits[0] > 0 && !denied(level, edge, MobSpawnType.NATURAL), "disabled rule interfered");
-            test.assertTrue(dispatcher.execute("carpet ae2 spatialAnchorNoSpawning true", source) > 0 && rule.value(),
+            test.assertTrue(dispatcher.execute("carpet ae2 spatialAnchorLazyMobs true", source) > 0 && rule.value(),
                     "AE2 rule command");
             String warning = CarpetLanguage.forSource(source).string("rules.ae2_anchor_ai_warning");
             test.assertTrue(messages.stream().anyMatch(m -> m.getString().equals(warning)
                     && m.getStyle().isBold() && m.getStyle().getColor() != null
                     && m.getStyle().getColor().getValue() == ChatFormatting.LIGHT_PURPLE.getColor()), "warning style");
             messages.clear();
-            dispatcher.execute("carpet ae2 spatialAnchorNoSpawning", source);
+            dispatcher.execute("carpet ae2 spatialAnchorLazyMobs", source);
             test.assertTrue(messages.stream().noneMatch(m -> m.getString().equals(warning)), "query warned");
             visits[0] = 0;
             NaturalSpawner.spawnForChunk(level, chunk, state, true, true, true);
@@ -143,7 +176,7 @@ public final class Ae2AnchorSpawnGameTests {
 
     private static void checkAi(GameTestHelper test, BlockPos pos) throws Exception {
         ServerLevel level = test.getLevel();
-        var rule = CarpetSettings.ae2SpatialAnchorNoSpawning;
+        var rule = CarpetSettings.ae2SpatialAnchorLazyMobs;
         class ProbeZombie extends Zombie {
             int calls;
             ProbeZombie() { super(level); }

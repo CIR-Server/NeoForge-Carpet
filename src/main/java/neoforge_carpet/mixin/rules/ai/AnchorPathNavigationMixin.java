@@ -36,7 +36,7 @@ abstract class AnchorPathNavigationMixin implements AnchorChunk.Probe {
             at = @At("HEAD"), cancellable = true)
     private void carpet$limitAnchorPaths(Set<BlockPos> targets, int range, boolean above, int reach, float distance,
                                         CallbackInfoReturnable<Path> result) {
-        if (!CarpetSettings.ae2SpatialAnchorNoSpawning.value() || !(mob.level() instanceof ServerLevel level)
+        if (!CarpetSettings.ae2SpatialAnchorLazyMobs.value() || !(mob.level() instanceof ServerLevel level)
                 || carpet$checkingTongue || targets.isEmpty() || mob.getY() < level.getMinBuildHeight()
                 || !AnchorChunk.limited(mob, level) || !canUpdatePath()) return;
         // Vanilla returns an unfinished path to the same target without searching.
@@ -46,7 +46,7 @@ abstract class AnchorPathNavigationMixin implements AnchorChunk.Probe {
 
     @Inject(method = "recomputePath", at = @At("HEAD"), cancellable = true)
     private void carpet$keepScheduledPath(CallbackInfo ci) {
-        if (CarpetSettings.ae2SpatialAnchorNoSpawning.value()
+        if (CarpetSettings.ae2SpatialAnchorLazyMobs.value()
                 && ((MobActivity.Wakeable) mob).carpet$scheduledWalk()) ci.cancel();
     }
 }

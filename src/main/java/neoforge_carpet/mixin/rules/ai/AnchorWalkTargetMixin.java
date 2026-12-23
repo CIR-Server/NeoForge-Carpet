@@ -16,7 +16,7 @@ abstract class AnchorWalkTargetMixin {
     // A failed search normally triggers a random fallback search. Avoid both while cooling down.
     @Inject(method = "tryComputePath", at = @At("HEAD"), cancellable = true)
     private void carpet$skipFallback(Mob mob, WalkTarget target, long now, CallbackInfoReturnable<Boolean> result) {
-        if (CarpetSettings.ae2SpatialAnchorNoSpawning.value() && mob.level() instanceof ServerLevel level
+        if (CarpetSettings.ae2SpatialAnchorLazyMobs.value() && mob.level() instanceof ServerLevel level
                 && mob.getNavigation().isDone() && AnchorChunk.limited(mob, level)
                 && !AnchorChunk.allow(mob, level, false)) result.setReturnValue(false);
     }

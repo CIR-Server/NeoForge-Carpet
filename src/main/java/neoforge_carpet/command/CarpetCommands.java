@@ -395,7 +395,7 @@ public final class CarpetCommands {
         announceRuleChange(source, rule, group.path(rule));
         refreshCommands(source, rule);
         int result = showRule(source, group, rule, operation);
-        if (rule == CarpetSettings.ae2SpatialAnchorNoSpawning && CarpetSettings.ae2SpatialAnchorNoSpawning.value()) {
+        if (rule == CarpetSettings.ae2SpatialAnchorLazyMobs && CarpetSettings.ae2SpatialAnchorLazyMobs.value()) {
             reply(source, language.text("rules.ae2_anchor_ai_warning")
                     .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
         }

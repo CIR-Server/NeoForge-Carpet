@@ -357,7 +357,7 @@
   "rules.better_chute": "固定溜槽和智能溜槽在物品保险库或大型发酵储罐为空时跳过扫描，进货后恢复检查。气流和输出节奏不变。",
   "rules.better_fluid_network": "减少工作管道的空闲检查，流体仍每刻传输。无压力的空闲内部管段每刻复查，恢复压力后立即唤醒。",
   "rules.better_moving_deployer": "动态结构上的机械手空手时跳过物品属性事件。依赖空手属性的模组可能受影响。",
-  "rules.ae2_spatial_anchor_no_spawning": "仅由 AE2 空间锚加载时停止自然刷怪。敌对与中立生物受伤前静止，被动生物每区块每两分钟共享一次寻路，村民按时刻表行动。村民繁殖、村民与猪灵交易不受影响，含交易置物台。",
+  "rules.ae2_spatial_anchor_lazy_mobs": "仅由 AE2 空间锚加载时停止自然刷怪。敌对与中立生物受伤前静止，被动生物每区块每两分钟共享一次寻路，村民按时刻表行动。村民繁殖、村民与猪灵交易不受影响，含交易置物台。",
   "rules.ae2_anchor_ai_warning": "该功能将基本禁用敌对与中立生物AI，加载怪物农场请使用carpet假人或其他模组加载器！",
   "rules.appgen_better_flux_cell": "缓存 Applied Generators 能量单元相邻的能量接口。不正确通知接口失效的设备可能需要重新连接。",
   "rules.create_required": "未检测到 Create！",

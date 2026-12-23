@@ -25,7 +25,7 @@ public final class AnchorChunk {
     // A player can trade before leaving an anchor behind. Record successful trades even
     // during overlapping player tickets, and forget them when the chunk is unloaded.
     public static void traded(Mob trader) {
-        if (!CarpetSettings.ae2SpatialAnchorNoSpawning.value()
+        if (!CarpetSettings.ae2SpatialAnchorLazyMobs.value()
                 || !(trader.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) return;
         var chunk = current(trader, level);
         if (chunk == null) return;

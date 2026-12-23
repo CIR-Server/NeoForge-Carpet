@@ -47,7 +47,7 @@ public final class LootOverflowGameTests {
     @GameTest(template = "hopper_counter", batch = "loot_overflow", timeoutTicks = 400)
     public static void structureChestTablesRespectLimits(GameTestHelper test) {
         boolean previous = CarpetSettings.preventLootOverflow.value();
-        CarpetSettings.preventLootOverflow.apply(true);
+        CarpetSettings.preventLootOverflow.applyForSession(true);
         try {
             ServerLevel level = test.getLevel();
             var player = test.makeMockPlayer(GameType.SURVIVAL);
@@ -74,7 +74,7 @@ public final class LootOverflowGameTests {
             }
             test.succeed();
         } finally {
-            CarpetSettings.preventLootOverflow.apply(previous);
+            CarpetSettings.preventLootOverflow.applyForSession(previous);
         }
     }
 

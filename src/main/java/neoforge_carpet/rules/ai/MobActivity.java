@@ -72,7 +72,7 @@ public final class MobActivity {
     public static Mode mode(Mob mob) {
         boolean hostile = mob instanceof Enemy || mob.getType().getCategory() == MobCategory.MONSTER;
         Mode mode;
-        if (CarpetSettings.ae2SpatialAnchorNoSpawning.value() && mob.level() instanceof ServerLevel level
+        if (CarpetSettings.ae2SpatialAnchorLazyMobs.value() && mob.level() instanceof ServerLevel level
                 && Ae2AnchorSpawning.blocked(level, mob.chunkPosition().toLong())) {
             if (mob instanceof Villager || mob instanceof Piglin) {
                 if (AnchorChunk.trading(mob, level)) return null;

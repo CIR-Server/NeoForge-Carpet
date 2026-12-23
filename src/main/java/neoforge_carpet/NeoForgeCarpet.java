@@ -1,14 +1,15 @@
 package neoforge_carpet;
 
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import com.mojang.logging.LogUtils;
 import neoforge_carpet.compat.CirRecoveryItems;
 import neoforge_carpet.compat.CreateLoginNotices;
+import neoforge_carpet.compat.RuleModRequirements;
 import neoforge_carpet.compat.VanillaCommandPermissions;
 import neoforge_carpet.compat.WorldEditRules;
 import neoforge_carpet.command.CarpetCommands;
+import neoforge_carpet.config.CarpetServerConfig;
 import neoforge_carpet.counter.HopperCounter;
 import neoforge_carpet.i18n.CarpetLanguage;
 import neoforge_carpet.metrics.MetricsHud;
@@ -62,7 +63,7 @@ public final class NeoForgeCarpet {
     }
 
     public NeoForgeCarpet(ModContainer container, IEventBus modBus) {
-        container.registerConfig(ModConfig.Type.SERVER, CONFIG);
+        container.registerConfig(ModConfig.Type.SERVER, new CarpetServerConfig(CONFIG));
         container.registerConfig(ModConfig.Type.SERVER, neoforge_carpet.config.BossExperienceConfig.SPEC,
                 "neoforge_carpet-boss-experience.toml");
         container.registerConfig(ModConfig.Type.SERVER, neoforge_carpet.config.Ae2GeneratorConfig.SPEC, "neoforge_carpet-ae2.toml");
@@ -116,6 +117,9 @@ public final class NeoForgeCarpet {
             RuleHooks.applyStartup(event.getServer());
             BotRoster.restoreResidents(event.getServer());
             WorldEditRules.install();
+            if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
+                logStartup(container.getModInfo().getVersion().toString());
+            }
         });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> BotRoster.rememberResidents(event.getServer()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
@@ -133,16 +137,29 @@ public final class NeoForgeCarpet {
             RuleHooks.clear();
             CarpetSettings.clearSessionValues();
         });
-        if (FMLEnvironment.dist == Dist.DEDICATED_SERVER) {
-            modBus.addListener((FMLLoadCompleteEvent event) ->
-                LOGGER.info("""
+    }
 
-                    ╔════ ╔═══╗ ╔═══╗ ╔═══╗ ╔════ ══╦══
-                    ║     ║   ║ ║   ║ ║   ║ ║       ║
-                    ║     ╠═══╣ ╠═╦═╝ ╠═══╝ ╠═══    ║
-                    ║     ║   ║ ║  ╲  ║     ║       ║
-                    ╚════ ║   ║ ║   ╲ ║     ╚════   ║
-                    NeoForge Carpet v{} | Dedicated server | Initialization complete""", container.getModInfo().getVersion()));
+    private static void logStartup(String version) {
+        String separator = "-".repeat(64);
+        LOGGER.info(separator);
+        """
+                ╔════ ╔═══╗ ╔═══╗ ╔═══╗ ╔════ ══╦══
+                ║     ║   ║ ║   ║ ║   ║ ║       ║
+                ║     ╠═══╣ ╠═╦═╝ ╠═══╝ ╠═══    ║
+                ║     ║   ║ ║  ╲  ║     ║       ║
+                ╚════ ║   ║ ║   ╲ ║     ╚════   ║
+                """.lines().forEach(LOGGER::info);
+        LOGGER.info(separator);
+        LOGGER.info("NeoForge Carpet v{} | Dedicated server | Initialization complete", version);
+        var changed = CarpetSettings.nonDefault().stream().filter(RuleModRequirements::available).toList();
+        LOGGER.info("Non-default rules: {}", changed.size());
+        for (var rule : changed) {
+            String value = rule.asString();
+            // Free-form strings can contain a private store URL, team details or line breaks.
+            if (rule.defaultValue instanceof String && !rule.options.contains(value)) {
+                value = "<custom>";
+            }
+            LOGGER.info("  {} = {}", RuleModRequirements.Group.primary(rule).path(rule), value);
         }
     }
 

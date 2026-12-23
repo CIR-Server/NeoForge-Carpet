@@ -1,5 +1,33 @@
 # Changelog / 更新日志
 
+## 1.3.0-rc2 (2026-12-23)
+
+### English
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+#### AE2 spatial anchors
+
+- Renamed `/carpet ae2 spatialAnchorNoSpawning` to `/carpet ae2 spatialAnchorLazyMobs`. The rule still defaults to `false`.
+- Carpet migrates the old TOML key automatically. If both keys exist, `ae2SpatialAnchorLazyMobs` takes precedence.
+
+#### Dedicated server logs
+
+- After loading the world configuration, Carpet writes the CARPET banner, version and startup status to the game log. The summary lists only available rules that differ from their defaults and hides custom text values.
+
+### 中文
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+#### AE2 空间锚
+
+- `/carpet ae2 spatialAnchorNoSpawning` 更名为 `/carpet ae2 spatialAnchorLazyMobs`，仍默认关闭。
+- 升级时自动迁移 TOML 旧键。若新旧键同时存在，以 `ae2SpatialAnchorLazyMobs` 为准。
+
+#### 专用服务端日志
+
+- 存档配置加载完成后，游戏日志会逐行显示 CARPET 横幅、版本和加载状态。摘要只列出当前可用且与默认值不同的规则，隐藏自定义文本内容。
+
 ## 1.3.0-rc1 (2026-12-23)
 
 ### English

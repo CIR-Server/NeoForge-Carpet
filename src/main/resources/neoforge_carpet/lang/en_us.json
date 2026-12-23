@@ -357,7 +357,7 @@
   "rules.better_chute": "Fixed chutes and smart chutes skip empty item vaults and bulk fermenters until stock changes. Airflow and output timing stay unchanged.",
   "rules.better_fluid_network": "Checks busy pipes for idleness less often. Transport continues each tick. Dry internal pipes check pressure every tick and wake immediately.",
   "rules.better_moving_deployer": "Skip item attribute hooks for empty-handed moving deployers. Mods adding empty-hand attributes may be affected.",
-  "rules.ae2_spatial_anchor_no_spawning": "In AE2 anchor-only chunks, stop natural spawns, pause hostile and neutral mobs until hurt, share one passive mob path search per chunk every two minutes and schedule villagers. Villager breeding, trades (including Trading Depots) and piglin bartering stay active.",
+  "rules.ae2_spatial_anchor_lazy_mobs": "In AE2 anchor-only chunks, stop natural spawns, pause hostile and neutral mobs until hurt, share one passive mob path search per chunk every two minutes and schedule villagers. Villager breeding, trades (including Trading Depots) and piglin bartering stay active.",
   "rules.ae2_anchor_ai_warning": "This disables most hostile and neutral mob AI. Use Carpet fake players or another mod’s chunk loader for mob farms!",
   "rules.appgen_better_flux_cell": "Cache adjacent FE capabilities for Applied Generators flux cells. Devices that omit capability invalidation can require reconnection.",
   "rules.create_required": "Create is not installed!",

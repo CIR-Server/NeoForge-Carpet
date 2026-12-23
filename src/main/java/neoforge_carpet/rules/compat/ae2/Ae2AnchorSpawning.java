@@ -21,7 +21,7 @@ public final class Ae2AnchorSpawning {
     private Ae2AnchorSpawning() {}
 
     public static boolean blocked(ServerLevel level, long chunk) {
-        if (!CarpetSettings.ae2SpatialAnchorNoSpawning.value() || !level.getServer().isSameThread()) return false;
+        if (!CarpetSettings.ae2SpatialAnchorLazyMobs.value() || !level.getServer().isSameThread()) return false;
         return anchorOnly(level, chunk);
     }
 

@@ -1010,6 +1010,12 @@ public final class LifetimeGameTests {
                         "The rule was active without the add-on: " + rule.name);
                 continue;
             }
+            boolean quantum = rule == CarpetSettings.cirQuantumScan;
+            if (quantum && !ModList.get().isLoaded("ae2")) {
+                test.assertTrue(node == null && dispatcher.findNode(List.of("cir", "quantumRing")) == null,
+                        "Quantum commands must be absent without AE2");
+                continue;
+            }
             int defaultLevel = entry.getKey().equals("cleanup") ? 1 : 4;
             test.assertTrue(rule.value().equals(Integer.toString(defaultLevel)) && node != null
                     && !node.canUse(source.withPermission(defaultLevel - 1)) && node.canUse(source.withPermission(defaultLevel)),
@@ -1025,6 +1031,20 @@ public final class LifetimeGameTests {
                     for (int level = 0; level <= 4; level++) {
                         test.assertTrue(node.canUse(source.withPermission(level)) == (level >= levels[option]),
                                 "Wrong native command permission for " + rule.name + " " + value + " and level " + level);
+                        if (quantum) {
+                            var caller = source.withPermission(level);
+                            for (String alias : List.of("quantum", "quantumRing")) {
+                                var root = dispatcher.findNode(List.of("cir", alias));
+                                boolean canScan = level >= levels[option];
+                                test.assertTrue(root != null && root.canUse(caller) == canScan
+                                                && root.getChild("scan").canUse(caller) == canScan,
+                                        "Incorrect scan permission on /cir " + alias);
+                                for (String action : List.of("enable", "initialized", "status", "cancel", "disable")) {
+                                    test.assertTrue(root.getChild(action).canUse(caller) == (level == 4),
+                                            "Scan permission changed admin access to /cir " + alias + " " + action);
+                                }
+                            }
+                        }
                     }
                 }
                 console.run(command + "false");

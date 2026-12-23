@@ -32,9 +32,9 @@ NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github
 3. Restart and run `/carpet version` to check the installed version. On multiplayer servers the command also shows your client version or handshake status.
 4. Remove older NeoForge Carpet JARs; do not run two versions side by side.
 
-See [optional integrations](#integrations) for mod compatibility. Carpet works without Create CIR Addition. If you use Create CIR Addition 3.7.0-rc1 on a dedicated server, it requires Carpet 1.2.0 or later on the server.
+See [optional integrations](#integrations) for mod compatibility. Carpet works without Create CIR Addition. If you use Create CIR Addition 3.7.0-rc2 on a dedicated server, it requires Carpet 1.2.0 or later on the server.
 
-Dedicated servers print the CARPET banner, loaded version and status at the end of mod initialization. When Create is installed, players get one localized Create message with a project link two seconds after joining.
+After loading the world configuration, dedicated servers log the CARPET banner, version and startup status, then list only available rules that differ from their built-in defaults. Custom text is hidden. When Create is installed, players get one localized Create message with a project link two seconds after joining.
 
 ### Highlights
 
@@ -109,9 +109,9 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 3. 重启后用 `/carpet version` 确认安装版本。联机时还会显示自己的客户端版本或握手状态。
 4. 删除旧的 NeoForge Carpet JAR，不要同时运行两个版本。
 
-兼容信息见[可选联动表](#integrations)。Carpet 可独立运行。若专用服同时安装 Create CIR Addition 3.7.0-rc1，服务端需要 Carpet 1.2.0 或更高版本。
+兼容信息见[可选联动表](#integrations)。Carpet 可独立运行。若专用服同时安装 Create CIR Addition 3.7.0-rc2，服务端需要 Carpet 1.2.0 或更高版本。
 
-专用服完成模组初始化时，控制台显示 CARPET 大字、实际版本和加载状态。若已安装机械动力，玩家进服两秒后只收到一条带项目链接的机械动力联动提示。
+专用服读完存档配置后，在游戏日志中逐行输出 CARPET 大字、版本和加载状态，随后仅列出当前可用且与内置默认值不同的规则。自定义文本不会写入启动摘要。若已安装机械动力，玩家进服两秒后只收到一条带项目链接的机械动力联动提示。
 
 ### 功能亮点
 
@@ -523,10 +523,14 @@ Use `/carpet list apotheosis` to browse this category in game. Boss Guard and it
 
 | 子指令 / Subcommand | 介绍 / Description | 可选参数 / Optional arguments | 权限 / Permission |
 | --- | --- | --- | --- |
-| `ae2 spatialAnchorNoSpawning` | Only chunks held exclusively by AE2 spatial anchors stop natural spawning and pause hostile and neutral mob AI. Damage wakes that mob for the current period of anchor-only loading. Players, Carpet fake players and other loaders such as Create Power Loader restore normal behavior. The usual AI exemptions for bosses, protected structure mobs, wardens, active raiders and mounts carrying passengers still apply. Spawners, eggs and commands still work. Villagers can breed and trade, and piglins can barter. <br> 仅由 AE2 空间锚加载的区块停止自然刷怪，敌对和中立生物暂停 AI 并保持静止。生物受伤后在本次独占加载期间保持清醒。真人、Carpet 假人或其他加载器（含机械动力的动力加载器）同时加载时恢复正常。保留 Boss、受保护的结构怪物、监守者、参与袭击的生物和载有乘客的生物等 AI 豁免。刷怪笼、刷怪蛋和指令仍然有效。村民繁殖、村民与猪灵交易不受影响，支持交易置物台。 | `true` / `false` (`false`) | 规则权限 / Rule permissions |
+| `ae2 spatialAnchorLazyMobs` | Only chunks held exclusively by AE2 spatial anchors stop natural spawning and pause hostile and neutral mob AI. Damage wakes that mob for the current period of anchor-only loading. Players, Carpet fake players and other loaders such as Create Power Loader restore normal behavior. The usual AI exemptions for bosses, protected structure mobs, wardens, active raiders and mounts carrying passengers still apply. Spawners, eggs and commands still work. Villagers can breed and trade, and piglins can barter. <br> 仅由 AE2 空间锚加载的区块停止自然刷怪，敌对和中立生物暂停 AI 并保持静止。生物受伤后在本次独占加载期间保持清醒。真人、Carpet 假人或其他加载器（含机械动力的动力加载器）同时加载时恢复正常。保留 Boss、受保护的结构怪物、监守者、参与袭击的生物和载有乘客的生物等 AI 豁免。刷怪笼、刷怪蛋和指令仍然有效。村民繁殖、村民与猪灵交易不受影响，支持交易置物台。 | `true` / `false` (`false`) | 规则权限 / Rule permissions |
 | `ae2 generators` | AE2 发电机控制 — Run `/carpet ae2 generators` to view generator settings. If Create CIR Addition is installed, it must be version 3.5.5beta or later. <br> 使用 `/carpet ae2 generators` 查看发电配置。若同时安装 Create CIR Addition，其版本须达到 3.5.5beta。 | `crystalResonance <true\|false>`, `vibrationChamber <low\|normal\|boost>`, `refresh` | Level 4 / 4 级 |
 
 **Spatial anchor AI / 空间锚区块的 AI**
+
+On upgrade, Carpet migrates the old TOML key `ae2SpatialAnchorNoSpawning` to `ae2SpatialAnchorLazyMobs`. If both are present, the new key takes precedence. The rule still defaults to `false`.
+
+升级时，Carpet 自动将 TOML 旧键 `ae2SpatialAnchorNoSpawning` 迁移为 `ae2SpatialAnchorLazyMobs`。若两者同时存在，以新键为准。规则仍默认关闭。
 
 - Passive mobs keep their AI. The first animal to request a new path uses the chunk's shared allowance for 2,400 game ticks, even if the search fails. Villagers use their own schedule.
 - Villagers try one route per schedule phase to a known workstation, meeting point or bed. A failed route stops further scheduled searches until normal loading resumes. At ticks 2,500, 5,500 and 8,500 each day, villagers at a valid workstation can work and restock.
