@@ -25,6 +25,7 @@ abstract class ItemEntityLifetimeMixin {
     }
 
     private static LifetimeTracker.Removal damageCause(DamageSource source) {
+        if (source.is(DamageTypeTags.IS_LIGHTNING)) return LifetimeTracker.Removal.STRUCK_BY_LIGHTNING;
         if (source.is(DamageTypeTags.IS_EXPLOSION)) return LifetimeTracker.Removal.EXPLOSION;
         if (source.is(DamageTypes.LAVA)) return LifetimeTracker.Removal.LAVA;
         if (source.is(DamageTypeTags.IS_FIRE)) return LifetimeTracker.Removal.FIRE;

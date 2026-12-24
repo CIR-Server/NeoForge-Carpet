@@ -10,6 +10,8 @@ import neoforge_carpet.script.exception.InternalExpressionException;
 import neoforge_carpet.script.external.Carpet;
 import neoforge_carpet.script.utils.EntityTools;
 import neoforge_carpet.script.utils.InputValidator;
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
@@ -108,13 +110,19 @@ public class EntityValue extends Value
         return e == null ? Value.NULL : new EntityValue(e);
     }
 
-    private static final Map<String, EntitySelector> selectorCache = new HashMap<>();
+    private static final Cache<String, EntitySelector> selectorCache =
+            CacheBuilder.newBuilder().maximumSize(1024).build();
+
+    public static void resetCache()
+    {
+        selectorCache.invalidateAll();
+    }
 
     public static Collection<? extends Entity> getEntitiesFromSelector(CommandSourceStack source, String selector)
     {
         try
         {
-            EntitySelector entitySelector = selectorCache.get(selector);
+            EntitySelector entitySelector = selectorCache.getIfPresent(selector);
             if (entitySelector != null)
             {
                 return entitySelector.findEntities(source.withMaximumPermission(4));

@@ -21,6 +21,8 @@ import neoforge_carpet.network.CreateDeckMotionPayload;
 import neoforge_carpet.network.ScarpetShapesPayload;
 import neoforge_carpet.player.BotInventoryUi;
 import neoforge_carpet.player.BotRoster;
+import neoforge_carpet.rules.compat.LimitedCreativeFlyRules;
+import neoforge_carpet.rules.compat.OverstackedPickupWarningRules;
 import neoforge_carpet.rules.logging.ExplosionLogHelper;
 import neoforge_carpet.script.ScarpetRuntime;
 import neoforge_carpet.settings.CarpetSettings;
@@ -125,10 +127,14 @@ public final class NeoForgeCarpet {
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
                 MetricsHud.remove(player);
+                LimitedCreativeFlyRules.clearPending(player.getUUID());
+                OverstackedPickupWarningRules.clearWarnings(player.getUUID());
             }
         });
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
             MetricsHud.clear();
+            LimitedCreativeFlyRules.clearAllPending();
+            OverstackedPickupWarningRules.clearAllWarnings();
             ServerProfiles.clear(event.getServer());
             PerimeterScans.clear(event.getServer());
             VillagerTracking.reset(event.getServer());

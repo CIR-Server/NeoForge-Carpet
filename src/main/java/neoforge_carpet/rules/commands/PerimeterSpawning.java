@@ -1,6 +1,6 @@
 package neoforge_carpet.rules.commands;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -217,10 +218,11 @@ public final class PerimeterSpawning {
         return state != null && state.revision == generation && state.protectedSurfaces != null;
     }
 
-    // Unloading is not an edit. Keep only the retry tick and immutable surface
-    // heights until the chunk returns, never references to worlds or chunks.
+    // Retain at most 4 MiB of surface arrays per dimension. A cache miss uses
+    // normal spawning until the chunk passes a fresh inspection.
+    private static final int MAX_SLEEPING = 8192;
     private record Sleeping(long attempt, short[] surfaces) {}
-    private static final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<Sleeping>> unloaded = new HashMap<>();
+    private static final Map<ResourceKey<Level>, Long2ObjectLinkedOpenHashMap<Sleeping>> unloaded = new HashMap<>();
 
     private static void onUnload(ChunkEvent.Unload event) {
         if (!(event.getChunk() instanceof LevelChunk chunk) || !(chunk.getLevel() instanceof ServerLevel level)) return;
@@ -228,8 +230,13 @@ public final class PerimeterSpawning {
         if (state == null) return;
         state.cancel();
         if (state.revision != generation || state.protectedSurfaces == null) return;
-        unloaded.computeIfAbsent(level.dimension(), key -> new Long2ObjectOpenHashMap<>())
-                .put(chunk.getPos().toLong(), new Sleeping(state.lastAttempt, state.protectedSurfaces));
+        var saved = unloaded.computeIfAbsent(level.dimension(), key -> new Long2ObjectLinkedOpenHashMap<>());
+        saved.putAndMoveToLast(chunk.getPos().toLong(), new Sleeping(state.lastAttempt, state.protectedSurfaces));
+        if (saved.size() > MAX_SLEEPING) {
+            long oldest = saved.firstLongKey();
+            saved.removeFirst();
+            if (level.dimension() == Level.OVERWORLD) PerimeterNeighbors.mark(new ChunkPos(oldest), false);
+        }
     }
 
     private static void onLoad(ChunkEvent.Load event) {
@@ -247,6 +254,7 @@ public final class PerimeterSpawning {
         state.reset(chunk);
         state.protectedSurfaces = entry.surfaces();
         state.lastAttempt = entry.attempt();
+        PerimeterNeighbors.mark(chunk, true);
     }
 
     private static PerimeterSpawning loaded(ServerLevel level, BlockPos pos) {

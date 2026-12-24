@@ -33,6 +33,7 @@ public final class RuleModRequirements {
         CCA("createaddition", "cca", "cca"),
         CARRY_ON("carryon", "carryon", "carryOn"),
         FTB_TEAMS("ftbteams"),
+        CATACLYSM("cataclysm", "cataclysm", "cataclysm"),
         INFERNAL("infernalmobs", "infernalMobs", "infernalMobs"),
         SABLE("sable", "sable", "sable"),
         WORLD_EDIT("worldedit");
@@ -68,6 +69,7 @@ public final class RuleModRequirements {
                 case COE -> "rules.createoreexcavation_required";
                 case WORLD_EDIT -> "rules.worldedit_required";
                 case CARRY_ON -> "rules.carryon_required";
+                case CATACLYSM -> "rules.cataclysm_required";
                 case INFERNAL -> "rules.infernalmobs_required";
                 case FTB_TEAMS -> "rules.ftbteams_required";
                 case CEI -> "rules.cei_required";

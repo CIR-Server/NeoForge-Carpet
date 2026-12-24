@@ -34,6 +34,8 @@ public final class RuleHooks {
         neoforge_carpet.rules.compat.CreateDieselOilMarkRules.register();
         neoforge_carpet.rules.compat.CreateDieselOilResetRules.register();
         neoforge_carpet.rules.compat.IronGolemArmorRules.register();
+        neoforge_carpet.rules.EntityHeightGuard.register();
+        neoforge_carpet.rules.ProjectileLifetime.register();
         neoforge_carpet.rules.MobSpawnNetheriteGearRules.register();
         neoforge_carpet.rules.compat.IronGolemRageRules.register();
         neoforge_carpet.rules.compat.PhysicsStructureBedRules.register();

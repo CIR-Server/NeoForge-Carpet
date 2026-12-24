@@ -25,6 +25,16 @@ public final class OverstackedPickupWarningRules {
     private OverstackedPickupWarningRules() {
     }
 
+    public static void clearWarnings(UUID player) {
+        LAST_OVERSTACK.remove(player);
+        LAST_WARNING.remove(player);
+    }
+
+    public static void clearAllWarnings() {
+        LAST_OVERSTACK.clear();
+        LAST_WARNING.clear();
+    }
+
     public static void check(ServerPlayer player) {
         var status = ClientVersionTracker.status(player);
         if (status.compatible() || status == ClientVersionTracker.Status.WAITING) {

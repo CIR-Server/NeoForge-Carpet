@@ -169,16 +169,26 @@ public final class BossCombatHandler {
         }
     }
 
+    private static boolean forcedKill(LivingEntity boss, DamageContainer hit) {
+        DamageSource source = hit.getSource();
+        return source.is(DamageTypes.GENERIC_KILL)
+                || (source.is(DamageTypes.FELL_OUT_OF_WORLD) && hit.getOriginalDamage() == Float.MAX_VALUE
+                && boss.getY() < -2_000 && CarpetSettings.entityHeightGuard.value());
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void incoming(LivingIncomingDamageEvent event) {
         LivingEntity boss = event.getEntity();
         if (!isProtected(boss)) {
             return;
         }
-        if (event.getSource().is(DamageTypes.GENERIC_KILL)) {
+        if (forcedKill(boss, event.getContainer())) {
             clear(boss);
             return;
         }
+        // Snapshot target and source at entry. The hit itself can provoke the boss.
+        // A bypassed hit must neither consume the half-health phase nor clear an existing one.
+        if (BossGuardContext.bypass(boss, event.getSource())) return;
         BerserkState state = state(boss);
         long now = System.nanoTime();
         double threshold = BossGuardConfig.current().global().lowHealthThresholdRatio;
@@ -193,24 +203,22 @@ public final class BossCombatHandler {
             removeBonus(boss);
         }
         float raw = event.getAmount();
-        if (raw > 0) {
-            RAW_HITS.put(event.getContainer(), raw);
-        }
+        RAW_HITS.put(event.getContainer(), raw > 0 ? raw : event.getContainer().getOriginalDamage());
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void beforeDamage(LivingDamageEvent.Pre event) {
         LivingEntity boss = event.getEntity();
-        if (!isProtected(boss) || event.getSource().is(DamageTypes.GENERIC_KILL)) {
-            return;
-        }
+        if (!isProtected(boss)) return;
+        // Only hits admitted by incoming() participate, including for nested damage.
         Float incoming = RAW_HITS.remove(event.getContainer());
+        if (incoming == null) return;
         float damage = event.getNewDamage();
         if (Float.isNaN(damage)) {
             event.setNewDamage(0);
             return;
         }
-        float raw = incoming == null ? event.getOriginalDamage() : Math.max(incoming, damage);
+        float raw = Math.max(incoming, damage);
         PENDING_HITS.put(event.getContainer(), new PendingHit(raw, boss.getAbsorptionAmount()));
     }
 

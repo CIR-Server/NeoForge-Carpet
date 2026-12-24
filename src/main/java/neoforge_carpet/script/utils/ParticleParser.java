@@ -1,5 +1,7 @@
 package neoforge_carpet.script.utils;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.arguments.ParticleArgument;
@@ -7,12 +9,11 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.particles.ParticleOptions;
 
 import javax.annotation.Nullable;
-import java.util.HashMap;
-import java.util.Map;
 
 public class ParticleParser
 {
-    private static final Map<String, ParticleOptions> particleCache = new HashMap<>(); // we reset this on reloads, but probably need something better
+    private static final Cache<String, ParticleOptions> particleCache =
+            CacheBuilder.newBuilder().maximumSize(1024).build();
 
     private static ParticleOptions parseParticle(String name, RegistryAccess lookup)
     {
@@ -33,11 +34,17 @@ public class ParticleParser
         {
             return null;
         }
-        return particleCache.computeIfAbsent(name, particle -> parseParticle(particle, lookup));
+        ParticleOptions effect = particleCache.getIfPresent(name);
+        if (effect == null)
+        {
+            effect = parseParticle(name, lookup);
+            particleCache.put(name, effect);
+        }
+        return effect;
     }
 
     public static void resetCache()
     {
-        particleCache.clear();
+        particleCache.invalidateAll();
     }
 }

@@ -6,6 +6,8 @@ import neoforge_carpet.script.exception.ThrowStatement;
 import neoforge_carpet.script.exception.Throwables;
 import neoforge_carpet.script.external.Vanilla;
 import neoforge_carpet.script.utils.EquipmentInventory;
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
@@ -335,7 +337,14 @@ public class NBTSerializableValue extends Value implements ContainerValueInterfa
         }
     }
 
-    private static final Map<String, ItemInput> itemCache = new HashMap<>();
+    private static final Cache<String, ItemInput> itemCache =
+            CacheBuilder.newBuilder().maximumSize(4096).build();
+
+    public static void resetCaches()
+    {
+        itemCache.invalidateAll();
+        pathCache.invalidateAll();
+    }
 
     public static ItemStack parseItem(String itemString, RegistryAccess regs)
     {
@@ -349,7 +358,7 @@ public class NBTSerializableValue extends Value implements ContainerValueInterfa
         }
         try
         {
-            ItemInput res = itemCache.get(itemString);  // [SCARY SHIT] persistent caches over server reloads
+            ItemInput res = itemCache.getIfPresent(itemString);
             if (res != null)
             {
                 return res.createItemStack(1, false);
@@ -358,10 +367,6 @@ public class NBTSerializableValue extends Value implements ContainerValueInterfa
             res = new ItemInput(parser.item(), parser.components());
 
             itemCache.put(itemString, res);
-            if (itemCache.size() > 64000)
-            {
-                itemCache.clear();
-            }
             return res.createItemStack(1, false);
         }
         catch (CommandSyntaxException e)
@@ -730,11 +735,12 @@ public class NBTSerializableValue extends Value implements ContainerValueInterfa
         }
     }
 
-    private static final Map<String, NbtPathArgument.NbtPath> pathCache = new HashMap<>();
+    private static final Cache<String, NbtPathArgument.NbtPath> pathCache =
+            CacheBuilder.newBuilder().maximumSize(1024).build();
 
     private static NbtPathArgument.NbtPath cachePath(String arg)
     {
-        NbtPathArgument.NbtPath res = pathCache.get(arg);
+        NbtPathArgument.NbtPath res = pathCache.getIfPresent(arg);
         if (res != null)
         {
             return res;
@@ -746,10 +752,6 @@ public class NBTSerializableValue extends Value implements ContainerValueInterfa
         catch (CommandSyntaxException exc)
         {
             throw new InternalExpressionException("Incorrect nbt path: " + arg);
-        }
-        if (pathCache.size() > 1024)
-        {
-            pathCache.clear();
         }
         pathCache.put(arg, res);
         return res;

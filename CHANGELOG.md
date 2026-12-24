@@ -1,5 +1,48 @@
 # Changelog / 更新日志
 
+## 1.3.0
+
+### English
+
+**Minecraft 1.21.1 · NeoForge 21.1.267+ · Java 21**
+
+- Added `/profile blockEntities` and optional rules for mob AI, spawning and Create machines. The Create optimizations that can affect farms default to off. `contraptionOverflow voidSameId` can discard excess items regardless of their enchantments or other components.
+- Renamed the AE2 rule to `/carpet ae2 spatialAnchorLazyMobs`. Existing settings migrate automatically. The rule affects chunks kept loaded solely by spatial anchors.
+- Cataclysm lasers now have a 1,000-block range by default. The separate projectile lifetime and entity height limits are opt-in. `/lifetime` distinguishes direct lightning strikes from subsequent fire damage.
+- Boss Guard now allows lethal environmental damage before a boss acquires a target. Player-fired arrows bypass the guard against a full-health Ender Dragon.
+- With `printerNoExperienceCost` enabled, a CEI printer can copy any enchanted book without experience fluid, even if the cost exceeds tank capacity. The Sable bed restriction now defaults to off.
+- Scarpet caches parsed block data without retaining worlds. Each lookup gets its own block entity NBT. Parser caches have size limits and clear on data pack reload and server shutdown.
+- Each dimension remembers up to 8,192 unloaded perimeter chunks. Evicted chunks resume normal spawning until they qualify again. Logging out clears pending flight confirmations and overstack warning state.
+
+### 中文
+
+- 新增 `/profile blockEntities`，可按需开启生物 AI、刷怪及机械动力优化。可能影响农场的机械动力优化默认关闭。`contraptionOverflow voidSameId` 会销毁溢出的同 ID 物品，忽略附魔等组件。
+- AE2 规则改名为 `/carpet ae2 spatialAnchorLazyMobs`，旧配置自动迁移。仅由空间锚加载的区块受此规则影响。
+- 灾变激光弹默认限制累计射程为 1000 格。弹体存活时间和实体高度限制需单独开启。`/lifetime` 可区分闪电直接击杀与后续火焰伤害。
+- 首领未索敌时，Boss Guard 允许环境伤害直接致死。玩家射出的箭命中满血末影龙时不受锁血限制。
+- 开启 `printerNoExperienceCost` 后，附魔工业打印机无需经验流体即可复印任意附魔书，所需经验超过容量也能复印。物理结构上的床默认允许交互。
+- Scarpet 的方块解析缓存不再保留世界引用，每次读取都复制方块实体 NBT。解析缓存设有容量上限，重载数据包或关服时清空。
+- 每个维度最多保留 8192 个已卸载区块的空置域记录。超限时淘汰最早的记录，对应区块重新通过检查前按正常频率刷怪。玩家离线时清理待确认的飞行区域和超堆叠拾取警告状态。
+
+## 1.3.0-rc3 (2026-12-24)
+
+- `/lifetime` now reports items destroyed and mobs killed directly by lightning as “Struck by lightning”. Items that survive the strike and burn up later still count as fire damage.
+- `/lifetime` 将闪电直接摧毁的掉落物和直接击杀的生物记为“闪电击中”。雷击后才被火烧毁的掉落物仍记为火焰伤害。
+
+- **Cataclysm** — `/carpet cataclysm laserRangeLimit` defaults to `true`. The server limits laser beams to 1000 blocks, clips the final collision query and removes the beam on the crossing tick. The distance survives chunk reloads.
+- **灾变** — 默认开启激光弹 1000 格累计射程限制。服务端只检测射程内的碰撞，并在越界当刻移除激光弹。区块重载后继续累计。
+
+- `/carpet projectileLifetimeLimit` caps the cumulative flight time of gravity-free projectiles, including fireballs, wither skulls, Cataclysm lasers, missiles and lightning spears. The default is `infinite`. Choose `30s`, `60s` or `120s`. Timers pause in bubble columns and survive chunk reloads. The laser range rule remains independent.
+- 新增高速实体存活时间限制，可限制火球、凋灵之首、灾变激光弹、凋灵飞弹与鸣雷槊等无重力弹体。默认不限时，可选 30、60 或 120 秒。气泡柱内暂停，区块重载后继续计时。灾变激光弹的射程限制独立生效。
+
+- The flight timer exempts chunk-loading rounds and shots from chunk-loading entities, Create contraptions and Sable structures. For custom ticket systems, add the round or launcher entity type to `#neoforge_carpet:projectile_lifetime_exempt`.
+- 飞行计时豁免自行加载区块的弹体，以及由区块加载实体、机械动力动态结构或物理结构发射的弹药。自定义加载机制可用实体类型标签补充豁免。
+- Added `/carpet entityHeightGuard` (off by default). Above Y=10,000,000, entities return to Y=9,990,000. Below Y=-2,000, nonliving entities are removed and living entities, including players, take lethal void damage (`minecraft:out_of_world`) every 20 ticks until dead or back in bounds.
+- 新增强制传送与强制抹除，默认关闭。实体高于一千万格时传送到九百九十九万格，保留 X、Z 坐标。低于负两千格时直接移除非生物实体，对生物（含玩家）立即施加致命虚空伤害，每 20 游戏刻重试，直至死亡或脱离范围。`/lifetime` 将这类死亡记为虚空伤害（`outOfWorld`）。
+
+- `/carpet apotheosis bossGuard` now lets environmental hits kill a boss outright when it has no target. This includes unowned TNT, beds and respawn anchors. Player-primed TNT remains a player attack. Arrows fired by players bypass Boss Guard when the Ender Dragon is at full health.
+- 首领未索敌时，环境伤害、无主 TNT、床和重生锚爆炸不触发 Boss Guard，可直接致死。玩家点燃的 TNT 仍算玩家攻击。满血末影龙被玩家射出的箭命中时，该箭不受 Boss Guard 限制。
+
 ## 1.3.0-rc2 (2026-12-23)
 
 ### English

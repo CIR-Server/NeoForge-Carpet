@@ -5,12 +5,13 @@ import neoforge_carpet.script.exception.InternalExpressionException;
 import neoforge_carpet.script.exception.ThrowStatement;
 import neoforge_carpet.script.exception.Throwables;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -60,38 +61,34 @@ public class BlockValue extends Value
         return new BlockValue(null, c.level(), pos);
     }
 
-    private static final Map<String, BlockValue> bvCache = new HashMap<>();
+    // Only cache the parser's level-independent result. A BlockValue owns a ServerLevel
+    // and callers may edit its NBT, so neither can be shared between evaluations.
+    private static final Cache<String, BlockStateParser.BlockResult> bvCache =
+            CacheBuilder.newBuilder().maximumSize(4096).build();
+
+    public static void resetCache()
+    {
+        bvCache.invalidateAll();
+    }
 
     public static BlockValue fromString(String str, ServerLevel level)
     {
-        try
+        BlockStateParser.BlockResult parsed = bvCache.getIfPresent(str);
+        if (parsed == null)
         {
-            BlockValue bv = bvCache.get(str); // [SCARY SHIT] persistent caches over server reloads
-            if (bv != null)
+            try
             {
-                return bv;
+                parsed = BlockStateParser.parseForBlock(level.registryAccess().lookupOrThrow(Registries.BLOCK),
+                        new StringReader(str), true);
             }
-            BlockStateParser.BlockResult foo = BlockStateParser.parseForBlock(level.registryAccess().lookupOrThrow(Registries.BLOCK), new StringReader(str), true);
-            if (foo.blockState() != null)
+            catch (CommandSyntaxException ignored)
             {
-                CompoundTag bd = foo.nbt();
-                if (bd == null)
-                {
-                    bd = new CompoundTag();
-                }
-                bv = new BlockValue(foo.blockState(), level, null, bd);
-                if (bvCache.size() > 10000)
-                {
-                    bvCache.clear();
-                }
-                bvCache.put(str, bv);
-                return bv;
+                throw new ThrowStatement(str, Throwables.UNKNOWN_BLOCK);
             }
+            bvCache.put(str, parsed);
         }
-        catch (CommandSyntaxException ignored)
-        {
-        }
-        throw new ThrowStatement(str, Throwables.UNKNOWN_BLOCK);
+        CompoundTag nbt = parsed.nbt();
+        return new BlockValue(parsed.blockState(), level, null, nbt == null ? null : nbt.copy());
     }
 
     public static BlockPos locateBlockPos(CarpetContext c, int xpos, int ypos, int zpos)

@@ -1,0 +1,19 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:impact_projectiles",
+    "#minecraft:redirectable_projectile",
+    { "id": "#c:projectiles", "required": false },
+    "minecraft:fireball",
+    "minecraft:small_fireball",
+    "minecraft:dragon_fireball",
+    "minecraft:wither_skull",
+    { "id": "cataclysm:laser_beam", "required": false },
+    { "id": "cataclysm:wither_missile", "required": false },
+    { "id": "cataclysm:wither_homing_missile", "required": false },
+    { "id": "cataclysm:lightning_spear", "required": false },
+    { "id": "cataclysm:water_spear", "required": false },
+    { "id": "cataclysm:ender_guardian_bullet", "required": false },
+    { "id": "cataclysm:axe_blade", "required": false }
+  ]
+}

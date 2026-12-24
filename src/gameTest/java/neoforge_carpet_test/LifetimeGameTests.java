@@ -155,6 +155,43 @@ public final class LifetimeGameTests {
         test.succeed();
     }
 
+    @GameTest(template = "hopper_counter", batch = "lifetime_lightning")
+    public static void lifetimeReportsDirectLightningOnly(GameTestHelper test) {
+        var level = test.getLevel();
+        var pos = Vec3.atCenterOf(test.absolutePos(new BlockPos(3, 2, 2)));
+        var console = new TestConsole(test);
+        console.run("lifetime tracking restart");
+        try {
+            var stone = drop(test, pos, new ItemStack(Items.COBBLESTONE));
+            // Age past the optional lightningKillsDropsFix protection for fresh drops.
+            for (int i = 0; i < 9; i++) stone.tick();
+            stone.thunderHit(level, EntityType.LIGHTNING_BOLT.create(level));
+            String report = console.run("lifetime item cobblestone removal");
+            test.assertTrue(stone.isRemoved() && report.contains("Struck by lightning ×1")
+                            && !report.contains("other discard") && console.hasColor("Struck by lightning", 0x8FD8FF),
+                    "Incorrect lightning removal for cobblestone: " + report);
+            test.assertTrue(LifetimePresentation.tabFooter(level, CarpetLanguage.byCode("zh_cn")).getString()
+                            .contains("闪电击中 ×1"), "Lightning was missing from the Chinese Lifetime footer");
+
+            var survivor = drop(test, pos, new ItemStack(Items.OAK_PLANKS));
+            survivor.hurt(level.damageSources().lightningBolt(), 1);
+            test.assertTrue(!survivor.isRemoved(), "The first strike should not destroy the item");
+            survivor.hurt(level.damageSources().onFire(), 10);
+            test.assertTrue(console.run("lifetime item oak_planks removal").contains("fire destroyed item ×1"),
+                    "A nonlethal strike masked the subsequent fire damage");
+
+            var cow = test.spawn(EntityType.COW, 3, 2, 3);
+            cow.hurt(level.damageSources().lightningBolt(), 100);
+            test.assertTrue(cow.isDeadOrDying(), "Lightning did not kill the test mob");
+            cow.remove(Entity.RemovalReason.KILLED);
+            test.assertTrue(console.run("lifetime minecraft:cow removal").contains("Struck by lightning ×1"),
+                    "The mob's fatal strike was reported as ordinary death");
+        } finally {
+            console.run("lifetime tracking stop");
+        }
+        test.succeed();
+    }
+
     @GameTest(template = "hopper_counter", batch = "lifetime_damage")
     public static void lifetimeReportsLethalItemCausesAndColors(GameTestHelper test) throws ReflectiveOperationException {
         var level = test.getLevel();

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:fishing_bobber",
+    { "id": "cataclysm:tidal_hook", "required": false },
+    { "id": "cataclysm:ancient_desert_stele", "required": false },
+    { "id": "twilightforest:chain_block", "required": false }
+  ]
+}

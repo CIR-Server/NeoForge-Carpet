@@ -51,6 +51,15 @@ public final class LimitedCreativeFlyRules {
     private LimitedCreativeFlyRules() {
     }
 
+    // Only unconfirmed requests are session-bound. Confirmed zones live in player data.
+    public static void clearPending(UUID player) {
+        PENDING.remove(player);
+    }
+
+    public static void clearAllPending() {
+        PENDING.clear();
+    }
+
     public static void register() {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LimitedCreativeFlyRules::onPlayerTick);
     }

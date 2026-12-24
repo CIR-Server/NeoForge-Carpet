@@ -29,7 +29,10 @@ final class PerimeterNeighbors {
     static void mark(LevelChunk chunk, boolean active) {
         // Full perimeter decisions still belong to individual chunks in every dimension.
         if (chunk.getLevel().dimension() != Level.OVERWORLD) return;
-        var pos = chunk.getPos();
+        mark(chunk.getPos(), active);
+    }
+
+    static void mark(ChunkPos pos, boolean active) {
         if (!(active ? full.add(pos.toLong()) : full.remove(pos.toLong()))) return;
         int delta = active ? 1 : -1;
         edge(pos, pos.x + 1, pos.z, delta);

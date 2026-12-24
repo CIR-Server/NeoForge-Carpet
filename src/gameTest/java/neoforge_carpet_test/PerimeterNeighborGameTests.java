@@ -73,6 +73,44 @@ public final class PerimeterNeighborGameTests {
     }
 
     @GameTest(template = "hopper_counter", batch = "perimeter_band")
+    public static void boundedSleepingCache(GameTestHelper test) {
+        enabled(() -> {
+            var level = test.getLevel();
+            var events = net.neoforged.bus.api.BusBuilder.builder().build();
+            PerimeterSpawning.register(events);
+            var first = seed(test, 400, 400);
+            var next = seed(test, 401, 400);
+            var near = new LevelChunk(level, new ChunkPos(401, 401));
+            events.post(new net.neoforged.neoforge.event.level.ChunkEvent.Unload(first));
+            events.post(new net.neoforged.neoforge.event.level.ChunkEvent.Load(first, false));
+            test.assertTrue(inspect(near) == 5, "same-instance load lost neighbor band");
+            events.post(new net.neoforged.neoforge.event.level.ChunkEvent.Unload(first));
+            try {
+                // Fill only the history index, never generate thousands of chunks.
+                var field = PerimeterSpawning.class.getDeclaredField("unloaded");
+                field.setAccessible(true);
+                var limit = PerimeterSpawning.class.getDeclaredField("MAX_SLEEPING");
+                limit.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                var map = (java.util.Map<Long, Object>) ((java.util.Map<?, ?>)field.get(null)).get(Level.OVERWORLD);
+                Object entry = map.get(first.getPos().toLong());
+                int cap = limit.getInt(null);
+                for (int i = 1; i < cap; i++) map.put(ChunkPos.asLong(i, 901), entry);
+                events.post(new net.neoforged.neoforge.event.level.ChunkEvent.Unload(next));
+                test.assertTrue(map.size() == cap && !map.containsKey(first.getPos().toLong())
+                        && map.containsKey(next.getPos().toLong()), "oldest entry was not evicted");
+                test.assertTrue(count(near, 140) == 25, "evicted entry left a stale neighbor band");
+                var old = new LevelChunk(level, first.getPos());
+                events.post(new net.neoforged.neoforge.event.level.ChunkEvent.Load(old, false));
+                test.assertTrue(PerimeterSpawning.allow(old, 150), "evicted chunk did not return to vanilla");
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
+        test.succeed();
+    }
+
+    @GameTest(template = "hopper_counter", batch = "perimeter_band")
     public static void adjacentCadenceAndPriority(GameTestHelper test) {
         enabled(() -> {
             var level = test.getLevel();

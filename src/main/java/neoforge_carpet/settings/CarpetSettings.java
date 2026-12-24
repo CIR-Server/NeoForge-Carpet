@@ -228,6 +228,8 @@ public final class CarpetSettings {
     public static final Setting<Boolean> createDeployerKeepsGantryScaffolding =
             Setting.bool("createDeployerKeepsGantryScaffolding", List.of("feature", "create"),
                     "rules.create_deployer_keeps_gantry_scaffolding", false);
+    public static final Setting<Boolean> cataclysmLaserRangeLimit =
+            Setting.bool("cataclysmLaserRangeLimit", BUGFIX, "rules.cataclysm_laser_range_limit", true);
     public static final Setting<String> ceiGemCutAllowance =
             Setting.text("ceiGemCutAllowance", List.of("feature", "create"),
                     "rules.cei_gem_cut_allowance", "perfect", true,
@@ -253,7 +255,7 @@ public final class CarpetSettings {
                     "rules.cca_blaze_clear_fluid_on_extinguish", true);
     public static final Setting<Boolean> physicsStructureBedsDisabled =
             Setting.bool("physicsStructureBedsDisabled", List.of("feature", "create"),
-                    "rules.physics_structure_beds_disabled", true);
+                    "rules.physics_structure_beds_disabled", false);
     public static final Setting<Boolean> allowLimitedCreativeFly =
             Setting.bool("allowLimitedCreativeFly", List.of("feature"),
                     "rules.allow_limited_creative_fly", false);
@@ -409,6 +411,11 @@ public final class CarpetSettings {
             Setting.bool("tntDoNotUpdate", List.of("creative", "tnt"), "rules.tnt_do_not_update_description", false);
     public static final Setting<Boolean> movableAmethyst =
             Setting.bool("movableAmethyst", FEATURE, "rules.movable_amethyst_description", false);
+    public static final Setting<Boolean> entityHeightGuard =
+            Setting.bool("entityHeightGuard", FEATURE, "rules.entity_height_guard", false);
+    public static final Setting<String> projectileLifetimeLimit =
+            Setting.text("projectileLifetimeLimit", OPTIMIZATION, "rules.projectile_lifetime_limit",
+                    "infinite", true, "infinite", "30s", "60s", "120s");
     public static final Setting<Boolean> passiveMobOptimization =
             Setting.bool("passiveMobOptimization", OPTIMIZATION, "rules.passive_mob_optimization", false);
     public static final Setting<Boolean> hostileMobOptimization =

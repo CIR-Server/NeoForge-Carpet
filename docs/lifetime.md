@@ -116,7 +116,7 @@ The main groups are:
 
 - player kill, command kill (`genericKill` only), other death;
 - creeper explosion;
-- struck by lightning for villager/pig transformations;
+- struck by lightning for items destroyed or mobs killed by a direct strike, as well as villager and pig transformations. A later fire that destroys an item counts as fire.
 - experience orb pickup/merge, despawn, conversion, hopper collection;
 - Create machine inputs, millstone/saw/fan/crusher processing, contraption capture;
 - Create/CEI/AE2/AE2LT cleanup and processing;
@@ -127,7 +127,7 @@ The main groups are:
 
 - 玩家击杀、指令击杀（仅 `genericKill`）、其他死亡；
 - 苦力怕爆炸；
-- 村民/猪被雷击转化；
+- 闪电击中（掉落物被闪电直接摧毁、生物被闪电击杀，或村民和猪被雷击转化）。掉落物若在雷击后才被火烧毁，仍归为火焰；
 - 经验球拾取/合并、自然消失、转化、漏斗收集；
 - 机械动力机器输入、石磨/锯/风扇/粉碎轮处理、结构捕获；
 - 机械动力/附魔工业/AE2/AE2LT 清理与加工；

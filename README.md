@@ -2,14 +2,16 @@
 
 [![Minecraft 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-green)](https://www.minecraft.net/)
 [![NeoForge 21.1.267+](https://img.shields.io/badge/NeoForge-21.1.267%2B-orange)](https://neoforged.net/)
-[![MIT License](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
+[![MIT and CC BY-SA 4.0](https://img.shields.io/badge/License-MIT%20%2B%20CC%20BY--SA%204.0-lightgrey)](NOTICE.md)
+
+[Download 1.3.0 / 下载正式版](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v1.3.0) · [Changelog / 更新日志](CHANGELOG.md)
 
 <p align="center">
   <img src="docs/images/carpet-poster-white.png" alt="NeoForge Carpet" width="100%">
 </p>
 
 ### Language and tables / 语言与表格
-#### [English](#english) · [简体中文](#中文) · [Table of contents / 表格目录](#rules) · [Changelog](CHANGELOG.md)
+#### [English](#english) · [简体中文](#中文) · [Table of contents / 表格目录](#rules)
 
 Mod Language Support: English (US) /简体中文 (中国大陆) /繁體中文 (台灣)
 
@@ -19,7 +21,7 @@ Mod Language Support: English (US) /简体中文 (中国大陆) /繁體中文 (�
 NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github.com/gnembon/fabric-carpet) for Minecraft 1.21.1. It brings Carpet's server-side rules, diagnostics, fake players and Scarpet to NeoForge, with optional client-side UI and rendering.
 
 > [!WARNING]
-> **Beta release.** Back up your world and test on a copy before upgrading. Spawn and AI rules can change farm output. Do not install it alongside Rolling Gate, Carpet Neoforged, Bedsheet or Curtain.
+> **NeoForge Carpet 1.3.0** · Back up your world and test on a copy before upgrading. Spawn and AI rules can change farm output. Do not install it alongside Rolling Gate, Carpet Neoforged, Bedsheet or Curtain.
 
 ### Requirements and installation
 
@@ -32,13 +34,15 @@ NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github
 3. Restart and run `/carpet version` to check the installed version. On multiplayer servers the command also shows your client version or handshake status.
 4. Remove older NeoForge Carpet JARs; do not run two versions side by side.
 
-See [optional integrations](#integrations) for mod compatibility. Carpet works without Create CIR Addition. If you use Create CIR Addition 3.7.0-rc2 on a dedicated server, it requires Carpet 1.2.0 or later on the server.
+See [optional integrations](#integrations) for mod compatibility. Carpet works without Create CIR Addition. If you use Create CIR Addition 3.7.0 on a dedicated server, it requires Carpet 1.2.0 or later on the server.
 
 After loading the world configuration, dedicated servers log the CARPET banner, version and startup status, then list only available rules that differ from their built-in defaults. Custom text is hidden. When Create is installed, players get one localized Create message with a project link two seconds after joining.
 
 ### Highlights
 
-The [changelog](CHANGELOG.md) lists nine new server rules. All default to `false` and work without Carpet on the client. To check a change, run `/profile blockEntities 300` or `/profile entities 300` before and after enabling one rule under the same load.
+The new mob AI and perimeter spawning rules are opt-in. Test one at a time under the same load with `/profile blockEntities 300` or `/profile entities 300`. They work with server-side Carpet alone.
+
+With Cataclysm installed, `/carpet cataclysm laserRangeLimit` defaults to `true` and limits each laser to 1,000 blocks of travel. The separate `projectileLifetimeLimit` rule defaults to `infinite`, and `entityHeightGuard` defaults to `false`.
 
 **Vanilla**
 - `passiveMobOptimization` reduces AI updates for idle passive mobs away from players. `hostileMobOptimization` pauses distant idle monsters after their first 100 ticks. See [mob and spawning rules](#rules-survival) for wake conditions and exceptions.
@@ -52,7 +56,7 @@ The [changelog](CHANGELOG.md) lists nine new server rules. All default to `false
 - **Jump** is a separate action with once, continuous and interval modes, plus a red **Stop all actions** row.
 - The `announceSettingChanges` rule broadcasts successful `/carpet` changes (`true`, `ops` or `false`).
 - Completed Scarpet chunk, damage, death, riding, contact, explosion and lightning callbacks; `draw_shape` renders on supported clients and falls back to particles otherwise.
-- `/cleanup` removes item entities; `/xpcleanup` removes experience orbs and landed Touhou Little Maid power points and reports both counts.
+- `/cleanup` removes item entities; `/xpcleanup` removes experience orbs and Touhou Little Maid power point entities and reports both counts.
 - `/counter` colours item names and supports fraction multipliers; `/lifetime` separates spawn and removal causes and now tracks P-point entities.
 - Any player can run `/carpet check` to compare client and server versions and see which client features their connection may lack. The server accepts compatible older clients and players without Carpet. Five seconds after login, players who report an older Carpet version above 1.1.0 receive one yellow upgrade notice. Late reports are handled when they arrive. Unconfirmed versions stay silent. Limited creative flight draws a client-only 3×3-chunk boundary.
 - Rules for missing optional mods stay hidden.
@@ -96,7 +100,7 @@ The project uses the [MIT License](LICENSE) from Fabric Carpet. The Boss Guard c
 NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) 的非官方 NeoForge 移植版，面向 Minecraft 1.21.1。它把 Carpet 的服务端规则、诊断、假人和 Scarpet 带到 NeoForge，并提供可选的客户端界面与渲染。
 
 > [!WARNING]
-> **当前为测试版。** 安装或升级前请备份存档，并在副本上测试。刷怪与 AI 规则可能改变农场产量。不要与 Rolling Gate、Carpet Neoforged、Bedsheet 或 Curtain 同时安装。
+> **NeoForge Carpet 1.3.0** · 安装或升级前请备份存档，并在副本上测试。刷怪与 AI 规则可能改变农场产量。不要与 Rolling Gate、Carpet Neoforged、Bedsheet 或 Curtain 同时安装。
 
 ### 环境与安装
 
@@ -109,13 +113,15 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 3. 重启后用 `/carpet version` 确认安装版本。联机时还会显示自己的客户端版本或握手状态。
 4. 删除旧的 NeoForge Carpet JAR，不要同时运行两个版本。
 
-兼容信息见[可选联动表](#integrations)。Carpet 可独立运行。若专用服同时安装 Create CIR Addition 3.7.0-rc2，服务端需要 Carpet 1.2.0 或更高版本。
+兼容信息见[可选联动表](#integrations)。Carpet 可独立运行。若专用服同时安装 Create CIR Addition 3.7.0，服务端需要 Carpet 1.2.0 或更高版本。
 
 专用服读完存档配置后，在游戏日志中逐行输出 CARPET 大字、版本和加载状态，随后仅列出当前可用且与内置默认值不同的规则。自定义文本不会写入启动摘要。若已安装机械动力，玩家进服两秒后只收到一条带项目链接的机械动力联动提示。
 
 ### 功能亮点
 
-[更新日志](CHANGELOG.md)列出的九项新增服务端规则默认均为 `false`，客户端无需安装 Carpet。建议每次只开启一项规则，保持相同负载，在开关前后分别用 `/profile blockEntities 300` 或 `/profile entities 300` 对比耗时。
+新增的生物 AI 和空置域刷怪优化默认关闭，只需服务端安装 Carpet。建议每次只开启一项，保持相同负载，在开关前后用 `/profile blockEntities 300` 或 `/profile entities 300` 对比耗时。
+
+安装灾变后，`/carpet cataclysm laserRangeLimit` 默认开启，每枚激光弹的累计射程上限为 1,000 格。独立的投射物飞行时间规则 `projectileLifetimeLimit` 默认为 `infinite`，实体高度保护 `entityHeightGuard` 默认关闭。
 
 **原版**
 - `passiveMobOptimization` 降低远离玩家的空闲被动生物的 AI 更新频率。`hostileMobOptimization` 允许远处的空闲怪物在生成 100 刻后暂停 AI。唤醒条件和例外见[生物与刷怪规则](#rules-survival)。
@@ -129,8 +135,8 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 - **跳跃**是独立动作，支持单次、持续和间隔，最后一行红色“终止一切动作”执行 `/player <名字> stop`。
 - `announceSettingChanges` 可把成功的 `/carpet` 修改广播给全服（`true`）、权限 1 及以上（`ops`）或关闭（`false`）。
 - 补齐 Scarpet 的区块、伤害、死亡、乘骑、接触、爆炸和闪电回调；`draw_shape` 在支持客户端渲染，否则回退粒子。
-- `/cleanup` 清理掉落物；`/xpcleanup` 清理经验球和落地的车万女仆 P点，并分别回报数量。
-- `/counter` 按材料与稀有度上色并支持分数乘数；`/lifetime` 区分生成/消失原因，并新增 P点实体追踪。
+- `/cleanup` 清理掉落物；`/xpcleanup` 清理经验球和车万女仆的 P 点实体，并分别回报数量。
+- `/counter` 按材料与稀有度上色并支持分数乘数；`/lifetime` 区分生成/消失原因，并新增 P 点实体追踪。
 - 任意玩家都可用 `/carpet check` 对比双端版本，并查看当前连接可能无法使用的客户端功能。服务端支持兼容的旧客户端，未安装 Carpet 的玩家也可以加入。若客户端明确上报的版本高于 1.1.0 且低于服务端，进入游戏 5 秒后会收到一次黄色升级提示。迟到的回包在确认后补发，版本不明时不提示。受限创造飞行显示仅客户端可见的 3×3 区块边界。
 - 缺少可选模组时隐藏对应规则。
 - Create / Apotheosis 可选路径先检查模组；未安装时自动关闭。
@@ -175,9 +181,24 @@ Scarpet 应用可监听 Carpet 的玩家、实体、区块、伤害、爆炸和�
 - **Vanilla and general rules / 原版与通用规则**<br>
   [Administration and diagnostics / 管理与诊断](#rules-admin) · [Fake players / 假人](#fake-player-rules) · [Survival and redstone / 生存与红石](#rules-survival) · [Explosions, structures and clients / 爆炸、结构与客户端](#rules-explosions)
 - **Mod integrations / 模组联动**
-  - [Apotheosis / 神化](#rules-apotheosis) · [Applied Energistics 2 / 应用能源 2](#rules-ae2) · [Applied Generators / 能量单元](#rules-appgen) · [Carry On / 搬运](#rules-carry-on)
-  - [Create / 机械动力](#rules-create) · [CIR Addition](#rules-cir) · [Crafts & Additions / 创想附加](#rules-cca) · [Diesel Generators / 柴油动力](#rules-cdg) · [Enchantment Industry / 附魔工业](#rules-cei) · [Ore Excavation / 矿石开掘](#rules-coe) · [FTB Teams](#rules-ftb-teams) · [Infernal Mobs / 精英怪](#rules-infernal)
-  - [Sable / 航空学物理结构](#rules-sable) · [Spark](#rules-spark) · [Create and Sable / 结构共用权限](#rules-dynamic) · [WorldEdit / 创世神](#rules-worldedit)
+  - [Apotheosis / 神化](#rules-apotheosis)
+  - [Applied Energistics 2 / 应用能源 2](#rules-ae2)
+    - [Applied Generators / 应用发电机](#rules-appgen)
+  - [Carry On / 搬运](#rules-carry-on)
+  - [Create / 机械动力](#rules-create)
+    - [CIR Addition / CIR 附加](#rules-cir)
+    - [Crafts & Additions / 创想附加](#rules-cca)
+    - [Diesel Generators / 柴油动力](#rules-cdg)
+    - [Enchantment Industry / 附魔工业](#rules-cei)
+    - [Ore Excavation / 矿石开掘](#rules-coe)
+  - [FTB Teams / FTB 队伍](#rules-ftb-teams)
+  - [Cataclysm / 灾变](#rules-cataclysm) · [Infernal Mobs / 精英怪](#rules-infernal)
+  - [Sable / 航空学物理结构](#rules-sable)
+  - [Spark](#rules-spark)
+  - [Touhou Little Maid / 车万女仆](#rules-touhou-little-maid)
+  - [WorldEdit / 创世神](#rules-worldedit)
+- **Shared permissions / 共用权限**<br>
+  [Create and Sable / 机械动力与物理结构](#rules-dynamic)
 - [Optional mods and components / 可选模组与组件](#integrations)
 
 Rules are grouped by the mod that uses them. A general rule such as `movableAmethyst` stays in the vanilla section even when it also works with modded blocks. The source column credits the project the feature came from.
@@ -203,7 +224,7 @@ Square brackets mark optional arguments. Use `/carpet <rule> [value]` for genera
 | 指令 ID / Command ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `/carpet` | 规则菜单 — Opens the rules and diagnostics menu or filters the registered rules. <br> 打开规则和诊断菜单，或筛选已注册规则。 | `list`, `list defaults`, `list <category or keyword>` | Fabric Carpet |
-| `/xpcleanup` | 清理经验球和 P点 — Removes experience orbs and landed Touhou Little Maid power points, reporting both counts. <br> 清理经验球和落地的车万女仆 P点，分别回报数量。 | `commandExperienceCleanup` | 原创 / Original |
+| `/xpcleanup` | 清理经验球和 P 点 — Removes experience orbs and Touhou Little Maid power point entities, reporting both counts. <br> 清理经验球和车万女仆的 P 点实体，分别回报数量。 | `commandExperienceCleanup` | 原创 / Original |
 | `/cleanup` | 清理掉落物 — Removes dropped item entities and reports the count. With Create CIR Addition installed, the command points to `/cir forceCleanup`. <br> 清理掉落物实体并回报数量；安装 Create CIR Addition 时提示使用 `/cir forceCleanup`。 | `commandItemCleanup` | 原创 / Original |
 | `/carpet check` | 客户端兼容性查询 — Any player can compare their client and server versions and see which client features may be unavailable. <br> 任意玩家均可查询双端版本差异及可能受影响的客户端功能。 | — | 原创 / Original |
 | `/carpet apotheosis bossGuard reload` | 重载 Boss Guard — Reloads `config/neoforge_carpet-boss-guard.json` without restarting. Requires Apotheosis and permission level 2. <br> 在运行中重载 BOSS 防护配置，需要神化和 2 级权限。 | — | Create CIR Addition |
@@ -271,7 +292,7 @@ With `/player` permission you can control bots and yourself. Only you can run ac
 | `/player <name> look` and `turn` | 朝向与转身 — Sets an absolute look direction or relative turn. <br> 设置绝对视线方向或相对转身角度。 | Cardinal/vertical presets, rotation, position / 预设方向、角度或目标坐标 | Fabric Carpet |
 | `/player <name> mount` and `dismount` | 乘骑与下车 — Mounts an eligible target or dismounts. <br> 乘骑符合条件的目标或下车。 | `mount [anything]`, `dismount` | Fabric Carpet |
 | `/player <name> move` | 移动 — Sets movement or stops movement when the direction is omitted. <br> 设置移动方向，省略方向时停止移动。 | `forward`, `backward`, `left`, `right`, empty / 省略 | Fabric Carpet |
-| `/player <name> refill` | 自动补货 — Refills a used-up hand stack from a matching item and component stack in the bot's inventory. <br> 手中一组用完后，从假人背包补入相同物品与组件的一组。 | `[true / false]` | Fabric Carpet |
+| `/player <name> refill` | 自动补货 — Refills a used-up hand stack from a matching item and component stack in the bot's inventory. <br> 手中一组用完后，从假人背包补入相同物品与组件的一组。 | `[true / false]` | 原创 / Original |
 | `/player <name> sneak`, `unsneak`, `sprint`, `unsprint` | 潜行与疾跑 — Starts or ends sneaking and sprinting. <br> 开始或结束潜行、疾跑。 | On or off commands / 启停指令 | Fabric Carpet |
 | `/player <name> spawn` | 生成假人 — Spawns a bot using the allowed profile and location. Operators can set game mode. <br> 按允许的账号和位置生成假人，管理员也可设置游戏模式。 | `[at <pos> [facing <rotation> [in <dimension>]]]` | Fabric Carpet |
 | `/player <name> stop`, `kill`, `shadow` | 停止、下线与接管 — Stops actions, disconnects a bot, or hands your own character to a replacement bot. <br> 停止动作、让假人下线，或用假人接替自己的在线角色。 | — | Fabric Carpet |
@@ -352,25 +373,31 @@ Use `/carpet list bot` for bot actions and `/carpet list fakePlayer` to search b
 
 用 `/carpet list bot` 查询假人动作规则，或用 `/carpet list fakePlayer` 按名称搜索。生成假人后，请使用带有配置前后缀的完整名称。
 
+The source column identifies the upstream rule or its closest documented equivalent. The [0.2.2alpha implementation](CHANGELOG.md#022alpha-2026-12-04) also followed [SiliconeDolls](https://github.com/Anvil-Dev/SiliconeDolls) for bot management, inventory access and automation.
+
+来源列标注上游规则或与之对应的公开实现。假人管理、背包交互与自动化在 [0.2.2alpha](CHANGELOG.md#022alpha-2026-12-04) 中也参考了 [SiliconeDolls](https://github.com/Anvil-Dev/SiliconeDolls)。
+
+[Fabric Carpet](https://github.com/gnembon/fabric-carpet/blob/1.4.147/src/main/java/carpet/CarpetSettings.java#L568-L575) · [GugleCarpetAddition](https://github.com/Gu-ZT/gugle-carpet-addition#openfakeplayerinventory) · [Carpet Org Addition](https://github.com/fcsailboat/Carpet-Org-Addition/blob/26.1/docs/rules.md#假玩家生成无击退fakeplayerspawnnoknockback) · [Carpet TIS Addition](https://carpet.tis.world/docs/rules#fakeplayernameprefix)
+
 | 规则 ID / Rule ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
-| `allowListingFakePlayers` | 在服务器列表显示假人 — Includes fake player names in the multiplayer server list's player sample. <br> 在多人服务器列表的玩家预览中显示假人。 | `true` / `false` (`false`) | Rolling Gate |
+| `allowListingFakePlayers` | 在服务器列表显示假人 — Includes fake player names in the multiplayer server list's player sample. <br> 在多人服务器列表的玩家预览中显示假人。 | `true` / `false` (`false`) | Fabric Carpet |
 | `allowSpawningCreativePlayers` | 召唤创造假人权限 — Sets the permission required for non-creative players to spawn creative-mode fake players. <br> 设置非创造玩家召唤创造模式假人的权限。 | `false` (default / 默认), `ops`, `1`–`4` | 原创 / Original |
-| `allowSpawningOfflinePlayers` | 允许离线档案假人 — Allows an offline profile when a matching online account cannot be found. <br> 找不到匹配的正版账号时允许用离线档案生成假人。 | `true` / `false` (`true`) | Rolling Gate |
-| `allowSpawningWhitelistedPlayers` | 允许召唤白名单玩家 — Allows operators to spawn whitelisted profiles as fake players. Their inventories remain protected. <br> 允许管理员用白名单档案生成假人，继续保护其物品栏。 | `true` / `false` (`false`) | Fabric Carpet |
-| `commandBot` | 假人管理权限 — Enables `/bot list`, `add`, `load`, `remove` and `/bot group` management. <br> 开放 `/bot list`、`add`、`load`、`remove` 和 `/bot group` 分组管理。 | Permission / 权限 (`ops`) | Rolling Gate |
-| `commandPlayer` | 假人指令权限 — Controls access to the player command and opening fake player inventories. <br> 控制使用假人指令和打开假人背包的权限。 | Permission / 权限 (`ops`) | Rolling Gate |
-| `fakePlayerAutoFish` | 假人自动钓鱼 — After the fake player casts a rod, a bite triggers reeling in and recasting. <br> 假人抛竿后，鱼咬钩会触发自动收竿和重新抛竿。 | `true` / `false` (`false`) | Rolling Gate |
-| `fakePlayerAutoReplaceTool` | 假人自动更换工具 — Before scripted attack or use, swaps a hand item with 10 or fewer durability points for a healthier spare of the same item. <br> 攻击或使用前，将耐久不超过 10 的手持物品换成耐久充足的同种备用品。 | `true` / `false` (`false`) | Rolling Gate |
-| `fakePlayerAutoReplenishment` | 假人自动补货 — Enables default replenishment from matching stacks. Individual `/player <name> refill` settings take precedence. <br> 默认从背包补入相同物品，单个假人的补货设置优先。 | `true` / `false` (`false`) | Rolling Gate |
-| `fakePlayerAutoReplenishmentFromShulkerBox` | 从潜影盒自动补货 — Allows replenishment from shulker boxes carried by the bot when no matching loose stack is available. <br> 启用补货的假人可在背包中没有匹配散装物品时，从携带的潜影盒补货。 | `true` / `false` (`false`) | Rolling Gate |
-| `fakePlayerClearInventory` | 生成假人时清空背包 — Keeps items, clears them on the first spawn without existing player data, or clears them on every spawn. Whitelisted profiles retain their items. <br> 可保留物品、仅在该世界没有玩家数据时首次清空，或每次生成都清空。白名单档案始终保留物品。 | `false` / `firstSpawn` / `true` (`firstSpawn`) | Fabric Carpet |
+| `allowSpawningOfflinePlayers` | 允许离线档案假人 — Allows an offline profile when a matching online account cannot be found. <br> 找不到匹配的正版账号时允许用离线档案生成假人。 | `true` / `false` (`true`) | Fabric Carpet |
+| `allowSpawningWhitelistedPlayers` | 白名单假人召唤 — Extends Fabric Carpet’s whitelist check. When disabled, even operators cannot spawn whitelisted profiles. When enabled, spawning them requires permission level 2. Inventories stay protected. <br> 扩展 Fabric Carpet 的白名单检查。关闭时管理员也不能召唤白名单账号，开启后仍需 2 级权限，白名单账号的物品栏始终受保护。 | `true` / `false` (`false`) | 原创 / Original |
+| `commandBot` | 假人管理权限 — Enables `/bot list`, `add`, `load`, `remove` and `/bot group` management. <br> 开放 `/bot list`、`add`、`load`、`remove` 和 `/bot group` 分组管理。 | Permission / 权限 (`ops`) | GugleCarpetAddition |
+| `commandPlayer` | 假人指令权限 — Controls access to `/player`. This port also checks it when opening a fake player’s inventory. <br> 控制 `/player` 的使用权限。本移植版在打开假人背包时也会检查此权限。 | Permission / 权限 (`ops`) | Fabric Carpet |
+| `fakePlayerAutoFish` | 假人自动钓鱼 — After the fake player casts a rod, a bite triggers reeling in and recasting. <br> 假人抛竿后，鱼咬钩会触发自动收竿和重新抛竿。 | `true` / `false` (`false`) | GugleCarpetAddition |
+| `fakePlayerAutoReplaceTool` | 假人自动更换工具 — Before scripted attack or use, swaps a hand item with 10 or fewer durability points for a healthier spare of the same item. <br> 攻击或使用前，将耐久不超过 10 的手持物品换成耐久充足的同种备用品。 | `true` / `false` (`false`) | GugleCarpetAddition |
+| `fakePlayerAutoReplenishment` | 假人自动补货 — Enables default replenishment from matching stacks. Individual `/player <name> refill` settings take precedence. <br> 默认从背包补入相同物品，单个假人的补货设置优先。 | `true` / `false` (`false`) | GugleCarpetAddition |
+| `fakePlayerAutoReplenishmentFromShulkerBox` | 从潜影盒自动补货 — Allows replenishment from shulker boxes carried by the bot when no matching loose stack is available. <br> 启用补货的假人可在背包中没有匹配散装物品时，从携带的潜影盒补货。 | `true` / `false` (`false`) | GugleCarpetAddition |
+| `fakePlayerClearInventory` | 生成假人时清空背包 — Keeps items, clears them on the first spawn without existing player data, or clears them on every spawn. Whitelisted profiles retain their items. <br> 可保留物品、仅在该世界没有玩家数据时首次清空，或每次生成都清空。白名单档案始终保留物品。 | `false` / `firstSpawn` / `true` (`firstSpawn`) | 原创 / Original |
 | `fakePlayerNamePrefix` and `fakePlayerNameSuffix` | 假人名前后缀 — Adds missing affixes when using `/player <name> spawn`. Use the resulting name to control the bot. The KubeJS API accepts the exact name supplied by the script. <br> 通过指令生成假人时补齐前后缀，用生成后的完整名称控制假人。KubeJS 接口按脚本明确传入的名称生成。 | `#none` (default / 默认), e.g. / 如 `bot_`, `_fake` | Carpet TIS Addition |
-| `fakePlayerReloadAction` | 恢复驻留假人动作 — Restores saved actions and movement when resident bots rejoin. <br> 恢复驻留假人的移动与进行中的动作。 | `true` / `false` (`false`) | Rolling Gate |
-| `fakePlayerResident` | 假人驻留 — Restores eligible bots that were online at a normal server shutdown. Whitelisted profiles and shadows are excluded. <br> 正常关服后重新加载符合条件的在线假人。白名单档案与接管玩家保持受保护。 | `true` / `false` (`false`) | Rolling Gate |
-| `fakePlayerSpawnNoKnockback` | 生成时清除速度 — Resets velocity, fire and fall distance when the bot joins. <br> 假人进入世界后清除速度、着火和下落状态。 | `true` / `false` (`false`) | Rolling Gate |
-| `openFakePlayerEnderChest` | 打开假人末影箱 — Sneak and right-click to open the bot's ender chest. The `ender_chest` mode requires an ender chest in either hand. <br> 潜行右键打开假人末影箱。`ender_chest` 模式要求主手或副手持有末影箱。 | `false`, `true`, `ender_chest` (`false`) | Rolling Gate |
-| `openFakePlayerInventory` | 打开假人背包 — Allows right-click and `/player <name> inventory`. Whitelisted accounts remain protected. <br> 允许右键或用指令打开假人背包，白名单账号继续受保护。 | `true` / `false` (`true`) | Rolling Gate |
+| `fakePlayerReloadAction` | 恢复驻留假人动作 — Restores saved actions and movement when resident bots rejoin. <br> 恢复驻留假人的移动与进行中的动作。 | `true` / `false` (`false`) | GugleCarpetAddition |
+| `fakePlayerResident` | 假人驻留 — Restores eligible bots that were online at a normal server shutdown. Whitelisted profiles and shadows are excluded. <br> 正常关服后重新加载符合条件的在线假人。白名单档案与接管玩家保持受保护。 | `true` / `false` (`false`) | GugleCarpetAddition |
+| `fakePlayerSpawnNoKnockback` | 生成时清除速度 — Resets velocity, fire and fall distance when the bot joins. <br> 假人进入世界后清除速度、着火和下落状态。 | `true` / `false` (`false`) | Carpet Org Addition |
+| `openFakePlayerEnderChest` | 打开假人末影箱 — Sneak and right-click to open the bot's ender chest. The `ender_chest` mode requires an ender chest in either hand. <br> 潜行右键打开假人末影箱。`ender_chest` 模式要求主手或副手持有末影箱。 | `false`, `true`, `ender_chest` (`false`) | GugleCarpetAddition |
+| `openFakePlayerInventory` | 打开假人背包 — Allows right-click and `/player <name> inventory`. Whitelisted accounts remain protected. <br> 允许右键或用指令打开假人背包，白名单账号继续受保护。 | `true` / `false` (`true`) | GugleCarpetAddition |
 
 [↑ Table of contents / 返回目录](#rules)
 
@@ -390,9 +417,11 @@ Use `/carpet list bot` for bot actions and `/carpet list fakePlayer` to search b
 | `ctrlQCraftingFix` | Ctrl+Q 扔出整组合成结果 — Makes Ctrl+Q drop the full stack from the crafting result slot. <br> 在合成结果槽按 Ctrl+Q 时丢弃整组产物。 | `true` / `false` (`false`) | Fabric Carpet |
 | `desertShrubs` | 干旱树苗变枯灌木 — Turns saplings into dead bushes in hot, dry conditions. <br> 让炎热干燥处的树苗变为枯灌木。 | `true` / `false` (`false`) | Fabric Carpet |
 | `disablePVP` | 禁止 PvP — Disables vanilla PvP immediately. Dedicated servers save `pvp=false` and restore the previous setting when the rule is turned off. <br> 立即关闭原版 PvP。专用服写入 `pvp=false`，关闭规则时恢复原来的设置。 | `true` / `false` (`false`) | 原创 / Original |
-| `perimeterSpawnOptimization` | 空置域判定 — Works in all dimensions. All surface columns must be below Y=30. Any usable spawning floor with zero block light at foot level, on the surface or in a cavity, keeps normal rates. Player mining or placement, removal of a light source, or damage to a tracked spawn-proof surface restores normal rates. Automatic modded hostiles are blocked, with spawners, eggs and commands exempt. Successful retries and unrelated machine edits keep the interval. <br> 所有维度均可生效。全部地表低于 Y=30 后，检查地表与地下空腔。任一可刷怪落脚点的方块光为 0，就保留正常频率。玩家挖放方块、拆除光源或破坏防刷地表时解除降频。靠照明防刷的列不监测普通地表变化。暂停模组敌对生物自动生成，保留刷怪笼、刷怪蛋和指令。重试成功或机器改动普通内部方块不解除降频。同次开服期间卸载再加载区块会保留状态。 | `true` / `false` (`false`) | 原创 / Original |
+| `perimeterSpawnOptimization` | 空置域判定 — Works in all dimensions. All surface columns must be below Y=30. Any usable spawning floor with zero block light at foot level, on the surface or in a cavity, keeps normal rates. Player mining or placement, removal of a light source, or damage to a tracked spawn-proof surface restores normal rates. Automatic modded hostiles are blocked, with spawners, eggs and commands exempt. Successful retries and unrelated machine edits keep the interval. Each dimension caches up to 8,192 unloaded chunks per session. Evicted chunks return to normal rates until they qualify again. <br> 所有维度均可生效。全部地表低于 Y=30 后，检查地表与地下空腔。任一可刷怪落脚点的方块光为 0，就保留正常频率。玩家挖放方块、拆除光源或破坏防刷地表时解除降频。靠照明防刷的列不监测普通地表变化。暂停模组敌对生物自动生成，保留刷怪笼、刷怪蛋和指令。重试成功或机器改动普通内部方块不解除降频。同次开服期间，每个维度最多保留 8192 个已卸载区块的优化状态。被淘汰的区块在重新通过检查前按正常频率刷怪。 | `true` / `false` (`false`) | 原创 / Original |
 | `adjacentChunkOptimization` | 优化相邻区块 — Overworld only. Requires `perimeterSpawnOptimization`. Two or more edge-connected optimized chunks reduce natural attempts to one in five per category in the surrounding one-chunk ring, including corners. Roofed spawn platforms, portals, spawners, iron and snow golems, Guard Villagers and structure references keep full rates. The ring cannot spread further. <br> 仅主世界生效。开启空置域判定后，至少两个共边的完整优化区块让外围一圈（含斜角）按生物类别每 5 次自然刷怪尝试放行 1 次。遮光刷怪平台、传送门、刷怪笼、铁傀儡、雪傀儡、警卫村民和结构区块保持原频率。外围不会继续扩散。 | `true` / `false` (`false`) | 原创 / Original |
 | `noSpawningWhileMovingFast` | 高速移动时不刷怪 — At 30 blocks/s or faster, pause the player’s natural spawn attempts even over mountains. Slower travel at Y≥180 qualifies while gliding, riding Sable structures or flying in creative only if the spawn area has no terrain above Y=120. Other eligible players still trigger spawns. <br> 每刻移动至少 1.5 格（20 TPS 时每秒 30 格），包括贴地和山区移动，暂停该玩家触发的自然刷怪。低于此速度时，仅在 Y≥180 滑翔、搭乘 Sable 物理结构或创造飞行且刷怪范围内没有 Y>120 的地形时暂停。其他正常玩家覆盖的区块保持刷怪。 | `true` / `false` (`false`) | 原创 / Original |
+| `entityHeightGuard` | 强制传送与强制抹除 — Above Y=10,000,000, teleport to Y=9,990,000 at the same X/Z. Below Y=-2,000, discard nonliving entities and deal lethal void damage (`minecraft:out_of_world`) to living entities, including players. Retry every 20 ticks while alive and below the cutoff. <br> 高于 Y=10,000,000 时传送至 Y=9,990,000，横向坐标不变。低于 Y=-2,000 时直接移除非生物实体，对生物（含玩家）立即施加致命虚空伤害（`outOfWorld`），若仍存活且未脱离范围，每 20 游戏刻重试。 | `true` / `false` (`false`) | 原创 / Original |
+| `projectileLifetimeLimit` | 高速实体存活时间限制 — Limits gravity-free projectiles. Bubble columns pause the timer. Exempts rounds that load chunks and shots from chunk-loading entities, contraptions and physics structures. <br> 限制无重力弹体累计飞行时间，气泡柱内暂停。普通箭矢、三叉戟、末影珍珠不受影响。豁免自行加载区块的弹体及区块加载实体、动态结构和物理结构发射的弹药。自定义弹体或发射实体可加入 `#neoforge_carpet:projectile_lifetime_exempt`。 | `infinite` / `30s` / `60s` / `120s` (`infinite`) | 原创 / Original |
 | `passiveMobOptimization` | 被动生物极限优化 — Idle passive mobs use one AI tick in five outside the 3×3 chunk area around real players. Targets and damage wake them. A trader party gets one 30-second approach. Quiet villagers visit known workstations, meeting points and beds, with restock attempts at 2500, 5500 and 8500. <br> 周围九区块无真人且无交互目标时，被动生物 AI 降频 80%。发现目标或受伤时唤醒。行商及羊驼只在生成时追踪一次，最长 30 秒。村民按作息前往已绑定的工作站、集合点和床，每天第 2500、5500、8500 刻在有效工作站旁尝试补货。 | `true` / `false` (`false`) | 原创 / Original |
 | `hostileMobOptimization` | 敌对生物极限优化 — After the first 100 ticks, idle hostiles beyond 64 blocks and their follow range pause AI. Players, attack or interaction targets and combat damage wake them. Bosses, wardens and active raiders keep their AI. <br> 前 100 刻正常索敌，此后玩家在 64 格和索敌范围外时，空闲怪物暂停 AI。玩家靠近、出现敌对或交互目标、遭到攻击时唤醒，单纯环境伤害不唤醒。首领、监守者与袭击中的怪物保留原有 AI。 | `true` / `false` (`false`) | 原创 / Original |
 | `fastSpawner` | 快速刷怪笼 — Active vanilla spawner blocks count down by 1, 2 or 4 ticks per tick. Spawn count, player range and nearby mob limits stay unchanged. <br> 普通刷怪笼激活时加快冷却倒计时，保留每次生成数量、玩家距离和附近生物上限。试炼刷怪笼和刷怪笼矿车不受影响。 | `false` / `2x` / `4x` (`false`) | 原创 / Original |
@@ -414,7 +443,7 @@ Use `/carpet list bot` for bot actions and `/carpet list fakePlayer` to search b
 | `mobSpawnNetheriteGear` | 禁止生物生成时穿戴下界合金 — Newly spawned mobs have netherite equipment replaced with diamond equivalents; exceptNether allows it only in the Nether. <br> 新生成生物的下界合金装备替换为钻石装备；exceptNether 仅下界放行。 | `false` / `exceptNether` / `true` (`false`) | 原创 / Original |
 | `moreBlueSkulls` | 提高凋灵蓝头概率 — Raises the wither's blue skull chance for testing. <br> 提高凋灵发射蓝色头颅的概率，便于测试。 | `true` / `false` (`false`) | Fabric Carpet |
 | `moreLightning` | 雷暴闪电增频 — During thunderstorms, each ticking chunk within two chunks of a real, non-spectating player rolls for natural lightning at ten times the usual rate. Vanilla targeting applies unless `thunderstormCreeperLightning` redirects a strike. <br> 雷暴期间，每名非旁观真人玩家周围 5×5 区块范围内，参与刻更新的区块以十倍频率尝试生成自然闪电。落点可以受 `thunderstormCreeperLightning` 影响。 | `true` / `false` (`false`) | 原创 / Original |
-| `movableAmethyst` | 活塞推动水晶母岩 — Lets pistons move eligible blocks in `#neoforge_carpet:budding_blocks`, including vanilla budding amethyst and the common `#c:budding_blocks` tag used by AE2, AE2LT, ExtendedAE, ExtendedAE Plus, NeoEcoAE and Applied Generators. <br> 允许活塞推动 `#neoforge_carpet:budding_blocks` 中符合条件的方块，包含原版紫水晶母岩及 AE2、AE2LT、ExtendedAE、ExtendedAE Plus、NeoEcoAE、Applied Generators 使用的共享标签 `#c:budding_blocks`。 | `true` / `false` (`false`) | Fabric Carpet |
+| `movableAmethyst` | 活塞推动水晶母岩 — Lets pistons move eligible blocks in `#neoforge_carpet:budding_blocks`, including vanilla budding amethyst and the common `#c:budding_blocks` tag used by AE2, AE2LT, ExtendedAE, ExtendedAE Plus, NeoEcoAE and Applied Generators. <br> 允许活塞推动 `#neoforge_carpet:budding_blocks` 中符合条件的方块，包含原版紫水晶母岩及 AE2、AE2LT、ExtendedAE、ExtendedAE Plus、NeoEcoAE、应用发电机使用的共享标签 `#c:budding_blocks`。 | `true` / `false` (`false`) | Fabric Carpet |
 | `movableBlockEntities` | 活塞移动方块实体 — Moves eligible vanilla and supported modded block entities with their saved data in regular world chunks. Includes Create item vaults and chest or barrel variants built on their vanilla classes. <br> 在普通区块内移动符合条件的原版及已适配的模组方块实体并保留存档数据，包括 Create 物品保险库和复用原版实现的箱桶变种。 | `true` / `false` (`false`) | Fabric Carpet |
 | `movableShulkerBox` | 活塞移动潜影盒 — Independently allows pistons to push and sticky pistons to pull shulker boxes with their contents. <br> 独立启用潜影盒移动，活塞推动和黏性活塞拉回时会一起保留内容物。 | `true` / `false` (`false`) | 原创 / Original |
 | `oreDropLimit` | 矿石掉落限制 — 玩家用精准采集挖掘矿石时，最多保留 1 个被挖掘的原矿方块，移除额外掉落的矿石方块。时运和无关物品不受影响。 <br> Silk Touch mining by a player keeps at most one block of the mined ore and removes bonus ore blocks. Fortune and unrelated drops are unaffected. | `true` / `false` (`true`) | 原创 / Original |
@@ -428,7 +457,7 @@ Use `/carpet list bot` for bot actions and `/carpet list fakePlayer` to search b
 | `railPowerLimit` | 动力铁轨供电范围 — Sets how far powered rail activation propagates. <br> 设置动力铁轨的激活信号传播范围。 | Integer / 整数 1–256 (`9`) | Fabric Carpet |
 | `renewableBlackstone` | 可再生黑石 — Lets basalt-style generators produce blackstone without soul soil. <br> 在下方无灵魂土时让玄武岩式生成器产出黑石。 | `true` / `false` (`false`) | Fabric Carpet |
 | `renewableCoral` | 可再生珊瑚 — Allows coral growth with bone meal. `expanded` includes coral fans. <br> 允许用骨粉催生珊瑚，`expanded` 包含珊瑚扇。 | `false` / `true` / `expanded` (`false`) | Fabric Carpet |
-| `renewableDeepslate` | 可再生深板岩 — Allows deepslate generation below Y=0. <br> 允许在 Y=0 以下生成深板岩。 | `true` / `false` (`false`) | Fabric Carpet |
+| `renewableDeepslate` | 可再生深板岩 — Below Y=0 in the Overworld, stone generators produce deepslate and cobblestone generators produce cobbled deepslate. <br> 在主世界 Y=0 以下，刷石机生成深板岩，刷圆石机生成深板岩圆石。 | `true` / `false` (`false`) | Fabric Carpet |
 | `renewableSponges` | 可再生海绵 — Turns guardians struck by lightning into elder guardians. <br> 让被闪电击中的守卫者变为远古守卫者。 | `true` / `false` (`false`) | Fabric Carpet |
 | `rotatorBlock` | 发射器仙人掌旋转 — Uses a dispenser containing a cactus to rotate blocks in front of it. <br> 让装有仙人掌的发射器旋转前方方块。 | `true` / `false` (`false`) | Fabric Carpet |
 | `sculkSensorRange` | 幽匿感测体范围 — Sets the sculk sensor vibration range. <br> 设置幽匿感测体的振动接收范围。 | Integer / 整数 1–32 (`8`) | Fabric Carpet |
@@ -507,7 +536,7 @@ Use `/carpet list apotheosis` to browse this category in game. Boss Guard and it
 | --- | --- | --- | --- |
 | `apotheosis bossDungeonDisabled` | 禁止神化 Boss 地牢 — Disables the whole Apotheosis boss dungeon feature, including terrain, chests and the one-time boss spawner. <br> 完全禁止神化 Boss 地牢生成，包括地形、箱子和一次性 Boss 生成器。 | `true` / `false` (`false`) | 原创 / Original |
 | `apotheosis bossSpawnerBreakable` | 神化 Boss 生成器可破坏 — Boss spawner has obsidian hardness (50) and no drops. <br> 神化 Boss 生成器按黑曜石硬度（50）可破坏，破坏后无掉落。 | `true` / `false` (`false`) | 原创 / Original |
-| `apotheosis bossGuard` | BOSS 防护 — Restores CIR boss damage caps, berserk and execution protection. A single subtitle shows the boss name and actual healing at half health to players within 64 blocks, or everyone in the End for the Ender Dragon. Standard server particles and titles work without a client-side Carpet install. With Cataclysm, enabling the rule saves and hot-reloads the boss damage and DPS caps at 3× the mod defaults and the range at 2×, within Cataclysm's allowed values. Disabling the rule or stopping the server restores the settings it took over. <br> 恢复 CIR BOSS 的伤害上限、狂暴与处决防护。半血时仅用副标题向 64 格内玩家提示首领名称和实际回复量，末影龙则通知末地全体玩家。原版服务端粒子和标题支持没装 Carpet 的客户端。安装灾变时，启用会保存并热重载 BOSS 限制，单次伤害和 DPS 上限为灾变默认值的 3 倍，距离为 2 倍，数值受灾变配置范围约束。关闭规则或停止服务器后恢复接管前的设置。 | `true` / `false` (`false`) | Create CIR Addition |
+| `apotheosis bossGuard` | BOSS 防护 — Adds CIR damage caps, berserk phases and execution protection. With no target, bosses can die in one hit from environmental damage such as unowned TNT, beds and respawn anchors. Player-primed TNT and attacks from living entities remain guarded. Arrows fired by players deal their full normal damage to a full-health Ender Dragon. A single subtitle shows the boss name and actual healing at half health to players within 64 blocks, or everyone in the End for the Ender Dragon. Standard server particles and titles work without a client-side Carpet install. With Cataclysm, enabling the rule saves and hot-reloads the boss damage and DPS caps at 3× the mod defaults and the range at 2×, within Cataclysm's allowed values. Disabling the rule or stopping the server restores the settings it took over. <br> 启用 CIR 首领伤害上限、狂暴与处决防护。未索敌时，无生物归属的伤害（含无主 TNT、床和重生锚爆炸）可直接致死。玩家点燃的 TNT 和其他生物攻击仍受防护。满血末影龙受到玩家箭矢攻击时，该箭按正常伤害完整结算。半血时仅用副标题向 64 格内玩家提示首领名称和实际回复量，末影龙则通知末地全体玩家。原版服务端粒子和标题支持没装 Carpet 的客户端。安装灾变时，启用会保存并热重载 BOSS 限制，单次伤害和 DPS 上限为灾变默认值的 3 倍，距离为 2 倍，数值受灾变配置范围约束。关闭规则或停止服务器后恢复接管前的设置。 | `true` / `false` (`false`) | Create CIR Addition |
 | `apotheosis invaderCataclysmDisabled` | 禁止灾变入侵者 — Prevents Cataclysm mobs from being chosen as invaders; other invaders remain. Requires Apotheosis + Cataclysm. <br> 禁止选择灾变生物作为入侵者；其他入侵者保留。需要神化+灾变。 | `true` / `false` (`false`) | 原创 / Original |
 | `apotheosis invaderExtraMaterial` | 神化入侵者额外材料 — Apotheosis invaders drop 2-4 rarity materials directly; Looting/criticals do not apply, Luck only biases toward 4. <br> 神化入侵者额外掉落 2-4 个对应等级珍宝材料；不吃抢夺/暴击，幸运只偏向 4 个。 | `true` / `false` (`false`) | 原创 / Original |
 | `apotheosis invaderNoModArmor` | 禁止模组护甲 — Replaces modded invader armor with vanilla gear scaled by LootRarity (iron..netherite). false/true/JSON namespace array; true exempts apotheosis and #curios:curio. <br> 将入侵者模组护甲替换为按稀有度缩放的原版护甲（铁到下界合金）。false/true/JSON 命名空间数组。 | `false` / `true` / `["namespace"]` | 原创 / Original |
@@ -543,11 +572,11 @@ On upgrade, Carpet migrates the old TOML key `ae2SpatialAnchorNoSpawning` to `ae
 [↑ Table of contents / 返回目录](#rules)
 
 <a id="rules-appgen"></a>
-### Applied Generators / 能量单元
+### Applied Generators / 应用发电机
 
 | 命令路径 / Command path | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
-| `appgen betterFluxCell` | 能量单元输出优化 — Cache adjacent FE capabilities for Applied Generators flux cells. Devices that omit capability invalidation can require reconnection. <br> 缓存 Applied Generators 能量单元相邻的能量接口。不正确通知接口失效的设备可能需要重新连接。 | `true` / `false` (`false`) | 原创 / Original |
+| `appgen betterFluxCell` | 通量单元输出优化 — Cache adjacent FE capabilities for Applied Generators flux cells. Devices that omit capability invalidation can require reconnection. <br> 缓存通量单元相邻设备的能量接口。未报告接口失效的设备可能需要重连。 | `true` / `false` (`false`) | 原创 / Original |
 
 <a id="rules-carry-on"></a>
 ### Carry On / 搬运
@@ -634,7 +663,7 @@ Create optimizations are off by default. Explicit per-world settings survive upg
 | --- | --- | --- | --- |
 | `create_enchantment_industry gemCutAllowance` | 宝石切割纯度上限 — Caps the purity produced by the CEI Gem Cutter. `false` disables cutting and `perfect` keeps CEI's normal eligibility. Requires Apotheosis. <br> 限制附魔工业宝石切割机的产出纯度。`false` 禁止切割，`perfect` 沿用附魔工业原本的切割判定。需要神化。 | `false` / `chipped` / `flawed` / `normal` / `flawless` / `perfect` (`perfect`) | 原创 / Original |
 | `create_enchantment_industry lightningMoreSuperExperienceBlocks` | 闪电更多超经验 — Also converts experience blocks in a 5x5x5 area around the lightning charge target into CEI super experience blocks. <br> 闪电额外把落雷目标周围 5×5×5 的经验方块转化为超经验方块。 | `true` / `false` (`false`) | 原创 / Original |
-| `create_enchantment_industry printerNoExperienceCost` | 打印机不消耗经验 — CEI printers keep their experience fluid when printing. Changing it requires permission level 4, and that requirement is fixed. <br> 附魔工业打印机打印时不消耗经验流体。修改需要 4 级权限，且该权限要求固定。 | `true` / `false` (`false`) | 原创 / Original |
+| `create_enchantment_industry printerNoExperienceCost` | 打印机复印附魔书免经验 — CEI printers use one regular book and no experience fluid per copy, even with an empty tank or a cost above capacity. This also allows enchantments on the printer denylist. Other jobs still use ink. Requires permission level 4. <br> 一本普通书可复印任意附魔书，包括禁印列表中的附魔。无需经验流体，空罐或需求超过容量时也能复印。其他任务照常耗墨。修改权限固定为 4 级。 | `true` / `false` (`false`) | 原创 / Original |
 
 [↑ Table of contents / 返回目录](#rules)
 
@@ -660,6 +689,13 @@ Players can use `/ftbteams joinDefaultTeam` to join the configured party silentl
 
 普通玩家可用 `/ftbteams joinDefaultTeam` 静默加入指定队伍。已在队伍中的玩家会收到红字提示。`/carpet ftbteams setDefaultTeam <队伍>` 只对本次运行生效，使用 `/carpet setDefault ftbteams setDefaultTeam <队伍>` 可在重启后保留。短 ID 支持 `队名#编号` 或 `队名@编号`。
 
+<a id="rules-cataclysm"></a>
+### Cataclysm / 灾变
+
+| Rule / 规则 | Effect / 效果 | Values (default) / 取值（默认） | Source / 来源 |
+| --- | --- | --- | --- |
+| `cataclysm laserRangeLimit` | The server caps the total path of each `cataclysm:laser_beam` at 1000 blocks, including across saves. <br> 服务端将每枚灾变激光弹的累计射程限制为 1000 格。卸载重载后保留已飞距离，越界当刻移除。 | `true` / `false` (`true`) | 原创 / Original |
+
 <a id="rules-infernal"></a>
 ### Infernal Mobs / 精英怪
 
@@ -683,7 +719,7 @@ Players can use `/ftbteams joinDefaultTeam` to join the configured party silentl
 | --- | --- | --- | --- |
 | `sable assemblyBlockLimit` | 限制每次新组装的方块数，原模组上限仍有效。 <br> Limit blocks in each new assembly. Native assembly limits still apply. | `false` / 正整数 / positive integer (`false`) | 原创 / Original |
 | `sable maxActiveStructures` | 当前维度已加载的物理结构达到上限时禁止新组装，已有结构仍可加载。 <br> Stop new assembly in a dimension once its loaded structure count reaches this limit. Existing structures can still load. | `false` / 正整数 / positive integer (`false`) | 原创 / Original |
-| `sable physicsStructureBedsDisabled` | 物理结构床禁止交互 — Beds in Sable / Create Aeronautics physical structures cannot be used, including setting spawn. <br> Sable / 航空学物理结构上的床不能交互，包括设置重生点。 | `true` / `false` (`true`) | 原创 / Original |
+| `sable physicsStructureBedsDisabled` | 物理结构床禁止交互 — Disables beds on Sable and Create Aeronautics physical structures, including setting a spawn point. <br> 开启后无法使用物理结构上的床，也不能用它设置重生点。 | `true` / `false` (`false`) | 原创 / Original |
 | `sable preserveDisplayLinks` | 组装、拆解时更新已加载的机械动力显示链接器，保留随结构移动的连接。 <br> Retarget loaded Create display links when their source or target moves during assembly or disassembly. | `true` / `false` (`true`) | 原创 / Original |
 | `sable preventAssemblyDuplication` | Sable 组装、拆解时对机械臂和分液池使用静默移除，避免持有物重复掉落。 <br> Use silent removal for Create mechanical arms and item drains during Sable assembly and disassembly to prevent duplicate drops. | `true` / `false` (`true`) | 原创 / Original |
 | `sable preventPlotyardTeleport` | 阻止玩家传送到物理结构内部储存区，保留正常的结构坐标投影。 <br> Block player teleports into Sable's internal storage area after normal coordinate projection. | `true` / `false` (`true`) | 原创 / Original |
@@ -711,6 +747,16 @@ The size and count limits apply to new assemblies made with Sable commands and S
 | 规则 ID / Rule ID | 介绍 / Description | 可选参数 / Optional arguments | 来源 / Source |
 | --- | --- | --- | --- |
 | `commandSpark` | Set the minimum permission for `/spark` and its subcommands. Available only with Spark installed on the server. `ops` requires level 2. `true` grants every player access to all Spark commands, including profiling. <br> 仅在服务端安装 Spark 时提供。`/carpet commandSpark ops` 要求 2 级权限，`true` 向所有玩家开放包括性能分析在内的全部 `/spark` 子指令。 | `true` / `ops` / `1` / `2` / `3` / `4` (`ops`) | 原创 / Original |
+
+[↑ Table of contents / 返回目录](#rules)
+
+<a id="rules-touhou-little-maid"></a>
+### Touhou Little Maid / 车万女仆
+
+| Command / 指令 | Description / 说明 | Permission rule / 权限规则 |
+| --- | --- | --- |
+| `/xpcleanup` | Clears experience orbs and Touhou Little Maid power point entities. The report lists both counts separately. <br> 清理经验球和车万女仆的 P 点实体，分别显示清理数量。 | `commandExperienceCleanup` |
+| `/lifetime touhou_little_maid:power_point` | Run `/lifetime tracking start` first to record how power points appear and disappear. <br> 先执行 `/lifetime tracking start` 开始追踪，再用本指令查看 P 点的产生和消失原因。 | `commandLifeTime` |
 
 [↑ Table of contents / 返回目录](#rules)
 
@@ -746,11 +792,13 @@ The size and count limits apply to new assemblies made with Sable commands and S
 | Inventory Profiles Next (IPN) | Sorting support for the fake player's main inventory. The equipment and action pages stay outside the sorting area. <br> 支持整理假人主背包，装备与动作页独立于整理范围。 | Optional / 可选 | 原创 / Original |
 | Curios API | The equipment page shows and edits the fake player's Curios slots. Equipping follows Curios slot rules and grants its effects. <br> 装备页可直接穿戴、取下假人的 Curios 饰品，槽位限制与饰品效果由 Curios 处理。 | Optional / 可选 | 原创 / Original |
 | Applied Energistics 2 (AE2) | `movableAmethyst=true` lets pistons move matching budding quartz blocks. `explosionNoBlockDamage=true` disables the Tiny TNT terrain damage. `movableBlockEntities=true` also moves the two Sky Stone Chests. ME storage keeps its item limits. <br> 开启 `movableAmethyst` 后活塞能推动符合条件的赛特斯母岩。开启 `explosionNoBlockDamage` 后，迷你 TNT 不会破坏地形。开启 `movableBlockEntities` 后，两种陨石箱也可推动。ME 存储沿用自身的物品上限。 | Optional / 可选 | 原创 / Original |
+| [Applied Generators / 应用发电机](#rules-appgen) (`appgen`) | `appgen betterFluxCell` caches adjacent energy connections for flux cells. <br> `appgen betterFluxCell` 为通量单元缓存相邻设备的能量接口。 | Optional / 可选 | 原创 / Original |
 | Twilight Forest | `movableBlockEntities=true` supports its wooden chests and trapped chests. <br> 开启 `movableBlockEntities` 后可推动暮色森林的木箱与陷阱箱。 | Optional / 可选 | 原创 / Original |
 | Supplementaries | `movableBlockEntities=true` supports eligible storage and display blocks such as the lunch basket, item shelf and pedestal. Compatible with Supplementaries' own piston movement setting. <br> 开启 `movableBlockEntities` 后可推动符合条件的午餐篮、物品架、展示台等方块，并兼容 Supplementaries 自带的活塞移动设置。 | Optional / 可选 | 原创 / Original |
 | AE2 Lightning Tech (AE2LT) | `movableAmethyst=true` lets pistons move matching budding crystals. With `explosionNoBlockDamage=true`, a dedicated mixin suppresses Overload TNT terrain destruction and keeps its lightning strikes. <br> 开启 `movableAmethyst` 后可推动符合条件的过载水晶母岩。开启 `explosionNoBlockDamage` 后，独立 Mixin 拦截过载 TNT 的地形破坏，保留闪电。 | Optional / 可选 | 原创 / Original |
 | ExtendedAE and NeoEcoAE | `movableAmethyst=true` lets pistons move matching registered budding blocks. <br> 开启 `movableAmethyst` 后，活塞可推动符合条件的注册母岩。 | Optional / 可选 | 原创 / Original |
 | Apotheosis and Cataclysm | [`apotheosis bossGuard`](#rules-apotheosis) manages boss combat phases and hot-reloads Cataclysm boss limits. Tested with Apotheosis 8.9.0 and Cataclysm 3.33. <br> [`apotheosis bossGuard`](#rules-apotheosis) 管理 BOSS 战斗阶段，并热重载灾变 BOSS 限制。已验证神化 8.9.0 和灾变 3.33。 | Optional / 可选 | Create CIR Addition |
+| [Touhou Little Maid / 车万女仆](#rules-touhou-little-maid) (`touhou_little_maid`) | `/xpcleanup` clears power points. `/lifetime` tracks their sources and removal reasons. <br> `/xpcleanup` 清理 P 点，`/lifetime` 追踪 P 点的产生和消失原因。 | Optional / 可选 | 原创 / Original |
 | Farmer's Delight | Included in the server compatibility tests. <br> 已纳入服务端兼容性测试。 | Optional / 可选 | 原创 / Original |
 | KubeJS 7+ and Rhino | `ScarpetEvents.call` registers server-side JavaScript callable from Scarpet. `CarpetBots` controls fake players, which KubeJS recognizes with `player.isFake()`. <br> 可通过 `ScarpetEvents.call` 注册 Scarpet 可调用的服务端 JavaScript。`CarpetBots` 可控制假人，KubeJS 可用 `player.isFake()` 识别假人。 | Optional / 可选 | 原创 / Original |
 | MCDReforged Bot | The plugin recognizes Carpet-style `[local]` join messages. Its default bot name prefix is `bot_`. <br> Bot 插件可识别 Carpet 风格的 `[local]` 上线日志，默认假人名称前缀为 `bot_`。 | Optional / 可选 | 原创 / Original |

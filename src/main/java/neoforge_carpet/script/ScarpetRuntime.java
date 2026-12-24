@@ -1,6 +1,10 @@
 package neoforge_carpet.script;
 
 import neoforge_carpet.script.access.ScarpetServerAccess;
+import neoforge_carpet.script.utils.ParticleParser;
+import neoforge_carpet.script.value.BlockValue;
+import neoforge_carpet.script.value.EntityValue;
+import neoforge_carpet.script.value.NBTSerializableValue;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,6 +16,7 @@ import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -30,6 +35,7 @@ public final class ScarpetRuntime {
         ScarpetPlayerEvents.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener((OnDatapackSyncEvent event) -> {
             if (event.getPlayer() == null) {
+                clearParserCaches();
                 CarpetScriptServer runtime = get(event.getPlayerList().getServer());
                 if (runtime != null) {
                     runtime.reAddCommands();
@@ -46,6 +52,7 @@ public final class ScarpetRuntime {
                 get(player.server).onPlayerLoggedOut(player, Component.translatable("multiplayer.player.left", player.getDisplayName()));
             }
         });
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> clearParserCaches());
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> {
             MinecraftServer server = event.getServer();
             CarpetScriptServer runtime = get(server);
@@ -61,6 +68,13 @@ public final class ScarpetRuntime {
                 }
             }
         });
+    }
+
+    private static void clearParserCaches() {
+        BlockValue.resetCache();
+        EntityValue.resetCache();
+        NBTSerializableValue.resetCaches();
+        ParticleParser.resetCache();
     }
 
     private static void tick(ServerTickEvent.Post event) {
