@@ -76,5 +76,7 @@ processResources {
 }
 
 jar {
+    def fileVersion = project.version.toString().replaceFirst(/(?i)^(\d+(?:\.\d+)*)(alpha|beta|rc|fix)(?=$|[.\d+-])/, '$1-$2')
+    archiveFileName.set("NeoForge Carpet 1.21.1 neoforge v${fileVersion}.jar")
     from('LICENSE', 'NOTICE.md')
 }

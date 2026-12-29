@@ -1,10 +1,26 @@
-# NeoForge Carpet for 1.21.1 / 地毯NeoForge版
+# NeoForge Carpet / 地毯NeoForge版
 
 [![Minecraft 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-green)](https://www.minecraft.net/)
 [![NeoForge 21.1.267+](https://img.shields.io/badge/NeoForge-21.1.267%2B-orange)](https://neoforged.net/)
 [![MIT and CC BY-SA 4.0](https://img.shields.io/badge/License-MIT%20%2B%20CC%20BY--SA%204.0-lightgrey)](NOTICE.md)
 
-[Download 1.3.0 / 下载正式版](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v1.3.0) · [Changelog / 更新日志](CHANGELOG.md)
+### 版本与下载 / Versions and downloads
+
+**Minecraft 1.21.1 是主要开发和更新版本。** 新功能、修复和模组联动优先在 1.21.1 上更新。其他版本均为移植版，更新进度可能不同，也不保证功能完全一致。大多数联动能否实现，取决于相关模组是否适配目标 Minecraft 版本和加载器，以及所需的接口和依赖是否可用。请以对应移植版发布说明中列出的实测功能为准。
+
+**Minecraft 1.21.1 is the primary development and update target.** Other versions are ports. Their update schedules and features may differ. Most integrations depend on whether the other mod supports the target Minecraft version and loader and provides the required APIs and dependencies. Check each port’s release notes for verified features.
+
+| Minecraft | 加载器 / Loader | Java | 下载 / Download |
+| --- | --- | --- | --- |
+| **1.21.1** | NeoForge 21.1.267+ | 21 | [1.3.0 主线正式版 / Stable](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v1.3.0) |
+| 1.20.1 | Forge / NeoForge（同一文件 / one JAR） | 17 | [1.3.0-alpha 移植版 / Port](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v1.3.0-alpha) |
+| 1.21.11 | NeoForge | 21 | [1.3.0-alpha 移植版 / Port](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v1.3.0-alpha) |
+
+两个移植版都保留了 Scarpet，都不含航空学和 Sable 联动。其中，只有 **1.20.1** 提供机械动力和 KubeJS 联动。
+
+Both ports include Scarpet and omit Aeronautics and Sable integrations. Of the two ports, only **1.20.1** includes Create and KubeJS integrations.
+
+[更新日志 / Changelog](CHANGELOG.md) · [移植版实测范围 / Tested port features](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v1.3.0-alpha)
 
 <p align="center">
   <img src="docs/images/carpet-poster-white.png" alt="NeoForge Carpet" width="100%">
@@ -23,7 +39,7 @@ NeoForge Carpet is an unofficial NeoForge port of [Fabric Carpet](https://github
 > [!WARNING]
 > **NeoForge Carpet 1.3.0** · Back up your world and test on a copy before upgrading. Spawn and AI rules can change farm output. Do not install it alongside Rolling Gate, Carpet Neoforged, Bedsheet or Curtain.
 
-### Requirements and installation
+### Requirements and installation for 1.21.1
 
 - **Minecraft:** Java Edition 1.21.1
 - **NeoForge:** 21.1.267 or a newer 21.1.x release
@@ -102,7 +118,7 @@ NeoForge Carpet 是 [Fabric Carpet](https://github.com/gnembon/fabric-carpet) �
 > [!WARNING]
 > **NeoForge Carpet 1.3.0** · 安装或升级前请备份存档，并在副本上测试。刷怪与 AI 规则可能改变农场产量。不要与 Rolling Gate、Carpet Neoforged、Bedsheet 或 Curtain 同时安装。
 
-### 环境与安装
+### 1.21.1 环境与安装
 
 - **Minecraft：** Java 版 1.21.1
 - **NeoForge：** 21.1.267 或更新的 21.1.x
@@ -175,6 +191,10 @@ Scarpet 应用可监听 Carpet 的玩家、实体、区块、伤害、爆炸和�
 
 <a id="rules"></a>
 ## Reference tables / 参考表目录
+
+以下指令、规则和联动表适用于 **1.21.1**。其他版本请查看[移植版发布说明](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v1.3.0-alpha)。
+
+The commands, rules and integrations below apply to **1.21.1**. For other versions, see the [port release notes](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v1.3.0-alpha).
 
 - **Commands and scripting / 指令与脚本**<br>
   [Commands / 指令](#commands) · [Fake player commands / 假人指令](#fake-players) · [Scarpet events and shapes / 事件与形状](#scarpet)
@@ -772,6 +792,8 @@ The size and count limits apply to new assemblies made with Sable commands and S
 
 <a id="integrations"></a>
 ## Optional mods and components / 可选模组与组件
+
+**Minecraft 1.21.1** · [其他版本的已验证联动 / Verified integrations for ports](https://github.com/CIR-Server/NeoForge-Carpet/releases/tag/v1.3.0-alpha)
 
 > **Original** means the implementation was first written for this project. It does not claim that the underlying gameplay concept originated here.
 >
